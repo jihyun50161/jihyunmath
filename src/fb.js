@@ -1,0 +1,113 @@
+// Firebase adapter: gives the app the same small interface it used inside Claude
+// (db / user / assets / downloads), backed by Firebase Auth, Firestore and Storage.
+import { initializeApp, deleteApp } from 'firebase/app';
+import { getAuth, onAuthStateChanged, signInAnonymously, signInWithEmailAndPassword, createUserWithEmailAndPassword, updatePassword, signOut, connectAuthEmulator } from 'firebase/auth';
+import { initializeFirestore, connectFirestoreEmulator, doc, collection, setDoc, deleteDoc, getDoc, onSnapshot, writeBatch, Bytes, getDocs, query, where, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore';
+import { getStorage, ref, uploadBytes, getDownloadURL, connectStorageEmulator } from 'firebase/storage';
+import JSZip from 'jszip';
+import { firebaseConfig, EMU } from './config.js';
+
+window.JSZip = JSZip;
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+let fs;
+try { fs = initializeFirestore(app, { ignoreUndefinedProperties: true, localCache: EMU ? undefined : persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
+catch (e) { fs = initializeFirestore(app, { ignoreUndefinedProperties: true }); }
+const st = getStorage(app);
+if (EMU) { connectAuthEmulator(auth, 'http://' + EMU + ':9099', { disableWarnings: true }); connectFirestoreEmulator(fs, EMU, 8080); connectStorageEmulator(st, EMU, 9199); }
+
+const ready = new Promise(ok => { const off = onAuthStateChanged(auth, async u => { if (!u) { try { await signInAnonymously(auth) } catch (e) { off(); ok(e) } return } off(); ok(null) }) });
+
+// Teacher accounts are Firebase email accounts derived from the teacher ID.
+async function hex(t) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('') }
+const tMail = async id => 't' + (await hex('jhyunmath-id:' + id.trim().toLowerCase())).slice(0, 20) + '@jhyunmath.app';
+const tPass = pw => 'jhyunmath:' + pw;
+const isAdmin = async () => { const u = auth.currentUser; if (!u || u.isAnonymous) return false; try { return (await getDoc(doc(fs, 'admins', u.uid))).exists() } catch (e) { return false } };
+
+const CHUNK = 900000;
+function toBytes(u8) { return Bytes.fromUint8Array(u8) }
+async function putChunks(id, u8, type) {
+  const n = Math.max(1, Math.ceil(u8.length / CHUNK));
+  for (let i = 0; i < n; i++) await setDoc(doc(fs, 'blobs', id + '_' + i), { id, i, d: toBytes(u8.subarray(i * CHUNK, (i + 1) * CHUNK)) });
+  await setDoc(doc(fs, 'blobs', id), { id, n, size: u8.length, type: type || 'application/octet-stream' });
+}
+async function getChunks(id) {
+  const h = await getDoc(doc(fs, 'blobs', id)); if (!h.exists()) throw new Error('파일을 찾지 못했어요');
+  const { n, size, type } = h.data(), out = new Uint8Array(size); let off = 0;
+  for (let i = 0; i < n; i++) { const c = await getDoc(doc(fs, 'blobs', id + '_' + i)); const b = c.data().d.toUint8Array(); out.set(b, off); off += b.length }
+  return { bytes: out, type };
+}
+const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const urlCache = {};
+
+window.FB = {
+  ready,
+  // returns bytes of an uploaded file (HWPX originals live in Firestore chunks)
+  async bytes(asset) { if (asset.startsWith('st:')) { const r = await fetch(await window.FB.url(asset)); return new Uint8Array(await r.arrayBuffer()) } return (await getChunks(asset.replace(/^fs:/, ''))).bytes },
+  async url(asset) {
+    if (urlCache[asset]) return urlCache[asset];
+    if (asset.startsWith('st:')) return urlCache[asset] = await getDownloadURL(ref(st, asset.slice(3)));
+    const { bytes, type } = await getChunks(asset.replace(/^fs:/, ''));
+    return urlCache[asset] = URL.createObjectURL(new Blob([bytes], { type }));
+  },
+  async teacherLogin(id, pw) {
+    const email = await tMail(id);
+    try { await signInWithEmailAndPassword(auth, email, tPass(pw)) }
+    catch (e) {
+      // First teacher ever: create the account and claim the academy (only while unclaimed).
+      let locked = true; try { locked = (await getDoc(doc(fs, 'meta', 'lock'))).exists() } catch (x) { }
+      if (locked) throw new Error('아이디나 비밀번호가 맞지 않아요.');
+      const cr = await createUserWithEmailAndPassword(auth, email, tPass(pw));
+      const b = writeBatch(fs); b.set(doc(fs, 'admins', cr.user.uid), { at: new Date().toISOString(), first: true }); b.set(doc(fs, 'meta', 'lock'), { by: cr.user.uid }); await b.commit();
+      // first start: the academy's classes and settings from the Claude version
+      const b2 = writeBatch(fs);
+      [['sky1', '26SKY1', 1, '월 18:00-22:00\n금 18:00-22:00'], ['sky2', '26SKY2', 2, ''], ['hgr1', '26한가람1', 3, ''], ['hgr2', '26한가람2', 4, '']].forEach(([id, name, order, sched]) => b2.set(doc(fs, 'classes', id), { name, order, sched }));
+      b2.set(doc(fs, 'config', 'main'), { aname: '다원수학', sign: '[다원수학 목동관 송지현T]', late: 0, miss: 10 });
+      await b2.commit().catch(() => { });
+    }
+    if (!await isAdmin()) { await signOut(auth); await signInAnonymously(auth); throw new Error('강사 계정이 아니에요.') }
+    return true;
+  },
+  async teacherLogout() { const u = auth.currentUser; if (u && !u.isAnonymous) { await signOut(auth); await signInAnonymously(auth) } },
+  // change the teacher ID and/or password; creates a new login and registers it as teacher
+  async changeTeacher(id, pw) {
+    const u = auth.currentUser; if (!u || u.isAnonymous) throw new Error('강사로 로그인해 주세요');
+    if (!id) { await updatePassword(u, tPass(pw)); return }
+    const sec = initializeApp(firebaseConfig, 'sec' + rid()), a2 = getAuth(sec);
+    if (EMU) connectAuthEmulator(a2, 'http://' + EMU + ':9099', { disableWarnings: true });
+    try {
+      let nu; try { nu = (await createUserWithEmailAndPassword(a2, await tMail(id), tPass(pw))).user } catch (e) { if (e.code === 'auth/email-already-in-use') nu = (await signInWithEmailAndPassword(a2, await tMail(id), tPass(pw))).user; else throw e }
+      await setDoc(doc(fs, 'admins', nu.uid), { at: new Date().toISOString() });
+      if (nu.uid !== u.uid) await deleteDoc(doc(fs, 'admins', u.uid));
+    } finally { await deleteApp(sec).catch(() => { }) }
+    await signOut(auth); await signInWithEmailAndPassword(auth, await tMail(id), tPass(pw));
+  },
+  async importAll(data, onStep) {
+    let n = 0; const jobs = [];
+    for (const [c, docs] of Object.entries(data)) for (const [id, v] of Object.entries(docs)) jobs.push([c, id, v]);
+    for (let i = 0; i < jobs.length; i += 400) { const b = writeBatch(fs); jobs.slice(i, i + 400).forEach(([c, id, v]) => b.set(doc(fs, c, id), v)); await b.commit(); n += Math.min(400, jobs.length - i); onStep && onStep(n, jobs.length) }
+    return n;
+  }
+};
+
+const dbApi = {
+  doc(path) { const [c, ...r] = path.split('/'); const d = doc(fs, c, r.join('/')); return { set: v => setDoc(d, JSON.parse(JSON.stringify(v))), delete: () => deleteDoc(d) } },
+  collection(name) { return { onSnapshot(cb, err) { return onSnapshot(collection(fs, name), s => cb({ docs: s.docs.map(d => ({ id: d.id, data: () => d.data() })) }), err) } } }
+};
+
+window.claude = {
+  async use(k) {
+    await ready;
+    if (k === 'db') return dbApi;
+    if (k === 'user') return { canEdit: isAdmin };
+    if (k === 'assets') return {
+      async upload(blob) {
+        const id = rid(), u8 = new Uint8Array(await blob.arrayBuffer());
+        if ((blob.type || '').startsWith('video/')) { try { await uploadBytes(ref(st, 'media/' + id), blob, { contentType: blob.type }); return { id: 'st:media/' + id, sizeBytes: blob.size } } catch (e) { /* no Storage bucket: fall back to Firestore */ } }
+        await putChunks(id, u8, blob.type); return { id: 'fs:' + id, sizeBytes: blob.size };
+      }
+    };
+    if (k === 'downloads') return { async save({ filename, data }) { const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = filename; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove() }, 4000) } };
+    return null;
+  }
+};

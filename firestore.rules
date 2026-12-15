@@ -1,0 +1,31 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signed() { return request.auth != null; }
+    function admin() { return signed() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+    function lockPath() { return /databases/$(database)/documents/meta/lock; }
+
+    // Teacher accounts. The very first teacher can register once, together with the lock.
+    match /admins/{uid} {
+      allow read: if signed() && (request.auth.uid == uid || admin());
+      allow create: if admin() || (signed() && request.auth.uid == uid
+        && request.auth.token.firebase.sign_in_provider == 'password'
+        && !exists(lockPath()) && existsAfter(lockPath()));
+      allow delete: if admin();
+    }
+    match /meta/lock {
+      allow read: if signed();
+      allow create: if signed() && !exists(lockPath())
+        && request.resource.data.by == request.auth.uid
+        && existsAfter(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // App data: everyone who opens the site can read; teachers change everything;
+    // students and parents may only write their own kinds of records.
+    match /{col}/{id} {
+      allow read: if signed() && !(col in ['admins', 'meta']);
+      allow write: if !(col in ['admins', 'meta']) && (admin() ||
+        (signed() && col in ['checks', 'checkins', 'pw', 'hwsub', 'school', 'qna', 'vreq', 'watch']));
+    }
+  }
+}
