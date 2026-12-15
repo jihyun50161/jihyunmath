@@ -313,8 +313,8 @@ function clsPills(all){
 function drawTools(){
   const T=$('#tools');
   if(!teacher()){T.innerHTML='';return}
-  const add={tests:'+ 테스트 추가',hw:'+ 과제 입력',media:'+ 영상·자료 올리기',students:'+ 학생 추가'}[tab];
-  T.innerHTML=`<div class="bar"><h2 class="grow" style="margin:0">${TT[tab]}</h2>${tab==='att'||tab==='notice'?`<input type="date" id="attDate" value="${attDate}" style="width:auto">`:''}${tab==='media'?'<button class="btn ghost" id="addFolder">+ 폴더 만들기</button>':''}${tab==='hw'?'<button class="btn ghost" id="addBook">+ 교재 올리기</button>':''}${tab==='students'?'<button class="btn ghost" id="cfgBtn">학원 설정</button><button class="btn ghost" id="impBtn">데이터 가져오기</button><button class="btn ghost" id="addCls">+ 반 추가</button>':''}${add?`<button class="btn" id="add">${add}</button>`:''}</div>${tab!=='students'&&tab!=='media'&&tab!=='files'?clsPills(tab!=='att'&&tab!=='notice'):''}`;
+  const add={tests:'+ 테스트 추가',hw:'+ 과제 입력',media:'+ 영상·자료 올리기',students:'+ 신규생 등록'}[tab];
+  T.innerHTML=`<div class="bar"><h2 class="grow" style="margin:0">${TT[tab]}</h2>${tab==='att'||tab==='notice'?`<input type="date" id="attDate" value="${attDate}" style="width:auto">`:''}${tab==='media'?'<button class="btn ghost" id="addFolder">+ 폴더 만들기</button>':''}${tab==='hw'?'<button class="btn ghost" id="addBook">+ 교재 올리기</button>':''}${tab==='students'?'<button class="btn ghost" id="cfgBtn">학원 설정</button><button class="btn ghost" id="addCls">+ 반 추가</button><button class="btn ghost" id="stEditAll">학생 한번에 편집</button>':''}${add?`<button class="btn" id="add">${add}</button>`:''}</div>${tab!=='students'&&tab!=='media'&&tab!=='files'?clsPills(tab!=='att'&&tab!=='notice'):''}`;
 }
 function render(){
   if(mode!=='ready')return;
@@ -332,7 +332,7 @@ function full(){drawChrome();drawTools();render()}
 const fil=()=>studs().filter(s=>cls==='all'||!cls||inC(s,cls));
 function vHome(){
   const ss=fil();
-  if(!studs().length)return `<div class="empty"><p>아직 학생이 없어요. 반·학생 탭에서 추가하거나 예시 학생을 넣어 둘러보세요.</p><button class="btn" id="seed">예시 데이터 넣기</button></div>`;
+  if(!studs().length)return `<div class="empty"><p>아직 등록된 학생이 없어요. 반·학생 탭에서 신규생을 등록해 주세요.</p></div>`;
   const td=today(),st=ss.map(s=>({s,x:stats(s)}));
   const todays=ss.flatMap(s=>sessions(s,td).filter(x=>cls==='all'||x.sess===cls).map(x=>rec(td,x.sess,s.id)));
   const lt=byDate(S.tests).find(t=>cls==='all'||!t.cid||t.cid===cls);
@@ -527,11 +527,11 @@ function vNotice(){
 function vStudents(){
   const cs=clsList(),ss=studs();
   const none=ss.filter(s=>!s.cids.some(c=>S.classes[c]));
-  return `${cs.map(c=>{const m=ss.filter(s=>inC(s,c.id));return `<div class="sec"><h2><span class="grow">${esc(c.name)}</span><button class="btn ghost sm" data-edcls="${c.id}">반 이름·시간표</button></h2>
+  return `${cs.map(c=>{const m=ss.filter(s=>inC(s,c.id));return `<div class="sec"><h2><span class="grow">${esc(c.name)}</span><button class="btn ghost sm" data-roster="${c.id}">학생 추가·빼기</button><button class="btn ghost sm" data-edcls="${c.id}">반 이름·시간표</button></h2>
    <p class="note" style="margin:0 0 8px">${parseSched(c.sched).map(x=>x.day+' '+hm(x.start)+'–'+hm(x.end)).join(' · ')||'시간표 미설정'} · ${m.length}명</p>
    <div class="list">${m.map(s=>stRow(s)).join('')||'<div class="note">배정된 학생이 없어요</div>'}</div></div>`}).join('')}
    ${none.length?`<div class="sec"><h2>반 미배정</h2><div class="list">${none.map(stRow).join('')}</div></div>`:''}
-   ${!ss.length?`<div class="empty"><button class="btn ghost" id="seed">예시 학생 넣기</button></div>`:''}`;
+   ${!ss.length?`<div class="empty"><p>아직 등록된 학생이 없어요. 위의 "+ 신규생 등록"으로 시작해 주세요.</p></div>`:''}`;
 }
 const stRow=s=>`<div class="row"><div class="t"><b>${esc(s.name)}</b><small>${esc(s.cids.map(cName).filter(Boolean).join(', '))}${s.clinic?' · 클리닉 '+esc(s.clinic.replace(/\n/g,', ')):''} · 학부모 ${esc(s.phone||'–')}${S.pw[s.id]?' · 비밀번호 변경함':' · 초기 비밀번호'}</small></div><button class="btn ghost sm" data-report="${s.id}">기록</button><button class="btn ghost sm" data-edst="${s.id}">수정</button></div>`;
 
@@ -642,6 +642,53 @@ const F={
  media:[{k:'fid',l:'폴더',t:'select',o:v=>fList().map(f=>`<option value="${esc(f.id)}" ${f.id===v?'selected':''}>${f.kind==='video'?'강의실':'자료실'} · ${esc(f.name)}</option>`).join('')||'<option value="">먼저 폴더를 만드세요</option>'},{k:'title',l:'제목',req:1},{k:'date',l:'날짜',t:'date',req:1},{k:'file',l:'영상 파일 올리기 (32MB 이하 mp4)',t:'file',h:'파일로 올린 영상은 앱 안에서 재생되고 학생별 시청 진도율이 기록돼요'},{k:'url',l:'또는 링크 (유튜브, 구글 드라이브 등 https 주소, 진도율은 기록 안 돼요)',t:'url'},{k:'desc',l:'설명',t:'area'}],
  cfg:[{k:'aname',l:'학원 이름 (알림장 첫 줄)',ph:'다원수학'},{k:'sign',l:'출결 문자 끝 서명',ph:'[학원명 강사명T]'},{k:'tid',l:'강사 아이디 (바꿀 때만)',ph:'비워 두면 그대로'},{k:'tpw',l:'강사 새 비밀번호 (바꿀 때만)',t:'password',ph:'비워 두면 그대로'},{k:'link',l:'알림장에 넣을 학생 관리 페이지 주소',ph:'비워 두면 이 사이트 주소'},{k:'late',l:'수업 시작 후 몇 분까지 출석으로 볼까요',t:'number',d:'0'},{k:'miss',l:'수업 시작 후 몇 분까지 안 오면 미등원 안내할까요',t:'number',d:'10'}]
 };
+const ckCls=(name,sel)=>`<span class="seg">${clsList().map(c=>`<label style="display:flex;gap:6px;align-items:center;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 10px"><input type="checkbox" name="${name}" value="${esc(c.id)}" ${sel.includes(c.id)?'checked':''} style="width:20px;min-height:20px">${esc(c.name)}</label>`).join('')}</span>`;
+async function saveMany(ws){let ok=true;for(let i=0;i<ws.length;i+=10){const r=await Promise.all(ws.slice(i,i+10).map(([p,o])=>o===null?del(p).then(()=>true):save(p,o)));if(r.includes(false))ok=false}return ok}
+function stNew(){
+  const cur=cls&&cls!=='all'&&cls!=='clinic'?[cls]:[];
+  openSheet(`<form class="f" id="snf"><h2 style="margin:0">신규생 등록</h2>
+   <label>학생 이름 (한 줄에 한 명씩, 여러 명 가능)<textarea name="names" rows="6" required placeholder="홍길동, 010-1234-5678, 목동중 2\n김철수"></textarea><span class="note">이름 뒤에 쉼표로 학부모 연락처와 학교·학년을 적으면 함께 저장돼요. 이름이 로그인 ID가 돼요.</span></label>
+   <label>반 배정 (여러 반 선택 가능)${ckCls('cids',cur)}</label>
+   <label>클리닉 개별 시간 (선택, 모두에게 같게 넣어요)<textarea name="clinic" rows="2" placeholder="일 14:00-17:00"></textarea></label>
+   <p class="note" style="margin:0">처음 비밀번호는 학생·학부모 모두 1111이에요.</p>
+   <div class="bar"><button class="btn" id="snBtn">등록하기</button><button type="button" class="btn ghost" data-close>취소</button></div></form>`);
+  $('#snf').addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(e.target),cids=fd.getAll('cids'),clinic=String(fd.get('clinic')||'').trim();
+    const have=new Set(studs().map(x=>x.name)),L=String(fd.get('names')||'').split('\n').map(l=>l.split(/[,，]/).map(x=>x.trim())).filter(a=>a[0]);
+    if(!L.length){toast('이름을 적어 주세요');return}
+    const dup=L.filter(a=>have.has(a[0])).map(a=>a[0]);if(dup.length&&!confirmDup(dup))return;
+    $('#snBtn').disabled=true;const ws=L.map((a,i)=>['students/'+uid()+i,{name:a[0],phone:a[1]||'',school:a[2]||'',cids,clinic}]);
+    if(await saveMany(ws)){closeSheet();toast(L.length+'명을 등록했어요')}else $('#snBtn').disabled=false});
+}
+let dupOk='';const confirmDup=d=>{const k=d.join();if(dupOk===k)return true;dupOk=k;toast('이미 있는 이름이에요: '+d.join(', ')+' · 그래도 등록하려면 한 번 더 눌러 주세요');return false};
+function rosterSheet(cid){
+  const c=S.classes[cid],ss=studs();
+  openSheet(`<form class="f" id="rsf"><h2 style="margin:0">${esc(c?.name||'')} 학생 추가·빼기</h2>
+   <p class="note" style="margin:0">체크한 학생이 이 반에 들어가요. 체크를 풀면 이 반에서 빠져요(학생 정보는 그대로 남아요).</p>
+   <input id="rsQ" placeholder="이름으로 찾기" autocomplete="off">
+   <div class="bar"><button type="button" class="btn ghost sm" id="rsAll">보이는 학생 모두 선택</button><button type="button" class="btn ghost sm" id="rsNone">모두 해제</button></div>
+   <div id="rsL" style="max-height:50vh;overflow:auto">${ss.map(st=>`<label data-nm="${esc(st.name)}" style="cursor:pointer;display:flex;flex-direction:row;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;margin-bottom:6px;color:var(--ink)"><input type="checkbox" name="sid" value="${esc(st.id)}" ${inC(st,cid)?'checked':''} style="width:22px;min-height:22px;flex:none"><span><b>${esc(st.name)}</b><br><small style="color:var(--mute)">${esc(st.cids.map(cName).filter(Boolean).join(', ')||'반 미배정')}</small></span></label>`).join('')||'<p class="note">등록된 학생이 없어요</p>'}</div>
+   <div class="bar"><button class="btn">저장</button><button type="button" class="btn ghost" data-close>취소</button></div></form>`);
+  const vis=()=>[...$('#rsL').querySelectorAll('label')].filter(l=>l.style.display!=='none');
+  $('#rsQ').addEventListener('input',e=>{const q=e.target.value.trim();$('#rsL').querySelectorAll('label').forEach(l=>l.style.display=!q||l.dataset.nm.includes(q)?'':'none')});
+  $('#rsAll').addEventListener('click',()=>vis().forEach(l=>l.querySelector('input').checked=true));
+  $('#rsNone').addEventListener('click',()=>$('#rsL').querySelectorAll('input').forEach(i=>i.checked=false));
+  $('#rsf').addEventListener('submit',async e=>{e.preventDefault();const on=new Set(new FormData(e.target).getAll('sid')),ws=[];let a=0,r=0;
+    ss.forEach(st=>{const has=inC(st,cid),want=on.has(st.id);if(has===want)return;const{id,...o}=st;o.cids=want?[...st.cids,cid]:st.cids.filter(x=>x!==cid);want?a++:r++;ws.push(['students/'+id,o])});
+    if(!ws.length){closeSheet();return}if(await saveMany(ws)){closeSheet();toast(`${a?a+'명 추가':''}${a&&r?', ':''}${r?r+'명 뺐어요':'했어요'}`)}});
+}
+function stEditAll(){
+  const ss=studs(),cs=clsList();if(!ss.length){toast('등록된 학생이 없어요');return}
+  openSheet(`<form class="f" id="sef"><h2 style="margin:0">학생 한번에 편집</h2>
+   <p class="note" style="margin:0">여러 학생의 이름, 반, 연락처, 학교를 한 화면에서 고치고 한 번에 저장해요. "삭제"를 체크한 학생은 저장할 때 지워져요.</p>
+   <div style="overflow:auto;max-height:60vh"><table style="min-width:${520+cs.length*70}px"><thead><tr><th>이름</th>${cs.map(c=>`<th style="text-align:center">${esc(c.name)}</th>`).join('')}<th>학부모 연락처</th><th>학교·학년</th><th style="text-align:center">삭제</th></tr></thead>
+   <tbody>${ss.map(st=>`<tr><td><input name="n_${st.id}" value="${esc(st.name)}" style="min-width:90px"></td>${cs.map(c=>`<td style="text-align:center"><input type="checkbox" name="c_${st.id}" value="${esc(c.id)}" ${inC(st,c.id)?'checked':''} style="width:22px;min-height:22px"></td>`).join('')}<td><input name="p_${st.id}" value="${esc(st.phone||'')}" type="tel" style="min-width:120px"></td><td><input name="s_${st.id}" value="${esc(st.school||'')}" style="min-width:100px"></td><td style="text-align:center"><input type="checkbox" name="x_${st.id}" style="width:22px;min-height:22px"></td></tr>`).join('')}</tbody></table></div>
+   <div class="bar"><button class="btn" id="seBtn">모두 저장</button><button type="button" class="btn ghost" data-close>취소</button></div></form>`);
+  $('#sef').addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(e.target),ws=[];let n=0,x=0;
+    ss.forEach(st=>{const{id,...o}=st;if(fd.get('x_'+id)){ws.push(['students/'+id,null],['pw/'+id,null]);x++;return}
+      const nn={...o,name:String(fd.get('n_'+id)||'').trim()||st.name,cids:[...fd.getAll('c_'+id),...st.cids.filter(c=>!S.classes[c])],phone:String(fd.get('p_'+id)||'').trim(),school:String(fd.get('s_'+id)||'').trim()};
+      if(JSON.stringify([nn.name,[...nn.cids].sort(),nn.phone,nn.school])!==JSON.stringify([st.name,[...st.cids].sort(),st.phone||'',st.school||''])){ws.push(['students/'+id,nn]);n++}});
+    if(!ws.length){closeSheet();return}$('#seBtn').disabled=true;if(await saveMany(ws)){closeSheet();toast(`${n?n+'명 수정':''}${n&&x?', ':''}${x?x+'명 삭제':''}했어요`)}else $('#seBtn').disabled=false});
+}
 function edit(kind,col,id){
   const cur=cls&&cls!=='all'&&cls!=='clinic'?cls:'';
   const v=id?{...S[col][id]}:{date:today(),max:'100',kind:kind==='test'?'주간테스트':'video',fid:fList()[0]?.id||'',cid:cur,cids:cur?[cur]:[],order:String(clsList().length+1)};
@@ -823,7 +870,7 @@ document.addEventListener('click',async e=>{
   if(d.role){lgRole=d.role;render();return}
 
   if(b.id==='lo'){if(role==='teacher'){FB.teacherLogout();canEdit=false}me=null;role=null;setLS('acad.me',null);setLS('acad.role',null);tab='shome';closeSheet();full();window.scrollTo(0,0);return}
-  if(b.id==='seed'){b.disabled=true;b.textContent='넣는 중…';await seed();toast('예시 데이터를 넣었어요');return}
+  if(b.id==='add'&&tab==='students'){stNew();return}
   if(b.id==='add'){edit({tests:'test',hw:'hw',media:'media',students:'st'}[tab],tab,null);return}
   if(b.id==='addCls'){edit('cls','classes',null);return}
   if(b.id==='addFolder'){edit('folder','folders',null);return}
@@ -869,6 +916,8 @@ document.addEventListener('click',async e=>{
   if(d.edmedia){edit('media','media',d.edmedia);return}
   if(d.edst){edit('st','students',d.edst);return}
   if(d.edcls){edit('cls','classes',d.edcls);return}
+  if(d.roster){rosterSheet(d.roster);return}
+  if(b.id==='stEditAll'){stEditAll();return}
   if(d.report){reportSheet(d.report);return}
   if(d.chk){b.disabled=true;if(await save('checks/'+me+'_'+d.chk,{sid:me,mid:d.chk,at:today()}))toast('확인 표시를 남겼어요');else b.disabled=false;return}
 });
@@ -888,7 +937,7 @@ document.addEventListener('submit',async e=>{
   if(f.id==='upForm'){e.preventDefault();uploadBook(f);return}
   if(f.id==='tForm'){e.preventDefault();const m=$('#tMsg'),tid=$('#tId').value.trim(),tpw=$('#tPw').value;if(!tid||!tpw){m.textContent='아이디와 비밀번호를 적어 주세요.';return}
     m.textContent='확인하는 중…';try{await FB.teacherLogin(tid,tpw)}catch(err){m.textContent=String(err.code||'').includes('weak-password')?'비밀번호는 4자 이상으로 해 주세요.':(err.message||'로그인하지 못했어요.');return}
-    canEdit=true;role='teacher';setLS('acad.role',role);tab='home';full();return}
+    canEdit=true;role='teacher';setLS('acad.role',role);tab='home';full();setTimeout(cleanExamples,800);return}
   if(f.id==='login'){e.preventDefault();const id=$('#lgName').value,pw=$('#lgPw').value.trim();
     if(id&&S.students[id]&&pw===curPw(id,lgRole==='parent')){me=id;role=lgRole;setLS('acad.me',id);setLS('acad.role',role);tab='shome';full()}else $('#lgMsg').textContent='이름이나 비밀번호가 맞지 않아요. 선생님께 확인해 주세요.';return}
   if(f.id==='ckForm'){e.preventDefault();const s=meS(),td=today(),code=S.codes[td]?.code,inp=$('#ckCode').value.trim();
@@ -938,6 +987,9 @@ async function seed(){
   for(let i=0;i<w.length;i+=8)await Promise.all(w.slice(i,i+8).map(([p,o])=>save(p,o)));
 }
 
+const isEx=(c,id,o)=>/^ex[a-z]*\d/.test(id)||/^ex\d+$/.test(o?.sid||'')||/^exh\d/.test(o?.hid||'')||/^exm\d/.test(o?.mid||'')||/(^|_)ex\d+$/.test(id);
+let cleaning=false;
+async function cleanExamples(){if(cleaning||!teacher())return;const ws=[];for(const c of COLS)for(const [id,o] of Object.entries(S[c]||{}))if(isEx(c,id,o))ws.push([c+'/'+id,null]);if(!ws.length)return;cleaning=true;await saveMany(ws);cleaning=false;toast('예시 학생과 예시 기록을 모두 지웠어요')}
 /* ---------- start ---------- */
 const timer=setTimeout(()=>{if(mode!=='ready')$('#view').innerHTML='<div class="empty">데이터를 불러오지 못했어요. 인터넷 연결을 확인한 뒤 다시 열어 주세요.</div>'},10000);
 (async()=>{
@@ -950,7 +1002,7 @@ const timer=setTimeout(()=>{if(mode!=='ready')$('#view').innerHTML='<div class="
     COLS.forEach(k=>db.collection(k).onSnapshot(snap=>{
       const o={};snap.docs.forEach(d=>o[d.id]=d.data());S[k]=o;live[k]=true;
       if(COLS.every(c=>live[c])){if(mode!=='ready'){mode='ready';clearTimeout(timer)}
-        if(first){first=false;full()}else if(k==='students'||k==='classes'){drawChrome();drawTools();render()}else render()}
+        if(first){first=false;full();setTimeout(cleanExamples,500)}else if(k==='students'||k==='classes'){drawChrome();drawTools();render()}else render()}
     },err=>{clearTimeout(timer);$('#view').innerHTML='<div class="empty">데이터를 불러오지 못했어요.</div>'}));
   }catch(err){clearTimeout(timer);$('#view').innerHTML='<div class="empty">시작하지 못했어요.</div>'}
 })();
