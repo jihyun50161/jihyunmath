@@ -148,7 +148,7 @@ const kTime=t=>{if(!t)return'';const[h,m,s]=t.split(':');return (+h)+'시'+m+'�
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const okUrl=u=>/^https:\/\//.test(u||'');
 const ACH=['상','중','하'];
-const COLS=['classes','students','pw','codes','checkins','att','tests','hw','hwsub','media','checks','config','school','qna','folders','vreq','notes','notices','watch','books','bfold'];
+const COLS=['classes','students','pw','codes','checkins','att','tests','hw','hwsub','media','checks','config','school','qna','folders','vreq','notes','notices','watch','books','bfold','plan'];
 const S={};COLS.forEach(k=>S[k]={});S.priv={};S.cons={};const RAW={students:{}};window.__S=()=>S;
 const live={};
 let db=null,canEdit=false,mode='loading',tab='home',cls='',attDate=today(),me=null,role=null,lgRole='student',pending=false;
@@ -163,8 +163,9 @@ hw:'<path d="M4 5h16M4 12h16M4 19h10"/><path d="M17 17l2 2 3-4"/>',
 media:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/>',
 students:'<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M22 21c0-3-2-5-4-5.5"/>',
 me:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7"/>',
+plan:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M7 13h4M7 17h7"/>',
 cons:'<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>'};
-const TT={home:'홈',att:'출결',tests:'테스트',hw:'과제',notice:'알림장',satt:'출결',sgr:'테스트',shw:'과제',files:'문제 파일',nbox:'알림장함',snb:'알림장',media:'강의실',qna:'Q&A',students:'반·학생',cons:'상담',shome:'홈',lec:'강의실',lib:'자료실',me:'마이'};
+const TT={home:'홈',att:'출결',tests:'테스트',hw:'과제',notice:'알림장',satt:'출결',sgr:'테스트',shw:'과제',files:'문제 파일',nbox:'알림장함',snb:'알림장',media:'강의실',qna:'Q&A',students:'반·학생',cons:'상담',plan:'진도표',shome:'홈',lec:'강의실',lib:'자료실',me:'마이'};
 ICON.notice='<path d="M5 3h11l3 3v15H5z"/><path d="M8 9h8M8 13h8M8 17h5"/>';ICON.lec=ICON.media;ICON.satt=ICON.att;ICON.shw=ICON.hw;ICON.sgr='<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>';ICON.files='<path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 14l3-3 3 3M12 11v7"/>';ICON.nbox='<path d="M3 7l3-4h12l3 4v13H3z"/><path d="M3 7h18M9 12h6"/>';ICON.snb=ICON.notice;ICON.lib='<path d="M3 6h6l2 2h10v11H3z"/>';
 ICON.qna='<path d="M4 4h16v12H8l-4 4z"/><path d="M9 9h6M9 12h4"/>';
 ICON.shome=ICON.home;
@@ -304,7 +305,7 @@ const msgMiss=s=>`${s.name}학생 미등원 안내드립니다. 확인 부탁드
 const teacher=()=>canEdit&&role==='teacher';
 const parent=()=>role==='parent';
 const meS=()=>!teacher()&&(role==='student'||role==='parent')&&me&&S.students[me]?{id:me,...S.students[me],cids:S.students[me].cids||[]}:null;
-function tabsFor(){return teacher()?['home','att','tests','hw','notice','files','media','qna','cons','students']:(meS()?(parent()?['shome','satt','sgr','shw','lec','snb','me']:['shome','satt','sgr','shw','lec','lib','snb','qna','me']):[])}
+function tabsFor(){return teacher()?['home','att','tests','hw','plan','notice','files','media','qna','cons','students']:(meS()?(parent()?['shome','satt','sgr','shw','lec','snb','me']:['shome','satt','sgr','shw','lec','lib','snb','qna','me']):[])}
 function drawChrome(){
   const s=meS();
   $('#ttl').textContent=teacher()?'jhyunmath':(s?s.name+(parent()?' 학생 학부모님':' 학생'):'jhyunmath');
@@ -323,7 +324,7 @@ function drawTools(){
   const T=$('#tools');
   if(!teacher()){T.innerHTML='';return}
   const add={tests:'+ 테스트 추가',hw:'+ 과제 입력',media:'+ 강의 영상 추가',students:'+ 신규생 등록'}[tab];
-  T.innerHTML=`<div class="bar"><h2 class="grow" style="margin:0">${TT[tab]}</h2>${tab==='att'||tab==='notice'?`<input type="date" id="attDate" value="${attDate}" style="width:auto">`:''}${tab==='media'?'<button class="btn ghost" id="addFolder">+ 자료실 폴더</button><button class="btn ghost" id="addFile">+ 자료 올리기</button>':''}${tab==='hw'?'<button class="btn ghost" id="addBook">+ 교재 올리기</button>':''}${tab==='students'?`<button class="btn ghost" id="cfgBtn">학원 설정</button><button class="btn ghost" id="addCls">+ 반 추가</button><button class="btn ${stView==='status'?'':'ghost'}" id="stStatus">${stView==='status'?'← 반 목록':'학생 현황'}</button>`:''}${add?`<button class="btn" id="add">${add}</button>`:''}</div>${tab!=='students'&&tab!=='media'&&tab!=='files'&&tab!=='cons'?clsPills(tab!=='att'&&tab!=='notice'):''}`;
+  T.innerHTML=`<div class="bar"><h2 class="grow" style="margin:0">${TT[tab]}</h2>${tab==='att'||tab==='notice'?`<input type="date" id="attDate" value="${attDate}" style="width:auto">`:''}${tab==='media'?'<button class="btn ghost" id="addFolder">+ 자료실 폴더</button><button class="btn ghost" id="addFile">+ 자료 올리기</button>':''}${tab==='hw'?'<button class="btn ghost" id="addBook">+ 교재 올리기</button>':''}${tab==='students'?`<button class="btn ghost" id="cfgBtn">학원 설정</button><button class="btn ghost" id="addCls">+ 반 추가</button><button class="btn ${stView==='status'?'':'ghost'}" id="stStatus">${stView==='status'?'← 반 목록':'학생 현황'}</button>`:''}${add?`<button class="btn" id="add">${add}</button>`:''}</div>${tab!=='students'&&tab!=='media'&&tab!=='files'&&tab!=='cons'?clsPills(tab!=='att'&&tab!=='notice'&&tab!=='plan'):''}`;
 }
 function render(){
   if(mode!=='ready')return;
@@ -331,7 +332,7 @@ function render(){
   if(a&&$('#view').contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)){pending=true;return}
   pending=false;
   const v=$('#view');
-  if(teacher())v.innerHTML=({home:vHome,att:vAtt,tests:vTests,hw:vHw,notice:vNotice,files:vFiles,nbox:vNbox,media:vMedia,qna:vQna,cons:vCons,students:vStudents}[tab]||vHome)();
+  if(teacher())v.innerHTML=({home:vHome,att:vAtt,tests:vTests,hw:vHw,notice:vNotice,files:vFiles,nbox:vNbox,media:vMedia,qna:vQna,cons:vCons,plan:vPlan,students:vStudents}[tab]||vHome)();
   else v.innerHTML=meS()?(tab==='me'?vMy():tab==='qna'?vQna():tab==='snb'?vNbox():tab==='satt'?vSAtt():tab==='sgr'?vSGr():tab==='shw'?vSHw():tab==='lec'?vLec('video'):tab==='lib'?vLec('file'):vSHome()):vLogin();
 }
 document.addEventListener('focusout',()=>setTimeout(()=>{if(pending)render()},50));
@@ -819,6 +820,34 @@ function stInfo(sid){
   $('#box').querySelectorAll('[data-consdel]').forEach(b=>{let arm=0;b.addEventListener('click',async()=>{if(!arm){arm=1;b.textContent='정말 삭제';return}await del('cons/'+b.dataset.consdel);toast('상담 기록을 지웠어요');setTimeout(()=>stInfo(sid),150)})});
 }
 let consDate=today(),consCls='';
+let planM=today().slice(0,7);
+function planCid(){const cs=clsList();return cls&&S.classes[cls]?cls:(cs[0]?.id||'')}
+function vPlan(){
+  const cid=planCid();if(!cid)return '<div class="empty">먼저 반·학생 탭에서 반을 만들어 주세요.</div>';
+  const c=S.classes[cid],[Y,M]=planM.split('-').map(Number),first=new Date(Y,M-1,1),days=new Date(Y,M,0).getDate(),lead=first.getDay(),td=today();
+  const days2=new Set(parseSched(c.sched).map(x=>x.day));
+  const P=d=>S.plan[cid+'_'+d]||null,cells=[];for(let i=0;i<lead;i++)cells.push('<div></div>');
+  for(let d=1;d<=days;d++){const ds=planM+'-'+pad(d),p=P(ds),cl=days2.has(dow(ds)),w=new Date(Y,M-1,d).getDay();
+    cells.push(`<button type="button" data-plan="${ds}" style="all:unset;box-sizing:border-box;cursor:pointer;min-height:84px;padding:4px;border:1px solid ${ds===td?'var(--blue2)':'var(--line)'};border-radius:8px;background:${cl?'var(--card)':'var(--bg)'};display:flex;flex-direction:column;gap:2px;overflow:hidden;min-width:0">
+     <span style="font-size:12px;font-weight:700;color:${w===0?'var(--bad)':w===6?'var(--blue2)':'var(--ink)'}">${d}${cl?' <span style="color:var(--blue2);font-size:9px;vertical-align:2px" aria-label="수업일">●</span>':''}</span>
+     ${p?['exp','done','next'].filter(k=>p[k]).map(k=>`<span style="font-size:10.5px;line-height:1.3;color:${k==='done'?'var(--ink)':'var(--mute)'};display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-all"><b>${{exp:'예',done:'수',next:'다'}[k]}</b> ${esc(p[k])}</span>`).join(''):''}</button>`)}
+  const L=Object.values(S.plan).filter(p=>p.cid===cid&&(p.date||'').startsWith(planM)).sort((a,b)=>a.date.localeCompare(b.date));
+  const mv=n=>{const d=new Date(Y,M-1+n,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
+  return `<div class="sec"><div class="bar" style="margin-bottom:8px"><button type="button" class="btn ghost sm" data-planm="${mv(-1)}" aria-label="이전 달">‹</button><h2 class="grow" style="margin:0;text-align:center">${Y}년 ${M}월 · ${esc(c.name)}</h2><button type="button" class="btn ghost sm" data-planm="${mv(1)}" aria-label="다음 달">›</button>${planM!==td.slice(0,7)?`<button type="button" class="btn ghost sm" data-planm="${td.slice(0,7)}">오늘</button>`:''}</div>
+   <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px">${DAY.map((x,i)=>`<div style="text-align:center;font-size:12px;font-weight:700;color:${i===0?'var(--bad)':i===6?'var(--blue2)':'var(--mute)'}">${x}</div>`).join('')}${cells.join('')}</div>
+   <p class="note" style="margin:8px 0 0">날짜를 누르면 예상 진도, 수업 진도, 다음 진도를 적을 수 있어요. 예 = 예상 진도, 수 = 수업 진도, 다 = 다음 진도. 파란 점(●)이 있는 날은 시간표상 수업일이에요.</p></div>
+   <div class="sec"><h2>${M}월 진도 목록 <span class="note">${L.length}일</span></h2>${L.length?`<div class="list">${L.map(p=>`<button type="button" class="row" data-plan="${p.date}" style="width:100%;text-align:left;cursor:pointer;font:inherit;color:inherit;border:0;display:block"><b>${md(p.date)} ${dow(p.date)}</b>${p.exp?`<br><small><b>예상</b> ${esc(p.exp)}</small>`:''}${p.done?`<br><small><b>수업</b> ${esc(p.done)}</small>`:''}${p.next?`<br><small><b>다음</b> ${esc(p.next)}</small>`:''}</button>`).join('')}</div>`:'<p class="note">이번 달에 적은 진도가 없어요.</p>'}</div>`;
+}
+function planSheet(ds){const cid=planCid(),k=cid+'_'+ds,p=S.plan[k]||{};
+  openSheet(`<form class="f" id="plf"><h2 style="margin:0">${md(ds)} ${dow(ds)} · ${esc(cName(cid))} 진도</h2>
+   <label>예상 진도<textarea name="exp" rows="2" placeholder="예: 연립방정식 활용 (거리·속력)">${esc(p.exp||'')}</textarea></label>
+   <label>수업 진도<textarea name="done" rows="2" placeholder="실제로 나간 진도">${esc(p.done||'')}</textarea></label>
+   <label>다음 진도<textarea name="next" rows="2" placeholder="다음 수업에 나갈 진도">${esc(p.next||'')}</textarea></label>
+   <div class="bar"><button class="btn">저장</button><button type="button" class="btn ghost" data-close>취소</button>${S.plan[k]?'<button type="button" class="btn ghost" id="plDel" style="color:var(--bad);margin-left:auto">지우기</button>':''}</div></form>`);
+  $('#plDel')?.addEventListener('click',async()=>{await del('plan/'+k);closeSheet();toast('지웠어요')});
+  $('#plf').addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(e.target),o={cid,date:ds,exp:String(fd.get('exp')||'').trim(),done:String(fd.get('done')||'').trim(),next:String(fd.get('next')||'').trim()};
+    if(!o.exp&&!o.done&&!o.next){if(S.plan[k])await del('plan/'+k);closeSheet();return}if(await save('plan/'+k,o)){closeSheet();toast('진도를 저장했어요')}});
+}
 function vCons(){
   const all=consOf(),day=all.filter(c=>(c.at||'').slice(0,10)===consDate).sort((a,b)=>(a.at||'').localeCompare(b.at||'')),cs=clsList(),ss=studs();
   if(consCls&&consCls!=='none'&&!S.classes[consCls])consCls='';
@@ -1108,6 +1137,8 @@ document.addEventListener('click',async e=>{
   if(d.twrong){const t=S.tests[d.twrong],rr=testRes(t,d.sid);let body;if(rr&&rr.auto)body=wrongTable(t,t.answers[d.sid],true);else{const ns=parseNums(t.wrongs?.[d.sid]||'');body=`<div class="sec" style="margin:12px 0 0"><h2 style="font-size:18px">점수 ${rr?rr.sc+'/'+rr.mx+'점':'–'}</h2>${ns.length?`<table><thead><tr><th>오답 번호</th>${hasItems(t)?'<th>단원</th><th>유형</th><th>난이도</th>':''}</tr></thead><tbody>${ns.map(n=>{const it=hasItems(t)?t.items.find((x,i)=>(x.no||i+1)===n):null;return `<tr><td><b>${n}번</b></td>${hasItems(t)?`<td>${esc(it?.unit||'-')}</td><td>${esc(it?.type||'-')}</td><td>${esc(it?.diff||'-')}</td>`:''}</tr>`}).join('')}</tbody></table>`:`<p style="margin:0">${t.wrongs&&d.sid in t.wrongs?'틀린 문항이 없어요.':'아직 오답 번호가 입력되지 않았어요.'}</p>`}</div>`}openSheet(`<h2 style="margin:0">${esc(t.kind||'테스트')} · ${esc(t.title)}</h2><p class="note" style="margin:4px 0 0">${esc(S.students[d.sid]?.name||'')} · ${md(t.date)}</p>${body}<div class="bar" style="margin-top:12px"><button class="btn ghost" data-close>닫기</button></div>`);return}
   if(d.hwwrong){const h=S.hw[d.hwwrong];openSheet(`<h2 style="margin:0">${esc(h.title)} · ${esc(S.students[d.sid]?.name||'')}</h2>${wrongTable(h,S.hwsub[d.hwwrong+'_'+d.sid].answers)}<div class="bar" style="margin-top:12px"><button class="btn ghost" data-close>닫기</button></div>`);return}
   if(d.play){playSheet(d.play,d.sid||'');return}
+  if(d.plan){planSheet(d.plan);return}
+  if(d.planm){planM=d.planm;render();return}
   if(d.fvk!=null){fvK=d.fvk;render();window.scrollTo(0,0);return}
   if(d.bplus){bfPick(d.bplus,d.bf||'');return}
   if(d.bfed){bfEdit(d.bfed);return}
