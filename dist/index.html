@@ -165,10 +165,10 @@ students:'<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4
 me:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7"/>',
 plan:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M7 13h4M7 17h7"/>',
 cons:'<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>'};
-const TT={home:'홈',att:'출결',tests:'테스트',hw:'과제',notice:'알림장',satt:'출결',sgr:'테스트',shw:'과제',files:'문제 파일',nbox:'알림장함',snb:'알림장',media:'강의실',qna:'Q&A',students:'반·학생',cons:'상담',plan:'진도표',shome:'홈',lec:'강의실',lib:'자료실',me:'마이'};
+const TT={home:'홈',att:'출결',tests:'테스트',hw:'과제',notice:'알림장',satt:'출결',sgr:'테스트',shw:'과제',files:'문제 파일',nbox:'알림장함',snb:'알림장',media:'강의실',qna:'Q&A',students:'반·학생',cons:'상담',plan:'진도표',splan:'진도표',shome:'홈',lec:'강의실',lib:'자료실',me:'마이'};
 ICON.notice='<path d="M5 3h11l3 3v15H5z"/><path d="M8 9h8M8 13h8M8 17h5"/>';ICON.lec=ICON.media;ICON.satt=ICON.att;ICON.shw=ICON.hw;ICON.sgr='<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>';ICON.files='<path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 14l3-3 3 3M12 11v7"/>';ICON.nbox='<path d="M3 7l3-4h12l3 4v13H3z"/><path d="M3 7h18M9 12h6"/>';ICON.snb=ICON.notice;ICON.lib='<path d="M3 6h6l2 2h10v11H3z"/>';
 ICON.qna='<path d="M4 4h16v12H8l-4 4z"/><path d="M9 9h6M9 12h4"/>';
-ICON.shome=ICON.home;
+ICON.shome=ICON.home;ICON.splan=ICON.plan;
 
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2400)}
 const PF=['phone','sphone','school','grade'];
@@ -305,7 +305,7 @@ const msgMiss=s=>`${s.name}학생 미등원 안내드립니다. 확인 부탁드
 const teacher=()=>canEdit&&role==='teacher';
 const parent=()=>role==='parent';
 const meS=()=>!teacher()&&(role==='student'||role==='parent')&&me&&S.students[me]?{id:me,...S.students[me],cids:S.students[me].cids||[]}:null;
-function tabsFor(){return teacher()?['home','att','tests','hw','plan','notice','files','media','qna','cons','students']:(meS()?(parent()?['shome','satt','sgr','shw','lec','snb','me']:['shome','satt','sgr','shw','lec','lib','snb','qna','me']):[])}
+function tabsFor(){return teacher()?['home','att','tests','hw','plan','notice','files','media','qna','cons','students']:(meS()?(parent()?['shome','satt','sgr','shw','splan','lec','snb','me']:['shome','satt','sgr','shw','splan','lec','lib','snb','qna','me']):[])}
 function drawChrome(){
   const s=meS();
   $('#ttl').textContent=teacher()?'jhyunmath':(s?s.name+(parent()?' 학생 학부모님':' 학생'):'jhyunmath');
@@ -333,7 +333,7 @@ function render(){
   pending=false;
   const v=$('#view');
   if(teacher())v.innerHTML=({home:vHome,att:vAtt,tests:vTests,hw:vHw,notice:vNotice,files:vFiles,nbox:vNbox,media:vMedia,qna:vQna,cons:vCons,plan:vPlan,students:vStudents}[tab]||vHome)();
-  else v.innerHTML=meS()?(tab==='me'?vMy():tab==='qna'?vQna():tab==='snb'?vNbox():tab==='satt'?vSAtt():tab==='sgr'?vSGr():tab==='shw'?vSHw():tab==='lec'?vLec('video'):tab==='lib'?vLec('file'):vSHome()):vLogin();
+  else v.innerHTML=meS()?(tab==='me'?vMy():tab==='qna'?vQna():tab==='snb'?vNbox():tab==='satt'?vSAtt():tab==='sgr'?vSGr():tab==='shw'?vSHw():tab==='splan'?vPlan(true):tab==='lec'?vLec('video'):tab==='lib'?vLec('file'):vSHome()):vLogin();
 }
 document.addEventListener('focusout',()=>setTimeout(()=>{if(pending)render()},50));
 function full(){drawChrome();drawTools();render()}
@@ -820,10 +820,11 @@ function stInfo(sid){
   $('#box').querySelectorAll('[data-consdel]').forEach(b=>{let arm=0;b.addEventListener('click',async()=>{if(!arm){arm=1;b.textContent='정말 삭제';return}await del('cons/'+b.dataset.consdel);toast('상담 기록을 지웠어요');setTimeout(()=>stInfo(sid),150)})});
 }
 let consDate=today(),consCls='';
-let planM=today().slice(0,7);
-function planCid(){const cs=clsList();return cls&&S.classes[cls]?cls:(cs[0]?.id||'')}
-function vPlan(){
-  const cid=planCid();if(!cid)return '<div class="empty">먼저 반·학생 탭에서 반을 만들어 주세요.</div>';
+let planM=today().slice(0,7),spCls='';
+function planCid(){if(!teacher()){const my=(meS()?.cids||[]).filter(c=>S.classes[c]);return my.includes(spCls)?spCls:(my[0]||'')}const cs=clsList();return cls&&S.classes[cls]?cls:(cs[0]?.id||'')}
+function vPlan(ro){
+  const cid=planCid();if(!cid)return ro?'<div class="empty">배정된 반이 없어요.</div>':'<div class="empty">먼저 반·학생 탭에서 반을 만들어 주세요.</div>';
+  const my=ro?(meS()?.cids||[]).filter(c=>S.classes[c]):[];
   const c=S.classes[cid],[Y,M]=planM.split('-').map(Number),first=new Date(Y,M-1,1),days=new Date(Y,M,0).getDate(),lead=first.getDay(),td=today();
   const days2=new Set(parseSched(c.sched).map(x=>x.day));
   const P=d=>S.plan[cid+'_'+d]||null,cells=[];for(let i=0;i<lead;i++)cells.push('<div></div>');
@@ -833,12 +834,13 @@ function vPlan(){
      ${p?['exp','done','next'].filter(k=>p[k]).map(k=>`<span style="font-size:10.5px;line-height:1.3;color:${k==='done'?'var(--ink)':'var(--mute)'};display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-all"><b>${{exp:'예',done:'수',next:'다'}[k]}</b> ${esc(p[k])}</span>`).join(''):''}</button>`)}
   const L=Object.values(S.plan).filter(p=>p.cid===cid&&(p.date||'').startsWith(planM)).sort((a,b)=>a.date.localeCompare(b.date));
   const mv=n=>{const d=new Date(Y,M-1+n,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
-  return `<div class="sec"><div class="bar" style="margin-bottom:8px"><button type="button" class="btn ghost sm" data-planm="${mv(-1)}" aria-label="이전 달">‹</button><h2 class="grow" style="margin:0;text-align:center">${Y}년 ${M}월 · ${esc(c.name)}</h2><button type="button" class="btn ghost sm" data-planm="${mv(1)}" aria-label="다음 달">›</button>${planM!==td.slice(0,7)?`<button type="button" class="btn ghost sm" data-planm="${td.slice(0,7)}">오늘</button>`:''}</div>
+  return `${ro?`<h2 style="margin:0 0 8px">진도표</h2>${my.length>1?`<div class="pills">${my.map(c=>`<button type="button" class="pill ${c===cid?'on':''}" data-spcls="${c}">${esc(cName(c))}</button>`).join('')}</div>`:''}`:''}<div class="sec"><div class="bar" style="margin-bottom:8px"><button type="button" class="btn ghost sm" data-planm="${mv(-1)}" aria-label="이전 달">‹</button><h2 class="grow" style="margin:0;text-align:center">${Y}년 ${M}월 · ${esc(c.name)}</h2><button type="button" class="btn ghost sm" data-planm="${mv(1)}" aria-label="다음 달">›</button>${planM!==td.slice(0,7)?`<button type="button" class="btn ghost sm" data-planm="${td.slice(0,7)}">오늘</button>`:''}</div>
    <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px">${DAY.map((x,i)=>`<div style="text-align:center;font-size:12px;font-weight:700;color:${i===0?'var(--bad)':i===6?'var(--blue2)':'var(--mute)'}">${x}</div>`).join('')}${cells.join('')}</div>
-   <p class="note" style="margin:8px 0 0">날짜를 누르면 예상 진도, 수업 진도, 다음 진도를 적을 수 있어요. 예 = 예상 진도, 수 = 수업 진도, 다 = 다음 진도. 파란 점(●)이 있는 날은 시간표상 수업일이에요.</p></div>
+   <p class="note" style="margin:8px 0 0">${ro?'날짜를 누르면 그날의 진도를 자세히 볼 수 있어요.':'날짜를 누르면 예상 진도, 수업 진도, 다음 진도를 적을 수 있어요.'} 예 = 예상 진도, 수 = 수업 진도, 다 = 다음 진도. 파란 점(●)이 있는 날은 시간표상 수업일이에요.</p></div>
    <div class="sec"><h2>${M}월 진도 목록 <span class="note">${L.length}일</span></h2>${L.length?`<div class="list">${L.map(p=>`<button type="button" class="row" data-plan="${p.date}" style="width:100%;text-align:left;cursor:pointer;font:inherit;color:inherit;border:0;display:block"><b>${md(p.date)} ${dow(p.date)}</b>${p.exp?`<br><small><b>예상</b> ${esc(p.exp)}</small>`:''}${p.done?`<br><small><b>수업</b> ${esc(p.done)}</small>`:''}${p.next?`<br><small><b>다음</b> ${esc(p.next)}</small>`:''}</button>`).join('')}</div>`:'<p class="note">이번 달에 적은 진도가 없어요.</p>'}</div>`;
 }
 function planSheet(ds){const cid=planCid(),k=cid+'_'+ds,p=S.plan[k]||{};
+  if(!teacher()){openSheet(`<h2 style="margin:0 0 12px">${md(ds)} ${dow(ds)} · ${esc(cName(cid))} 진도</h2><div class="list">${[['exp','예상 진도'],['done','수업 진도'],['next','다음 진도']].map(([f,l])=>`<div class="row" style="display:block"><small class="note">${l}</small><p style="margin:4px 0 0;white-space:pre-wrap">${esc(p[f]||'')||'<span class="note">아직 적힌 내용이 없어요</span>'}</p></div>`).join('')}</div><div class="bar" style="margin-top:12px"><button type="button" class="btn ghost" data-close>닫기</button></div>`);return}
   openSheet(`<form class="f" id="plf"><h2 style="margin:0">${md(ds)} ${dow(ds)} · ${esc(cName(cid))} 진도</h2>
    <label>예상 진도<textarea name="exp" rows="2" placeholder="예: 연립방정식 활용 (거리·속력)">${esc(p.exp||'')}</textarea></label>
    <label>수업 진도<textarea name="done" rows="2" placeholder="실제로 나간 진도">${esc(p.done||'')}</textarea></label>
@@ -1138,6 +1140,7 @@ document.addEventListener('click',async e=>{
   if(d.hwwrong){const h=S.hw[d.hwwrong];openSheet(`<h2 style="margin:0">${esc(h.title)} · ${esc(S.students[d.sid]?.name||'')}</h2>${wrongTable(h,S.hwsub[d.hwwrong+'_'+d.sid].answers)}<div class="bar" style="margin-top:12px"><button class="btn ghost" data-close>닫기</button></div>`);return}
   if(d.play){playSheet(d.play,d.sid||'');return}
   if(d.plan){planSheet(d.plan);return}
+  if(d.spcls){spCls=d.spcls;render();return}
   if(d.planm){planM=d.planm;render();return}
   if(d.fvk!=null){fvK=d.fvk;render();window.scrollTo(0,0);return}
   if(d.bplus){bfPick(d.bplus,d.bf||'');return}
