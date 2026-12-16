@@ -116,7 +116,10 @@ const lecWho=m=>studs().filter(st=>canSeeM(m,st));
 const isSeen=(sid,m)=>!!S.checks[sid+'_'+m.id]||(wPct(sid,m.id)??0)>=90;
 const canSeeM=(m,s)=>m.lec?((m.cids||[]).some(c=>s.cids.includes(c))||(m.sids||[]).includes(s.id)):m.fid?canSeeF(S.folders[m.fid],s):forS(m.cid,s);
 /* ---------- grading ---------- */
-const norm=v=>String(v??'').replace(/\s+/g,'').toLowerCase();
+const plain=v=>String(v??'').replace(/[❶-❿]/g,c=>String(c.charCodeAt(0)-0x2775)).replace(/[➀-➉]/g,c=>String(c.charCodeAt(0)-0x277F)).normalize('NFKC').replace(/[～〜]/g,'~');
+const plainAns=v=>{const t=plain(v).trim();return t.split('|').map(x=>{x=x.trim();return /^[-+]?\d+(\.\d+)?$/.test(x)?String(+x):x}).join('|')};
+const norm=v=>{const t=plain(v).replace(/\s+/g,'').toLowerCase();return /^[-+]?\d+(\.\d+)?$/.test(t)?String(+t):t};
+const PLN=/[①-⑳❶-❿➀-➉０-９]/;
 const isOk=(it,a)=>norm(a)!==''&&String(it.ans??'').split('|').some(x=>norm(x)!==''&&norm(x)===norm(a));
 function grade(items,answers){
   let sc=0,mx=0,ans=0;const wrong=[];
@@ -342,7 +345,7 @@ function parseQuick(txt){
   for(const k in out)out[k]=String(out[k]).replace(/#/g,'').replace(/\|+/g,'|').trim();
   return out}
 function itemSheet(col,id){
-  const o=S[col][id],KEY=col==='books'?'probs':'items';let rows=(o[KEY]||[]).map(x=>({...x}));
+  const o=S[col][id],KEY=col==='books'?'probs':'items';let rows=(o[KEY]||[]).map(x=>({...x,ans:plainAns(x.ans)}));
   const units=[...new Set([...Object.values(S.tests),...Object.values(S.hw)].flatMap(x=>(x.items||[]).map(i=>i.unit)).filter(Boolean))];
   const types=[...new Set([...Object.values(S.tests),...Object.values(S.hw)].flatMap(x=>(x.items||[]).map(i=>i.type)).filter(Boolean))];
   const draw=()=>{$('#itRows').innerHTML=rows.map((r,i)=>`<tr><td>${esc(r.no||i+1)}${r.pv?`<div class="note" style="max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.pv)}</div>`:''}</td><td><input data-i="${i}" data-f="ans" value="${esc(r.ans)}" style="width:70px"></td><td><input data-i="${i}" data-f="unit" list="uList" value="${esc(r.unit)}" style="width:140px"></td><td><input data-i="${i}" data-f="type" list="tList" value="${esc(r.type)}" style="width:130px"></td><td><select data-i="${i}" data-f="diff" style="width:80px">${['','상','중','하'].map(d=>`<option ${r.diff===d?'selected':''}>${d}</option>`).join('')}</select></td><td><input data-i="${i}" data-f="pts" type="number" step="any" value="${esc(r.pts??'')}" style="width:70px" placeholder="1"></td></tr>`).join('')};
@@ -363,7 +366,7 @@ function itemSheet(col,id){
     ks.forEach(n=>{const j=pos(n);while(rows.length<=j){const p=rows[rows.length-1]||{};rows.push({ans:'',unit:p.unit||'',type:'',diff:'중',pts:p.pts||'',no:rows.length+1});add++}if(String(rows[j].ans||'')!==m[n]){rows[j].ans=m[n];ch++}});
     $('#itN').value=rows.length;draw();const rg=m._rg,warn=rg&&rg.b-rg.a+1!==rg.n?` · ⚠ ${rg.a}~${rg.b}번은 ${rg.b-rg.a+1}문항인데 정답은 ${rg.n}개예요`:'';$('#qkMsg').textContent=`${rg?rg.a+'~'+rg.b+'번 · ':''}${ks.length}문항 읽음 · 정답 ${ch}개 바뀜${add?' · '+add+'문항 추가':''}${warn} · 저장을 눌러야 반영돼요`});
   $('#itPasteGo').addEventListener('click',()=>{const ls=$('#itPaste').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);rows=ls.map(l=>{const c=l.split(/\t|,/).map(x=>x.trim());return{ans:c[0]||'',unit:c[1]||'',type:c[2]||'',diff:c[3]||'',pts:c[4]||''}});$('#itN').value=rows.length;draw()});
-  $('#itf').addEventListener('submit',async e=>{e.preventDefault();const items=rows.map(r=>({...(col==='books'?{pv:r.pv||'',note:r.note||'',seg:r.seg}:{}),...(r.bid?{bid:r.bid,no:+r.no||0}:{}),ans:String(r.ans??'').trim(),unit:String(r.unit??'').trim(),type:String(r.type??'').trim(),diff:r.diff||'',pts:+r.pts||1}));
+  $('#itf').addEventListener('submit',async e=>{e.preventDefault();const items=rows.map(r=>({...(col==='books'?{pv:r.pv||'',note:r.note||'',seg:r.seg}:{}),...(r.bid?{bid:r.bid,no:+r.no||0}:{}),ans:plainAns(r.ans),unit:String(r.unit??'').trim(),type:String(r.type??'').trim(),diff:r.diff||'',pts:+r.pts||1}));
     if(await save(col+'/'+id,{...S[col][id],[KEY]:items})){closeSheet();toast(items.length+'문항을 저장했어요');syncBook(col,id,items)}});
 }
 function wrongTable(h,answers,isTest){
@@ -383,7 +386,7 @@ function tAnswer(id){const t=S.tests[id];if(!t||!hasItems(t)||!me)return;
   openSheet(`<form class="f" id="taf"><h2 style="margin:0">${esc(t.title)} 답안 입력</h2><p class="note">${t.items.length}문항${t.due?' · 기한 '+kDT(t.due):''} · 한 번만 제출할 수 있어요. 제출하면 바로 채점돼요.</p>
    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px">${t.items.map((it,i)=>`<label style="display:grid;gap:2px;font-size:13px;color:var(--mute)">${it.no||i+1}번<input name="q${i}" autocomplete="off"></label>`).join('')}</div>
    <div class="bar"><button class="btn" id="taBtn">제출하고 채점하기</button><button type="button" class="btn ghost" data-close>닫기</button></div></form><div id="taRes"></div>`);
-  let arm=0;$('#taf').addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(e.target),answers=t.items.map((_,i)=>String(fd.get('q'+i)||'').trim());
+  let arm=0;$('#taf').addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(e.target),answers=t.items.map((_,i)=>plainAns(fd.get('q'+i)||''));
     const blank=answers.filter(a=>!a).length;if(blank&&!arm){arm=1;$('#taBtn').textContent=`빈 칸 ${blank}개 · 그래도 제출`;return}
     if(t.due&&nowDT()>t.due){toast('제출 기한이 지났어요');return}
     $('#taBtn').disabled=true;if(await save('tsub/'+id+'_'+me,{tid:id,sid:me,answers,at:today()+'T'+nowHMS()})){const g=grade(t.items,answers);e.target.remove();$('#taRes').innerHTML=`<h2 style="margin:0 0 8px">${esc(t.title)} 결과</h2>`+wrongTable(t,answers,true)+'<div class="bar" style="margin-top:12px"><button type="button" class="btn ghost" data-close>닫기</button></div>';toast(`채점 완료 · ${g.sc}/${g.mx}점${pfTxt(t,g)}`)}else $('#taBtn').disabled=false});
@@ -1209,7 +1212,8 @@ async function seed(){
 
 const isEx=(c,id,o)=>/^ex[a-z]*\d/.test(id)||/^ex\d+$/.test(o?.sid||'')||/^exh\d/.test(o?.hid||'')||/^exm\d/.test(o?.mid||'')||/(^|_)ex\d+$/.test(id);
 let cleaning=false;
-async function cleanExamples(){if(cleaning||!teacher())return;const ws=[];for(const c of COLS)for(const [id,o] of Object.entries(S[c]||{}))if(isEx(c,id,o))ws.push([c+'/'+id,null]);if(!ws.length)return;cleaning=true;await saveMany(ws);cleaning=false;toast('예시 학생과 예시 기록을 모두 지웠어요')}
+async function cleanExamples(){if(cleaning||!teacher())return;const ws=[];for(const c of COLS)for(const [id,o] of Object.entries(S[c]||{}))if(isEx(c,id,o))ws.push([c+'/'+id,null]);if(ws.length){cleaning=true;await saveMany(ws);cleaning=false;toast('예시 학생과 예시 기록을 모두 지웠어요')}plainMig()}
+let pmig=false;async function plainMig(){if(pmig||!teacher())return;const ws=[];for(const [c,K] of [['books','probs'],['tests','items'],['hw','items']])for(const [id,o] of Object.entries(S[c]||{}))if((o[K]||[]).some(x=>PLN.test(String(x.ans??''))))ws.push([c+'/'+id,{...o,[K]:o[K].map(x=>({...x,ans:plainAns(x.ans)}))}]);if(!ws.length)return;pmig=true;await saveMany(ws);pmig=false}
 function mergePriv(){const o={};for(const [id,v] of Object.entries(RAW.students)){o[id]={...v,...(S.priv[id]||{})}}S.students=o}
 let tSubs=null;function subT(){if(tSubs||!db)return;tSubs=['priv','cons'].map(k=>db.collection(k).onSnapshot(snap=>{const o={};snap.docs.forEach(d=>o[d.id]=d.data());S[k]=o;if(k==='priv')mergePriv();if(mode==='ready'){if(k==='priv')setTimeout(movePriv,600);render()}},()=>{}))}
 let moving=false;async function movePriv(){if(moving||!teacher())return;const ws=[];for(const [id,v] of Object.entries(RAW.students))if(PF.some(k=>k in v))ws.push(['students/'+id,{...v,...(S.priv[id]||{}),...Object.fromEntries(PF.filter(k=>k in v&&!(S.priv[id]&&k in S.priv[id])).map(k=>[k,v[k]]))}]);if(!ws.length)return;moving=true;await saveMany(ws);moving=false}
