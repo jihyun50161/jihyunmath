@@ -29,7 +29,7 @@ service cloud.firestore {
     match /{col}/{id} {
       allow read: if signed() && !(col in ['admins', 'meta', 'priv', 'cons']);
       allow write: if !(col in ['admins', 'meta', 'priv', 'cons']) && (admin() ||
-        (signed() && col in ['checks', 'checkins', 'pw', 'hwsub', 'school', 'qna', 'vreq', 'watch']));
+        (signed() && col in ['checks', 'checkins', 'pw', 'hwsub', 'qna', 'vreq', 'watch']));
     }
   }
 }

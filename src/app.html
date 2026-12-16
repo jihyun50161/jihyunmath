@@ -394,7 +394,7 @@ function vSGr(){
    <div class="cols"><div class="sec"><h2>복습테스트</h2>${testCards(s,{tests:x.tests.filter(o=>(o.t.kind||'복습테스트')==='복습테스트')})}</div>
    <div class="sec"><h2>주간테스트</h2>${testCards(s,{tests:x.tests.filter(o=>o.t.kind==='주간테스트')})}</div>
    <div class="sec"><h2>취약 단원·유형</h2>${weakHtml(s,true,false)}</div>
-   <div class="sec"><h2>학교시험성적</h2>${schoolHtml(s,!parent())}</div></div>`;
+   <div class="sec"><h2>학교시험성적</h2>${schoolHtml(s,teacher())}</div></div>`;
 }
 function vSHw(){
   const s=meS(),x=stats(s),rs=x.hws.map(h=>hwRes(h,s.id)).filter(Boolean),auto=rs.filter(r=>r.auto);
@@ -542,7 +542,7 @@ const SEM=[['s1m','1학기 중간'],['s1f','1학기 기말'],['s2m','2학기 중
 function schoolHtml(s,editable){
   const d=S.school[s.id]||{};
   return `<table><thead><tr><th>시험</th><th>점수</th><th>등급</th></tr></thead><tbody>${SEM.map(([k,l])=>`<tr><td>${l}</td><td>${esc(d[k]?.score??'–')}</td><td>${d[k]?.grade?esc(d[k].grade)+'등급':'–'}</td></tr>`).join('')}</tbody></table>
-  ${editable?`<div class="bar" style="margin-top:10px"><button class="btn ghost sm" data-school="${s.id}">성적 입력·수정</button>${d.year?`<span class="note">${esc(d.year)}년</span>`:''}</div>`:''}`;
+  ${editable?`<div class="bar" style="margin-top:10px"><button class="btn ghost sm" data-school="${s.id}">성적 입력·수정</button>${d.year?`<span class="note">${esc(d.year)}년</span>`:''}</div>`:'<p class="note" style="margin:8px 0 0">학교시험성적은 선생님이 입력해요.</p>'}`;
 }
 function schoolSheet(sid){
   const d=S.school[sid]||{};
@@ -959,7 +959,7 @@ document.addEventListener('click',async e=>{
   if(d.tdetail){testDetail(d.tdetail);return}
   if(d.hwst){hwStatus(d.hwst);return}
   if(d.hwans){hwAnswer(d.hwans);return}
-  if(d.school){schoolSheet(d.school);return}
+  if(d.school){if(teacher())schoolSheet(d.school);return}
   if(d.pick){const s={id:d.pick,...S.students[d.pick],cids:S.students[d.pick].cids||[]};makePick(s);if($('#box').contains(b)){d.report=d.pick;reportSheet(d.pick)}else render();return}
   if(d.copypick){const st=S.students[d.copypick];copy(st.name+' 개별 오답자료\n'+(pick30[d.copypick]||[]).map((x,i)=>`${i+1}. ${x.kind} ${x.src} ${x.no}번 · ${x.unit||'-'} · ${x.type||'-'} · ${x.diff||'-'}`).join('\n'));return}
   if(b.id==='ask'){const s=meS();form('질문하기',[{k:'cid',l:'반',t:'select',o:v=>s.cids.map(c=>`<option value="${esc(c)}" ${c===v?'selected':''}>${esc(cName(c))}</option>`).join('')},{k:'title',l:'제목',req:1},{k:'body',l:'질문 내용',t:'area'}],{cid:s.cids[0]||''},o=>save('qna/'+uid(),{sid:me,cid:o.cid,title:o.title,body:o.body,at:today()+'T'+nowHMS(),replies:[]}));return}
