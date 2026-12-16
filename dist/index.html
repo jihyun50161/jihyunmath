@@ -164,7 +164,7 @@ media:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"
 students:'<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M22 21c0-3-2-5-4-5.5"/>',
 me:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7"/>',
 cons:'<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>'};
-const TT={home:'현황',att:'출결',tests:'테스트',hw:'과제',notice:'알림장',satt:'출결',sgr:'테스트',shw:'과제',files:'문제 파일',nbox:'알림장함',snb:'알림장',media:'강의실',qna:'Q&A',students:'반·학생',cons:'상담',shome:'홈',lec:'강의실',lib:'자료실',me:'마이'};
+const TT={home:'홈',att:'출결',tests:'테스트',hw:'과제',notice:'알림장',satt:'출결',sgr:'테스트',shw:'과제',files:'문제 파일',nbox:'알림장함',snb:'알림장',media:'강의실',qna:'Q&A',students:'반·학생',cons:'상담',shome:'홈',lec:'강의실',lib:'자료실',me:'마이'};
 ICON.notice='<path d="M5 3h11l3 3v15H5z"/><path d="M8 9h8M8 13h8M8 17h5"/>';ICON.lec=ICON.media;ICON.satt=ICON.att;ICON.shw=ICON.hw;ICON.sgr='<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>';ICON.files='<path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 14l3-3 3 3M12 11v7"/>';ICON.nbox='<path d="M3 7l3-4h12l3 4v13H3z"/><path d="M3 7h18M9 12h6"/>';ICON.snb=ICON.notice;ICON.lib='<path d="M3 6h6l2 2h10v11H3z"/>';
 ICON.qna='<path d="M4 4h16v12H8l-4 4z"/><path d="M9 9h6M9 12h4"/>';
 ICON.shome=ICON.home;
@@ -351,11 +351,18 @@ function vHome(){
    <div class="kpi"><b>${ltp==null?'–':ltp+'점'}</b><span>최근 테스트 평균${lt?' · '+esc(lt.title):''}</span></div>
    <div class="kpi"><b>${pctTxt(avg(st.map(o=>o.x.hw).filter(v=>v!=null)))}</b><span>과제 평균 완성도</span></div>
    <div class="kpi"><b>${pctTxt(avg(st.map(o=>o.x.seenP).filter(v=>v!=null)))}</b><span>강의실 확인률</span></div></div>
-  <h2>학생별 현황</h2>
+  ${cls==='all'?clsStat(td):`<h2>${esc(cls==='clinic'?'클리닉':cName(cls))} 학생별 현황 <button type="button" class="btn ghost sm" data-cls="all">← 반별 현황</button></h2>
   <table class="stack"><thead><tr><th>학생</th><th>출석률</th><th>테스트 평균</th><th>과제 완성도</th><th>성취도</th><th>강의실 확인</th></tr></thead><tbody>
   ${st.map(({s,x})=>`<tr><td>${nmBtn(s)} <span class="note">${esc(s.cids.map(cName).join(', '))}</span></td><td>${pctTxt(x.att)}${x.late?` <span class="tag">지각 ${x.late}</span>`:''}${x.absent?` <span class="tag no">결석 ${x.absent}</span>`:''}</td><td>${x.testSc==null?'–':x.testSc+'점'}</td><td><div class="meter"><i style="width:${x.hw??0}%"></i></div><span class="note">${pctTxt(x.hw)}</span></td><td>${topAch(x.achC)}</td><td>${x.seen}/${x.media.length}</td></tr>`).join('')}
-  </tbody></table>`;
+  </tbody></table>`}`;
 }
+function clsStat(td){const cs=clsList();if(!cs.length)return '';
+  const rows=cs.map(c=>{const ss=studs().filter(s=>inC(s,c.id)),st=ss.map(s=>stats(s)),tod=ss.flatMap(s=>sessions(s,td).filter(x=>x.sess===c.id).map(x=>rec(td,x.sess,s.id)));
+    const lt=byDate(S.tests).find(t=>!t.cid||t.cid===c.id),ltr=lt?ss.map(s=>testRes(lt,s.id)).filter(Boolean):[];
+    return{c,n:ss.length,tod,att:avg(st.map(x=>x.att).filter(v=>v!=null)),test:ltr.length?Math.round(ltr.reduce((q,r)=>q+r.sc,0)/ltr.length*10)/10:null,lt,hw:avg(st.map(x=>x.hw).filter(v=>v!=null)),seen:avg(st.map(x=>x.seenP).filter(v=>v!=null))}});
+  return `<h2>반별 현황</h2><table class="stack"><thead><tr><th>반</th><th>인원</th><th>오늘 등원</th><th>출석률</th><th>최근 테스트 평균</th><th>과제 완성도</th><th>강의실 확인률</th></tr></thead><tbody>
+   ${rows.map(r=>`<tr><td><button type="button" data-cls="${esc(r.c.id)}" style="all:unset;cursor:pointer;font-weight:700;color:var(--blue2);text-decoration:underline;text-underline-offset:3px">${esc(r.c.name)}</button>${r.c.type==='특강'?' <span class="tag ok">특강</span>':''}</td><td>${r.n}명</td><td>${r.tod.length?r.tod.filter(x=>x&&x.status!=='결석').length+'/'+r.tod.length:'수업 없음'}</td><td>${pctTxt(r.att)}</td><td>${r.test==null?'–':r.test+'점'}${r.lt?` <span class="note">${esc(r.lt.title)}</span>`:''}</td><td><div class="meter"><i style="width:${r.hw??0}%"></i></div><span class="note">${pctTxt(r.hw)}</span></td><td>${pctTxt(r.seen)}</td></tr>`).join('')}
+  </tbody></table><p class="note">반 이름을 누르면 그 반의 학생별 현황을 볼 수 있어요.</p>`}
 function vAtt(){
   const code=S.codes[attDate]?.code||'';
   const isToday=attDate===today();
