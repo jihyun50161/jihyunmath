@@ -129,7 +129,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='8a45641-1797423337'</script><script src="app.js?v=8a45641-1797423337"></script>
+<script>window.APPV='e545f9f-1797423742'</script><script src="app.js?v=e545f9f-1797423742"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -285,7 +285,7 @@ function pickHtml(s){
   return `<p class="note" style="margin:0 0 8px">지금까지 틀린 문항 ${wrong.length}개 중에서 단원과 유형을 골라 랜덤으로 뽑아요.</p>
    <div class="bar"><select id="pkU_${s.id}" aria-label="단원" style="width:auto"><option value="">모든 단원</option>${weak(wrong,'unit').map(o=>`<option ${pickF[s.id]?.u===o.k?'selected':''}>${esc(o.k)}</option>`).join('')}</select>
     <select id="pkT_${s.id}" aria-label="유형" style="width:auto"><option value="">모든 유형</option>${weak(wrong,'type').map(o=>`<option ${pickF[s.id]?.t===o.k?'selected':''}>${esc(o.k)}</option>`).join('')}</select>
-    <label style="display:flex;align-items:center;gap:6px;font-size:14px">문항 수<input id="pkN_${s.id}" type="number" min="1" max="${Math.max(1,wrong.length)}" inputmode="numeric" value="${pickF[s.id]?.n||Math.min(30,wrong.length)||30}" style="width:84px"></label><button class="btn sm" data-pick="${s.id}">개별 오답자료 랜덤 뽑기</button>${sample.length?`<button class="btn ghost sm" data-copypick="${s.id}">목록 복사</button>`:''}${sample.some(x=>x.bid&&S.books[x.bid])?`<button class="btn sm" data-hwpx="${s.id}">한글 파일로 받기</button>`:''}</div>
+    <label style="display:flex;align-items:center;gap:6px;font-size:14px">문항 수<input id="pkN_${s.id}" type="number" min="1" max="${Math.max(1,wrong.length)}" inputmode="numeric" value="${pickF[s.id]?.n||Math.min(30,wrong.length)||30}" style="width:84px"></label><button class="btn sm" data-pick="${s.id}">개별 오답자료 랜덤 뽑기</button>${sample.length?`<button class="btn ghost sm" data-copypick="${s.id}">목록 복사</button>`:''}${sample.some(x=>x.bid&&S.books[x.bid])?`<button class="btn sm" data-hwpx="${s.id}">한 파일(한글)로 받기</button>`:''}</div>
    ${pickF[s.id]&&!sample.length?'<p class="note">고른 조건에 맞는 오답 문항이 없어요.</p>':''}
    ${sample.length?`<p class="note">${sample.length}문항을 뽑았어요.${pickF[s.id]?.n>sample.length?' 조건에 맞는 오답이 '+sample.length+'문항뿐이라 모두 넣었어요.':''}</p><ol style="margin:0;padding-left:1.6em;display:grid;gap:4px">${sample.map(x=>`<li><b>${esc(x.src)} ${x.no}번</b> <span class="note">${esc(x.kind)} · ${esc(x.unit||'-')} · ${esc(x.type||'-')} · 난이도 ${esc(x.diff||'-')}</span></li>`).join('')}</ol>`:''}`;
 }
@@ -1153,28 +1153,68 @@ async function uploadBook(f){
   btn.disabled=false;btn.textContent='올리고 문제 나누기';
 }
 const parseNums=t=>{const out=[];String(t||'').split(/[,\s]+/).forEach(p=>{const m=p.match(/^(\d+)\s*[-~]\s*(\d+)$/);if(m){for(let i=+m[1];i<=+m[2]&&out.length<500;i++)out.push(i)}else if(/^\d+$/.test(p))out.push(+p)});return[...new Set(out)]};
+const HCAT={borderFill:'borderFillIDRef',charPr:'charPrIDRef',tabPr:'tabPrIDRef',paraPr:'paraPrIDRef',numbering:null,bullet:null};
+const FLANG={HANGUL:'hangul',LATIN:'latin',HANJA:'hanja',JAPANESE:'japanese',OTHER:'other',SYMBOL:'symbol',USER:'user'};
+const allEl=(n,name)=>[...n.getElementsByTagName('*')].filter(e=>ln(e)===name);
+const hasSec=p=>allEl(p,'secPr').length>0;
+// keep only section/column settings of a paragraph (used when its text belongs to a problem we drop)
+function bareSec(p){[...p.children].forEach(r=>{if(ln(r)!=='run')return;const keep=[...r.children].some(c=>ln(c)==='secPr'||(ln(c)==='ctrl'&&allEl(c,'colPr').length));if(!keep)r.remove();else[...r.children].forEach(c=>{if(!(ln(c)==='secPr'||(ln(c)==='ctrl'&&allEl(c,'colPr').length)))c.remove()})})}
+async function loadBook(Z,bk){let raw;try{raw=await FB.bytes(bk.asset)}catch(e){throw new Error(bk.name+' 원본 파일을 불러오지 못했어요')}
+  const zip=await Z.loadAsync(raw),secs=secFiles(zip),docs=[];for(const f of secs)docs.push(new DOMParser().parseFromString(await zip.file(f).async('string'),'application/xml'));
+  return{zip,secs,docs,kids:docs.map(d=>[...d.documentElement.children])}}
+function keptParas(B,bk,keep){const set=new Set();(bk.probs||[]).forEach((p,i)=>{if(!keep.has(i+1)||!p.seg)return;const[s1,p1,s2,p2]=p.seg;for(let si=s1;si<=s2;si++){const ks=B.kids[si];for(let pi=(si===s1?p1:0);pi<=(si===s2?p2:ks.length-1);pi++)if(ks[pi]&&ln(ks[pi])==='p')set.add(ks[pi])}});return set}
+async function mergeWrong(Z,list,title){ // list: [{bk,keep}] ; first is the base document
+  const base=await loadBook(Z,list[0].bk),bz=base.zip;
+  const k0=keptParas(base,list[0].bk,list[0].keep);
+  base.kids.forEach(ks=>ks.forEach(p=>{if(ln(p)!=='p'||k0.has(p))return;if(hasSec(p))bareSec(p);else p.remove()}));
+  const hx=bz.file('Contents/header.xml'),H=hx?new DOMParser().parseFromString(await hx.async('string'),'application/xml'):null;
+  const hpfN=Object.keys(bz.files).find(f=>/content\.hpf$/i.test(f)),HP=hpfN?new DOMParser().parseFromString(await bz.file(hpfN).async('string'),'application/xml'):null;
+  const lastDoc=base.docs[base.docs.length-1],root=lastDoc.documentElement,PNS=root.firstElementChild?.namespaceURI||'http://www.hancom.co.kr/hwpml/2011/paragraph';
+  const proto=[...root.children].find(p=>ln(p)==='p');
+  const label=t=>{const p=lastDoc.createElementNS(PNS,(proto?.prefix?proto.prefix+':':'hp:')+'p');p.setAttribute('id','0');p.setAttribute('paraPrIDRef','0');p.setAttribute('styleIDRef','0');p.setAttribute('pageBreak','0');p.setAttribute('columnBreak','0');p.setAttribute('merged','0');
+    const r=lastDoc.createElementNS(PNS,p.prefix+':run');r.setAttribute('charPrIDRef','0');const tt=lastDoc.createElementNS(PNS,p.prefix+':t');tt.textContent=t;r.appendChild(tt);p.appendChild(r);return p};
+  if(list.length>1)root.insertBefore(label('['+list[0].bk.name+']'),[...root.children].find(p=>ln(p)==='p'&&!hasSec(p))||null);
+  for(let bi=1;bi<list.length;bi++){const {bk,keep}=list[bi],B=await loadBook(Z,bk),K=keptParas(B,bk,keep);
+    const paras=B.kids.flat().filter(p=>K.has(p));if(!paras.length)continue;
+    // style tables: append the other file's formats with shifted ids
+    const map={};const oh=B.zip.file('Contents/header.xml'),O=oh&&H?new DOMParser().parseFromString(await oh.async('string'),'application/xml'):null;
+    if(O){for(const cat of Object.keys(HCAT)){const bc=allEl(H,cat),oc=allEl(O,cat);const off=bc.reduce((m,e)=>Math.max(m,+e.getAttribute('id')+1||0),0);map[cat]=id=>String(off+(+id));
+        const cont=bc[0]?.parentNode||allEl(H,{borderFill:'borderFills',charPr:'charProperties',tabPr:'tabProperties',paraPr:'paraProperties',numbering:'numberings',bullet:'bullets'}[cat])[0];
+        if(!cont){map[cat]=()=>'0';continue}
+        oc.forEach(e=>{const c=H.importNode(e,true);c.setAttribute('id',map[cat](e.getAttribute('id')));c.__cat=cat;cont.appendChild(c)});cont.setAttribute&&cont.hasAttribute('itemCnt')&&cont.setAttribute('itemCnt',String(allEl(cont,cat).length))}
+      map.font={};for(const ff of allEl(O,'fontface')){const lang=ff.getAttribute('lang'),bf=allEl(H,'fontface').find(x=>x.getAttribute('lang')===lang);if(!bf)continue;const off=allEl(bf,'font').length;map.font[FLANG[lang]]=id=>String(off+(+id));
+        allEl(ff,'font').forEach(f=>{const c=H.importNode(f,true);c.setAttribute('id',map.font[FLANG[lang]](f.getAttribute('id')));bf.appendChild(c)});bf.hasAttribute('fontCnt')&&bf.setAttribute('fontCnt',String(allEl(bf,'font').length))}
+      // fix references inside the imported header items
+      const fixRefs=el=>{[el,...el.getElementsByTagName('*')].forEach(x=>{for(const [cat,a] of Object.entries(HCAT))if(a&&x.hasAttribute&&x.hasAttribute(a))x.setAttribute(a,map[cat](x.getAttribute(a)));
+          if(ln(x)==='fontRef')for(const [k,f] of Object.entries(map.font))if(x.hasAttribute(k))x.setAttribute(k,f(x.getAttribute(k)));
+          if(ln(x)==='heading'&&x.hasAttribute('idRef')&&+x.getAttribute('idRef')>0){const t=x.getAttribute('type');if(t==='BULLET')x.setAttribute('idRef',map.bullet(x.getAttribute('idRef')));else if(t==='NUMBER'||t==='OUTLINE')x.setAttribute('idRef',map.numbering(x.getAttribute('idRef')))}})};
+      for(const cat of Object.keys(HCAT))allEl(H,cat).filter(e=>e.__cat).forEach(e=>{fixRefs(e);delete e.__cat})
+    }
+    // pictures
+    const imap={};if(HP){const ohN=Object.keys(B.zip.files).find(f=>/content\.hpf$/i.test(f)),OP=ohN?new DOMParser().parseFromString(await B.zip.file(ohN).async('string'),'application/xml'):null;
+      const man=allEl(HP,'manifest')[0];if(OP&&man)for(const it of allEl(OP,'item')){const href=it.getAttribute('href')||'';if(!/^BinData\//i.test(href))continue;const f=B.zip.file(href);if(!f)continue;
+        const nid='m'+bi+'_'+it.getAttribute('id'),nh=href.replace(/^BinData\//i,'BinData/m'+bi+'_');bz.file(nh,await f.async('uint8array'));const c=HP.importNode(it,true);c.setAttribute('id',nid);c.setAttribute('href',nh);man.appendChild(c);imap[it.getAttribute('id')]=nid}}
+    root.appendChild(label('['+bk.name+']'));
+    for(const p of paras){const c=lastDoc.importNode(p,true);[...c.getElementsByTagName('*')].filter(e=>ln(e)==='secPr'||(ln(e)==='ctrl'&&allEl(e,'colPr').length)).forEach(e=>e.remove());
+      [c,...c.getElementsByTagName('*')].forEach(x=>{for(const [cat,a] of Object.entries(HCAT))if(a&&x.hasAttribute(a))x.setAttribute(a,O?map[cat](x.getAttribute(a)):'0');if(x.hasAttribute('styleIDRef'))x.setAttribute('styleIDRef','0');if(x.hasAttribute('binaryItemIDRef')&&imap[x.getAttribute('binaryItemIDRef')])x.setAttribute('binaryItemIDRef',imap[x.getAttribute('binaryItemIDRef')]);if(x.hasAttribute('pageBreak'))x.setAttribute('pageBreak','0')});
+      root.appendChild(c)}
+  }
+  for(let i=0;i<base.secs.length;i++)bz.file(base.secs[i],new XMLSerializer().serializeToString(base.docs[i]));
+  if(H)bz.file('Contents/header.xml',new XMLSerializer().serializeToString(H));if(HP)bz.file(hpfN,new XMLSerializer().serializeToString(HP));
+  const mt=bz.file('mimetype');if(mt)bz.file('mimetype',await mt.async('string'),{compression:'STORE'});
+  return bz.generateAsync({type:'uint8array',compression:'DEFLATE',mimeType:'application/hwp+zip'});
+}
 async function exportWrong(sid){
   const L=(pick30[sid]||[]).filter(x=>x.bid&&S.books[x.bid]?.asset);
   if(!L.length){toast('한글 파일에서 가져온 문항이 없어요');return}
   const dl=await claude.use('downloads');if(!dl){toast('이 화면에서는 파일을 받을 수 없어요');return}
   toast('오답자료를 만드는 중이에요…');
-  try{
-    const Z=await jszip(),out=new Z(),by={};L.forEach(x=>(by[x.bid]=by[x.bid]||new Set()).add(x.no));
-    for(const [bid,keep] of Object.entries(by)){
-      const bk=S.books[bid];let raw;try{raw=await FB.bytes(bk.asset)}catch(e){throw new Error('원본 파일을 불러오지 못했어요')}
-      const zip=await Z.loadAsync(raw),secs=secFiles(zip),docs=[];
-      for(const f of secs)docs.push(new DOMParser().parseFromString(await zip.file(f).async('string'),'application/xml'));
-      const kids=docs.map(d=>[...d.documentElement.children]);
-      const drop=[];(bk.probs||[]).forEach((p,i)=>{if(keep.has(i+1)||!p.seg)return;const[s1,p1,s2,p2]=p.seg;for(let si=s1;si<=s2;si++){const ks=kids[si];for(let pi=(si===s1?p1:0);pi<=(si===s2?p2:ks.length-1);pi++)if(ks[pi]&&ln(ks[pi])==='p')drop.push(ks[pi])}});
-      drop.forEach(n=>n.remove());
-      for(let i=0;i<secs.length;i++)zip.file(secs[i],new XMLSerializer().serializeToString(docs[i]));
-      const mt=zip.file('mimetype');if(mt)zip.file('mimetype',await mt.async('string'),{compression:'STORE'});
-      const blob=await zip.generateAsync({type:'uint8array',compression:'DEFLATE'});
-      out.file(`${S.students[sid]?.name||'학생'}_${bk.name}_오답${keep.size}문항.hwpx`.replace(/[\\/:*?"<>|]/g,'_'),blob);
-    }
-    const data=await out.generateAsync({type:'blob'});
-    await dl.save({filename:`${S.students[sid]?.name||'학생'}_개별오답자료_${today()}.zip`,data});
-    toast('오답자료를 저장했어요');
+  const nm=S.students[sid]?.name||'학생',by=new Map();L.forEach(x=>{if(!by.has(x.bid))by.set(x.bid,new Set());by.get(x.bid).add(x.no)});
+  // tests first, then textbooks
+  const list=[...by].map(([bid,keep])=>({bk:S.books[bid],keep})).sort((a,b)=>(a.bk.kind==='교재')-(b.bk.kind==='교재'));
+  try{const Z=await jszip(),data=await mergeWrong(Z,list);
+    await dl.save({filename:`${nm}_개별오답자료_${L.length}문항_${today()}.hwpx`.replace(/[\\/:*?"<>|]/g,'_'),data:new Blob([data],{type:'application/hwp+zip'})});
+    toast(`오답 ${L.length}문항을 한 파일로 저장했어요`);
   }catch(e){if(e&&e.code==='declined')return;toast('만들지 못했어요: '+(e.message||e.code||e))}
 }
 async function sha(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
