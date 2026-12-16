@@ -196,7 +196,7 @@ function makePick(s){
   const log=itemLog(s),wrong=log.filter(x=>!x.ok&&(!u||x.unit===u)&&(!t||x.type===t));
   const wu=new Map(weak(log,'unit').map((o,i)=>[o.k,i]));
   const sh=wrong.map(x=>({x,r:Math.random()+(wu.get(x.unit)??9)*0.15})).sort((a,b)=>a.r-b.r).slice(0,n).map(o=>o.x);
-  pick30[s.id]=sh; // keep the random order: the file uses the same order
+  pick30[s.id]=sh.sort((a,b)=>(a.src||'').localeCompare(b.src||'')||a.no-b.no);
 }
 function stats(s){
   const at=allRecs(s.id);
@@ -1131,7 +1131,7 @@ async function exportWrong(sid){
   const nm=S.students[sid]?.name||'학생',by=new Map();L.forEach(x=>{if(!by.has(x.bid))by.set(x.bid,new Set());by.get(x.bid).add(x.no)});
   // tests first, then textbooks
   const list=[...by].map(([bid,keep])=>({bk:{...S.books[bid],__id:bid},keep})).sort((a,b)=>(a.bk.kind==='교재')-(b.bk.kind==='교재'));
-  try{const Z=await jszip(),data=await mergeWrong(Z,list,L.map(x=>x.bid+':'+x.no));
+  try{const Z=await jszip(),data=await mergeWrong(Z,list,shuffle(L.map(x=>x.bid+':'+x.no)));
     await dl.save({filename:`${nm}_개별오답자료_${L.length}문항_${today()}.hwpx`.replace(/[\\/:*?"<>|]/g,'_'),data:new Blob([data],{type:'application/hwp+zip'})});
     toast(`오답 ${L.length}문항을 한 파일로 저장했어요`);
   }catch(e){if(e&&e.code==='declined')return;toast('만들지 못했어요: '+(e.message||e.code||e))}
