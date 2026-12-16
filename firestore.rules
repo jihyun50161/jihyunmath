@@ -20,11 +20,15 @@ service cloud.firestore {
         && existsAfter(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
 
+    // Student contact details and counseling records: teachers only.
+    match /priv/{id} { allow read, write: if admin(); }
+    match /cons/{id} { allow read, write: if admin(); }
+
     // App data: everyone who opens the site can read; teachers change everything;
     // students and parents may only write their own kinds of records.
     match /{col}/{id} {
-      allow read: if signed() && !(col in ['admins', 'meta']);
-      allow write: if !(col in ['admins', 'meta']) && (admin() ||
+      allow read: if signed() && !(col in ['admins', 'meta', 'priv', 'cons']);
+      allow write: if !(col in ['admins', 'meta', 'priv', 'cons']) && (admin() ||
         (signed() && col in ['checks', 'checkins', 'pw', 'hwsub', 'school', 'qna', 'vreq', 'watch']));
     }
   }
