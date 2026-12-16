@@ -1076,20 +1076,23 @@ async function loadBook(Z,bk){let raw;try{raw=await FB.bytes(bk.asset)}catch(e){
   if((bk.probs||[]).some(p=>!p.seg)){try{const{probs}=await parseHwpx(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength),bk.mode||'start');B.segs=probs.map(p=>p.seg);
     if(teacher()&&probs.length===(bk.probs||[]).length){const bid=Object.keys(S.books).find(k=>S.books[k]===bk);if(bid)save('books/'+bid,{...bk,probs:bk.probs.map((p,i)=>({...p,seg:p.seg||probs[i].seg}))})}}catch(e){}}
   return B}
+function blocksOf(B,bk,keep){const out=[];(bk.probs||[]).forEach((p,i)=>{const sg=p.seg||B.segs?.[i];if(!keep.has(i+1)||!sg)return;const[s1,p1,s2,p2]=sg,L=[];for(let si=s1;si<=s2;si++){const ks=B.kids[si];for(let pi=(si===s1?p1:0);pi<=(si===s2?p2:ks.length-1);pi++)if(ks[pi]&&ln(ks[pi])==='p')L.push(ks[pi])}if(L.length)out.push(L)});return out}
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 function keptParas(B,bk,keep){const set=new Set();(bk.probs||[]).forEach((p,i)=>{const sg=p.seg||B.segs?.[i];if(!keep.has(i+1)||!sg)return;const[s1,p1,s2,p2]=sg;for(let si=s1;si<=s2;si++){const ks=B.kids[si];for(let pi=(si===s1?p1:0);pi<=(si===s2?p2:ks.length-1);pi++)if(ks[pi]&&ln(ks[pi])==='p')set.add(ks[pi])}});return set}
 async function mergeWrong(Z,list,title){ // list: [{bk,keep}] ; first is the base document
   const base=await loadBook(Z,list[0].bk),bz=base.zip;
   const k0=keptParas(base,list[0].bk,list[0].keep);
   base.kids.forEach(ks=>ks.forEach(p=>{if(ln(p)!=='p'||k0.has(p))return;if(hasSec(p))bareSec(p);else p.remove()}));
+  const blocks=blocksOf(base,list[0].bk,list[0].keep).map(L=>L.filter(p=>!hasSec(p)));
   const hx=bz.file('Contents/header.xml'),H=hx?new DOMParser().parseFromString(await hx.async('string'),'application/xml'):null;
   const hpfN=Object.keys(bz.files).find(f=>/content\.hpf$/i.test(f)),HP=hpfN?new DOMParser().parseFromString(await bz.file(hpfN).async('string'),'application/xml'):null;
   const lastDoc=base.docs[base.docs.length-1],root=lastDoc.documentElement,PNS=root.firstElementChild?.namespaceURI||'http://www.hancom.co.kr/hwpml/2011/paragraph';
   const proto=[...root.children].find(p=>ln(p)==='p');
   const label=t=>{const p=lastDoc.createElementNS(PNS,(proto?.prefix?proto.prefix+':':'hp:')+'p');p.setAttribute('id','0');p.setAttribute('paraPrIDRef','0');p.setAttribute('styleIDRef','0');p.setAttribute('pageBreak','0');p.setAttribute('columnBreak','0');p.setAttribute('merged','0');
     const r=lastDoc.createElementNS(PNS,p.prefix+':run');r.setAttribute('charPrIDRef','0');const tt=lastDoc.createElementNS(PNS,p.prefix+':t');tt.textContent=t;r.appendChild(tt);p.appendChild(r);return p};
-  if(list.length>1)root.insertBefore(label('['+list[0].bk.name+']'),[...root.children].find(p=>ln(p)==='p'&&!hasSec(p))||null);
+  blocks.forEach((L,bi)=>{blocks[bi]=L.map(p=>{p.remove();return p.ownerDocument===lastDoc?p:lastDoc.importNode(p,true)})});
   for(let bi=1;bi<list.length;bi++){const {bk,keep}=list[bi],B=await loadBook(Z,bk),K=keptParas(B,bk,keep);
-    const paras=B.kids.flat().filter(p=>K.has(p));if(!paras.length)continue;
+    const bl=blocksOf(B,bk,keep);if(!bl.length)continue;
     // style tables: append the other file's formats with shifted ids
     const map={};const SP=v=>+v>=1e6;const oh=B.zip.file('Contents/header.xml'),O=oh&&H?new DOMParser().parseFromString(await oh.async('string'),'application/xml'):null;
     if(O){for(const cat of Object.keys(HCAT)){const bc=allEl(H,cat),oc=allEl(O,cat);const omin=oc.reduce((m,e)=>Math.min(m,+e.getAttribute('id')),Infinity),bmax=bc.reduce((m,e)=>Math.max(m,+e.getAttribute('id')),-1),off=bc.length?bmax+1-(isFinite(omin)?omin:0):0;map[cat]=id=>String(off+(+id));
@@ -1108,11 +1111,12 @@ async function mergeWrong(Z,list,title){ // list: [{bk,keep}] ; first is the bas
     const imap={};if(HP){const ohN=Object.keys(B.zip.files).find(f=>/content\.hpf$/i.test(f)),OP=ohN?new DOMParser().parseFromString(await B.zip.file(ohN).async('string'),'application/xml'):null;
       const man=allEl(HP,'manifest')[0];if(OP&&man)for(const it of allEl(OP,'item')){const href=it.getAttribute('href')||'';if(!/^BinData\//i.test(href))continue;const f=B.zip.file(href);if(!f)continue;
         const nid='m'+bi+'_'+it.getAttribute('id'),nh=href.replace(/^BinData\//i,'BinData/m'+bi+'_');bz.file(nh,await f.async('uint8array'));const c=HP.importNode(it,true);c.setAttribute('id',nid);c.setAttribute('href',nh);man.appendChild(c);imap[it.getAttribute('id')]=nid}}
-    root.appendChild(label('['+bk.name+']'));
-    for(const p of paras){const c=lastDoc.importNode(p,true);[...c.getElementsByTagName('*')].filter(e=>ln(e)==='secPr'||(ln(e)==='ctrl'&&allEl(e,'colPr').length)).forEach(e=>e.remove());
+    for(const L of bl)blocks.push(L.map(p=>{const c=lastDoc.importNode(p,true);[...c.getElementsByTagName('*')].filter(e=>ln(e)==='secPr'||(ln(e)==='ctrl'&&allEl(e,'colPr').length)).forEach(e=>e.remove());
       [c,...c.getElementsByTagName('*')].forEach(x=>{for(const [cat,a] of Object.entries(HCAT))if(a&&x.hasAttribute(a)&&!SP(x.getAttribute(a)))x.setAttribute(a,O?map[cat](x.getAttribute(a)):'0');if(x.hasAttribute('styleIDRef'))x.setAttribute('styleIDRef','0');if(x.hasAttribute('binaryItemIDRef')&&imap[x.getAttribute('binaryItemIDRef')])x.setAttribute('binaryItemIDRef',imap[x.getAttribute('binaryItemIDRef')]);if(x.hasAttribute('pageBreak'))x.setAttribute('pageBreak','0')});
-      root.appendChild(c)}
+      return c}))
   }
+  // problems in random order (the endnote numbers follow the new order)
+  shuffle(blocks).forEach(L=>L.forEach(p=>{if(p.hasAttribute('pageBreak'))p.setAttribute('pageBreak','0');root.appendChild(p)}));
   base.docs.forEach(d=>allEl(d,'linesegarray').forEach(e=>e.remove()));
   for(let i=0;i<base.secs.length;i++)bz.file(base.secs[i],new XMLSerializer().serializeToString(base.docs[i]));
   if(H)bz.file('Contents/header.xml',new XMLSerializer().serializeToString(H));if(HP)bz.file(hpfN,new XMLSerializer().serializeToString(HP));
