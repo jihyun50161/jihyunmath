@@ -1092,7 +1092,7 @@ async function mergeWrong(Z,list,title){ // list: [{bk,keep}] ; first is the bas
     const paras=B.kids.flat().filter(p=>K.has(p));if(!paras.length)continue;
     // style tables: append the other file's formats with shifted ids
     const map={};const SP=v=>+v>=1e6;const oh=B.zip.file('Contents/header.xml'),O=oh&&H?new DOMParser().parseFromString(await oh.async('string'),'application/xml'):null;
-    if(O){for(const cat of Object.keys(HCAT)){const bc=allEl(H,cat),oc=allEl(O,cat);const off=bc.reduce((m,e)=>Math.max(m,+e.getAttribute('id')+1||0),0);map[cat]=id=>String(off+(+id));
+    if(O){for(const cat of Object.keys(HCAT)){const bc=allEl(H,cat),oc=allEl(O,cat);const omin=oc.reduce((m,e)=>Math.min(m,+e.getAttribute('id')),Infinity),bmax=bc.reduce((m,e)=>Math.max(m,+e.getAttribute('id')),-1),off=bc.length?bmax+1-(isFinite(omin)?omin:0):0;map[cat]=id=>String(off+(+id));
         const cont=bc[0]?.parentNode||allEl(H,{borderFill:'borderFills',charPr:'charProperties',tabPr:'tabProperties',paraPr:'paraProperties',numbering:'numberings',bullet:'bullets'}[cat])[0];
         if(!cont){map[cat]=()=>'0';continue}
         oc.forEach(e=>{const c=H.importNode(e,true);c.setAttribute('id',map[cat](e.getAttribute('id')));c.__cat=cat;cont.appendChild(c)});cont.setAttribute&&cont.hasAttribute('itemCnt')&&cont.setAttribute('itemCnt',String(allEl(cont,cat).length))}
