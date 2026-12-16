@@ -129,7 +129,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='077c58b-1797419007'</script><script src="app.js?v=077c58b-1797419007"></script>
+<script>window.APPV='a225ffc-1797419414'</script><script src="app.js?v=a225ffc-1797419414"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -472,14 +472,15 @@ function wrongTable(h,answers,isTest){
   const g=grade(h.items,answers),rate=g.n?Math.round(g.ok/g.n*100):0;
   return `<div class="sec" style="margin:12px 0 0"><h2 style="font-size:18px">채점 결과 · ${g.ok}/${g.n}문항 정답 (${rate}%)</h2>
    <p class="note" style="margin:0 0 8px">${isTest?`점수 ${g.sc}/${g.mx}점 ${pfTag(h,g)}`:`완성도 ${Math.round(g.ans/g.n*100)}% · 성취도 ${rate>=80?'상':rate>=50?'중':'하'}`}</p>
-   ${g.wrong.length?`<div class="scroll"><table><thead><tr><th>번호</th><th>내 답</th><th>단원</th><th>유형</th><th>난이도</th></tr></thead><tbody>${g.wrong.map(i=>{const it=h.items[i],a=String(answers[i]??'').trim();return `<tr><td><b>${it.no||i+1}번</b></td><td>${a?esc(a):'<span class="tag no">미입력</span>'}</td><td>${esc(it.unit||'-')}</td><td>${esc(it.type||'-')}</td><td>${esc(it.diff||'-')}</td></tr>`}).join('')}</tbody></table></div>`:'<p style="margin:0">틀린 문항이 없어요. 모두 맞았어요!</p>'}</div>`;
+   <h3 style="margin:10px 0 6px;font-size:15px">문항별 채점</h3><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;margin-bottom:12px">${h.items.map((it,i)=>{const w=g.wrong.includes(i),a=String(answers?.[i]??'').trim();return `<div style="border:1.5px solid ${w?'var(--acc)':'var(--ok)'};border-radius:10px;padding:5px 4px;text-align:center;background:${w?'#fdecea':'#e8f5ec'}"><div style="font-size:12px;color:var(--mute)">${esc(it.no||i+1)}번</div><div style="font-size:20px;font-weight:800;line-height:1.1;color:${w?'var(--acc)':'var(--ok)'}">${w?'✕':'○'}</div><div style="font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${a?esc(a):'미입력'}</div></div>`}).join('')}</div>
+   ${g.wrong.length?`<h3 style="margin:0 0 6px;font-size:15px">틀린 문항</h3><div class="scroll"><table><thead><tr><th>번호</th><th>내 답</th><th>단원</th><th>유형</th><th>난이도</th></tr></thead><tbody>${g.wrong.map(i=>{const it=h.items[i],a=String(answers[i]??'').trim();return `<tr><td><b>${it.no||i+1}번</b></td><td>${a?esc(a):'<span class="tag no">미입력</span>'}</td><td>${esc(it.unit||'-')}</td><td>${esc(it.type||'-')}</td><td>${esc(it.diff||'-')}</td></tr>`}).join('')}</tbody></table></div>`:'<p style="margin:0">틀린 문항이 없어요. 모두 맞았어요!</p>'}</div>`;
 }
 const nowDT=()=>today()+'T'+nowHMS().slice(0,5);
 const asgOf=s=>byDate(S.tests).filter(t=>(t.sids||[]).includes(s.id)&&hasItems(t));
 function myTests(s){const L=asgOf(s);if(!L.length)return '';const P=parent();
   const open=L.filter(t=>!tAns(t,s.id));
   return `<div class="sec" ${open.length&&!P?'style="border:2px solid var(--blue2)"':''}><h2>배정된 테스트 <span class="note">${open.length?'미응시 '+open.length+'개':'모두 응시했어요'}</span></h2><div class="list">${L.map(t=>{const r=testRes(t,s.id),late=t.due&&nowDT()>t.due;
-   return `<div class="row"><div class="t"><b><span class="tag">${esc(t.kind||'테스트')}</span>${esc(t.title)}</b><small>${t.items.length}문항${t.due?' · 기한 '+kDT(t.due):''}${r?' · 제출함':late?' · 기한 지남':''}</small></div>${r?`<b style="font-size:18px">${r.sc}<span class="note">/${r.mx}</span></b>${pfTag(t,r)}<button class="btn ghost sm" data-twrong="${t.id}" data-sid="${s.id}">오답 확인</button>`:P?'<span class="tag no">미응시</span>':late?'<span class="tag no">기한 지남</span>':`<button class="btn sm" data-tans="${t.id}">답안 입력</button>`}</div>`}).join('')}</div></div>`}
+   return `<div class="row"><div class="t"><b><span class="tag">${esc(t.kind||'테스트')}</span>${esc(t.title)}</b><small>${t.items.length}문항${t.due?' · 기한 '+kDT(t.due):''}${r?' · 제출함':late?' · 기한 지남':''}</small></div>${r?`<b style="font-size:18px">${r.sc}<span class="note">/${r.mx}</span></b>${pfTag(t,r)}<button class="btn ghost sm" data-twrong="${t.id}" data-sid="${s.id}">채점 결과</button>`:P?'<span class="tag no">미응시</span>':late?'<span class="tag no">기한 지남</span>':`<button class="btn sm" data-tans="${t.id}">답안 입력</button>`}</div>`}).join('')}</div></div>`}
 function tAnswer(id){const t=S.tests[id];if(!t||!hasItems(t)||!me)return;
   if(tAns(t,me)){toast('이미 제출한 테스트예요');return}if(t.due&&nowDT()>t.due){toast('제출 기한이 지났어요');return}
   openSheet(`<form class="f" id="taf"><h2 style="margin:0">${esc(t.title)} 답안 입력</h2><p class="note">${t.items.length}문항${t.due?' · 기한 '+kDT(t.due):''} · 한 번만 제출할 수 있어요. 제출하면 바로 채점돼요.</p>
