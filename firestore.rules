@@ -24,8 +24,13 @@ service cloud.firestore {
     match /priv/{id} { allow read, write: if admin(); }
     match /cons/{id} { allow read, write: if admin(); }
 
-    // Online test answers: a student submits once; only teachers change or delete them.
-    match /tsub/{id} { allow create: if signed() && !exists(/databases/$(database)/documents/tsub/$(id)); }
+    // Online test answers: the first submission is the score; only teachers change or delete it.
+    match /tsub/{id} {
+      allow create: if signed() && !exists(/databases/$(database)/documents/tsub/$(id));
+      // later corrections go into 'fix'; the first answers (the score) stay as they were
+      allow update: if signed() && request.resource.data.answers == resource.data.answers
+        && request.resource.data.sid == resource.data.sid && request.resource.data.tid == resource.data.tid;
+    }
 
     // App data: everyone who opens the site can read; teachers change everything;
     // students and parents may only write their own kinds of records.
