@@ -170,7 +170,7 @@ ICON.qna='<path d="M4 4h16v12H8l-4 4z"/><path d="M9 9h6M9 12h4"/>';
 ICON.shome=ICON.home;
 
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2400)}
-const PF=['phone','sphone','school'];
+const PF=['phone','sphone','school','grade'];
 async function save(path,obj){try{if(path.startsWith('students/')&&obj&&teacher()){const id=path.slice(9),pv={...(S.priv[id]||{})};let has=false;obj={...obj};PF.forEach(k=>{if(k in obj){pv[k]=obj[k]??'';has=true;delete obj[k]}});if(has)await db.doc('priv/'+id).set(pv)}await db.doc(path).set(obj);return true}catch(e){toast('저장하지 못했어요: '+(e.message||e.code||e));return false}}
 async function del(path){try{await db.doc(path).delete();if(path.startsWith('students/')&&teacher())await db.doc('priv/'+path.slice(9)).delete().catch(()=>{})}catch(e){toast('삭제하지 못했어요')}}
 async function copy(t){try{await navigator.clipboard.writeText(t);toast('문자 문구를 복사했어요')}catch(e){toast('복사하지 못했어요. 문구를 길게 눌러 복사해 주세요')}}
@@ -561,7 +561,7 @@ function vStudents(){
     ${inCls?`<button type="button" class="btn sm ghost" data-stact="out" ${sel?'':'disabled'}>이 반에서 빼기</button>`:''}
     <button type="button" class="btn sm ghost" data-stact="del" ${sel?'':'disabled'} style="color:var(--bad)">${stDel&&sel?`정말 삭제 (${sel}명)`:'삭제'}</button></div>
    <p class="note" style="margin:0 0 8px">반 배정: 고른 반을 더해요(다른 반은 그대로). 전반: ${inCls?'지금 보고 있는 반에서 빼고 고른 반으로 옮겨요':'다른 반을 모두 빼고 고른 반에만 넣어요'}. 삭제: 학생과 비밀번호를 지워요.</p>
-   <div>${L.map(st=>`<label style="display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid ${stSel.has(st.id)?'var(--blue2)':'var(--line)'};border-radius:12px;margin-bottom:6px;background:var(--bg);cursor:pointer"><input type="checkbox" data-stsel="${st.id}" ${stSel.has(st.id)?'checked':''} style="width:22px;min-height:22px;flex:none"><span style="flex:1;min-width:0">${nmBtn(st)}${st.school?` <span class="note">${esc(st.school)}</span>`:''}<br><span style="display:inline-flex;gap:4px;flex-wrap:wrap;margin-top:4px">${st.cids.map(cName).filter(Boolean).map(n=>`<span class="tag">${esc(n)}</span>`).join('')||'<span class="tag no">미배정</span>'}</span><br><small class="note">학생 ${esc(st.sphone||'–')} · 학부모 ${esc(st.phone||'–')} · 비밀번호 ${S.pw[st.id]?'변경함':'초기'}</small></span><span style="display:flex;flex-direction:column;gap:4px;flex:none"><button type="button" class="btn ghost sm" data-report="${st.id}">기록</button><button type="button" class="btn ghost sm" data-edst="${st.id}">수정</button></span></label>`).join('')||`<p class="note">${stF==='none'?'미배정 학생이 없어요':'이 반에 학생이 없어요'}</p>`}</div></div>
+   <div>${L.map(st=>`<label style="display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid ${stSel.has(st.id)?'var(--blue2)':'var(--line)'};border-radius:12px;margin-bottom:6px;background:var(--bg);cursor:pointer"><input type="checkbox" data-stsel="${st.id}" ${stSel.has(st.id)?'checked':''} style="width:22px;min-height:22px;flex:none"><span style="flex:1;min-width:0">${nmBtn(st)}${st.school||st.grade?` <span class="note">${esc([st.school,st.grade].filter(Boolean).join(' '))}</span>`:''}<br><span style="display:inline-flex;gap:4px;flex-wrap:wrap;margin-top:4px">${st.cids.map(cName).filter(Boolean).map(n=>`<span class="tag">${esc(n)}</span>`).join('')||'<span class="tag no">미배정</span>'}</span><br><small class="note">학생 ${esc(st.sphone||'–')} · 학부모 ${esc(st.phone||'–')} · 비밀번호 ${S.pw[st.id]?'변경함':'초기'}</small></span><span style="display:flex;flex-direction:column;gap:4px;flex:none"><button type="button" class="btn ghost sm" data-report="${st.id}">기록</button><button type="button" class="btn ghost sm" data-edst="${st.id}">수정</button></span></label>`).join('')||`<p class="note">${stF==='none'?'미배정 학생이 없어요':'이 반에 학생이 없어요'}</p>`}</div></div>
    ${clsCards(cs,ss)}`;
 }
 const clsCards=(cs,ss)=>`<h2>반 정보 <span class="note">정규 ${cs.filter(c=>c.type!=='특강').length} · 특강 ${cs.filter(c=>c.type==='특강').length}</span></h2><div class="list">${cs.map(c=>`<div class="row"><div class="t"><b>${esc(c.name)} <span class="tag ${c.type==='특강'?'ok':''}">${esc(c.type||'정규')}</span></b><small>${parseSched(c.sched).map(x=>x.day+' '+hm(x.start)+'–'+hm(x.end)).join(' · ')||'시간표 미설정'} · ${ss.filter(s=>inC(s,c.id)).length}명</small></div><button class="btn sm" data-clsed="${c.id}">반 편집</button></div>`).join('')}</div>`;
@@ -678,7 +678,7 @@ function form(title,fields,vals,onSave,onDel){
   if(onDel){let armed=false;$('#frmDel').addEventListener('click',async e=>{if(!armed){armed=true;e.target.textContent='한 번 더 누르면 삭제';return}await onDel();closeSheet();toast('삭제했어요')})}
 }
 const F={
- st:[{k:'name',l:'이름 (로그인 ID)',req:1},{k:'cids',l:'반 배정 (여러 반 선택 가능)',t:'cids'},{k:'clinic',l:'클리닉 개별 시간',t:'area',ph:'일 14:00-17:00',h:'한 줄에 하나씩, 요일과 24시간 형식으로 적어요'},{k:'school',l:'학교/학년'},{k:'sphone',l:'학생 연락처',t:'tel'},{k:'phone',l:'학부모 연락처',t:'tel'}],
+ st:[{k:'name',l:'이름 (로그인 ID)',req:1},{k:'cids',l:'반 배정 (여러 반 선택 가능)',t:'cids'},{k:'clinic',l:'클리닉 개별 시간',t:'area',ph:'일 14:00-17:00',h:'한 줄에 하나씩, 요일과 24시간 형식으로 적어요'},{k:'school',l:'학교'},{k:'grade',l:'학년',ph:'예: 중2'},{k:'sphone',l:'학생 연락처',t:'tel'},{k:'phone',l:'학부모 연락처',t:'tel'}],
  folder:[{k:'kind',l:'종류',t:'select',o:v=>[['video','나의 강의실 (영상)'],['file','자료실 (교재·시험지·자료)']].map(([a,b])=>`<option value="${a}" ${a===v?'selected':''}>${b}</option>`).join('')},{k:'name',l:'폴더 이름',req:1},{k:'cids',l:'반 전체에 열기',t:'cids'},{k:'sids',l:'개별 학생에게 열기',t:'sids'}],
  lec:[{k:'cat',l:'강의 종류',t:'select',o:v=>LCAT.map(a=>`<option ${a===(v||'정규')?'selected':''}>${a}</option>`).join('')},{k:'title',l:'유튜브 제목',req:1},{k:'date',l:'수업일',t:'date',h:'보충 강의는 수업일을 넣지 않아도 돼요'},{k:'desc',l:'내용',t:'area',ph:'예: 연립방정식 활용 3~8번 풀이'},{k:'url',l:'유튜브 링크',t:'url',req:1,ph:'https://youtu.be/...'},{k:'cids',l:'반 전체에 열기',t:'cids'},{k:'sids',l:'개별 학생에게 열기',t:'sids'}],
  cls:[{k:'name',l:'반 이름',req:1},{k:'sched',l:'시간표',t:'area',ph:'월 18:00-22:00\n금 18:00-22:00',h:'한 줄에 하나씩, 요일과 24시간 형식으로 적어요 (오후 6시는 18:00)'},{k:'order',l:'표시 순서',t:'number'}],
@@ -689,20 +689,30 @@ const F={
 };
 const ckCls=(name,sel)=>`<span class="seg">${clsList().map(c=>`<label style="display:flex;gap:6px;align-items:center;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 10px"><input type="checkbox" name="${name}" value="${esc(c.id)}" ${sel.includes(c.id)?'checked':''} style="width:20px;min-height:20px">${esc(c.name)}</label>`).join('')}</span>`;
 async function saveMany(ws){let ok=true;for(let i=0;i<ws.length;i+=10){const r=await Promise.all(ws.slice(i,i+10).map(([p,o])=>o===null?del(p).then(()=>true):save(p,o)));if(r.includes(false))ok=false}return ok}
+const snRow=n=>`<div class="snr" style="border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px;margin-bottom:8px;background:var(--bg)"><div style="display:flex;align-items:center"><b class="grow">학생 ${n}</b>${n>1?'<button type="button" class="btn ghost sm" data-snrm>빼기</button>':''}</div>
+  <label>이름<input name="nm" ${n===1?'required':''} placeholder="홍길동" autocomplete="off"></label>
+  <div style="display:grid;grid-template-columns:2fr 1fr;gap:8px"><label>학교<input name="sc" placeholder="목동중" autocomplete="off"></label><label>학년<select name="gr"><option value="">선택</option>${['초4','초5','초6','중1','중2','중3','고1','고2','고3','N수'].map(g=>`<option>${g}</option>`).join('')}</select></label></div>
+  <label>학생 연락처<input name="sp" type="tel" inputmode="tel" placeholder="010-0000-0000"></label>
+  <label>학부모 연락처<input name="pp" type="tel" inputmode="tel" placeholder="010-0000-0000"></label></div>`;
 function stNew(){
   const cur=cls&&cls!=='all'&&cls!=='clinic'?[cls]:[];
   openSheet(`<form class="f" id="snf"><h2 style="margin:0">신규생 등록</h2>
-   <label>학생 이름 (한 줄에 한 명씩, 여러 명 가능)<textarea name="names" rows="6" required placeholder="홍길동, 010-1234-5678, 목동중 2, 010-9876-5432\n김철수"></textarea><span class="note">이름 뒤에 쉼표로 학부모 연락처, 학교/학년, 학생 연락처 순서로 적으면 함께 저장돼요. 이름이 로그인 ID가 돼요.</span></label>
+   <div id="snRows">${snRow(1)}</div>
+   <button type="button" class="btn ghost" id="snMore">+ 학생 한 명 더</button>
    <label>반 배정 (여러 반 선택 가능)${ckCls('cids',cur)}</label>
-   <label>클리닉 개별 시간 (선택, 모두에게 같게 넣어요)<textarea name="clinic" rows="2" placeholder="일 14:00-17:00"></textarea></label>
+   <label>클리닉 시간 (선택)<textarea name="clinic" rows="2" placeholder="일 14:00-17:00"></textarea><span class="note">한 줄에 하나씩 적어요. 여러 명을 함께 등록하면 모두에게 같게 들어가요.</span></label>
    <p class="note" style="margin:0">처음 비밀번호는 학생·학부모 모두 1111이에요.</p>
    <div class="bar"><button class="btn" id="snBtn">등록하기</button><button type="button" class="btn ghost" data-close>취소</button></div></form>`);
+  const renum=()=>$('#snRows').querySelectorAll('.snr').forEach((r,i)=>r.querySelector('b').textContent='학생 '+(i+1));
+  $('#snMore').addEventListener('click',()=>{const n=$('#snRows').querySelectorAll('.snr').length+1;$('#snRows').insertAdjacentHTML('beforeend',snRow(n));$('#snRows').lastElementChild.querySelector('[name=nm]').focus()});
+  $('#snRows').addEventListener('click',e=>{const b=e.target.closest('[data-snrm]');if(b){b.closest('.snr').remove();renum()}});
   $('#snf').addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(e.target),cids=fd.getAll('cids'),clinic=String(fd.get('clinic')||'').trim();
-    const have=new Set(studs().map(x=>x.name)),L=String(fd.get('names')||'').split('\n').map(l=>l.split(/[,，]/).map(x=>x.trim())).filter(a=>a[0]);
+    const v=k=>[...$('#snRows').querySelectorAll(`[name=${k}]`)].map(x=>x.value.trim());const nm=v('nm'),sc=v('sc'),gr=v('gr'),sp=v('sp'),pp=v('pp');
+    const L=nm.map((n,i)=>({name:n,school:sc[i],grade:gr[i],sphone:sp[i],phone:pp[i]})).filter(o=>o.name);
     if(!L.length){toast('이름을 적어 주세요');return}
-    const dup=L.filter(a=>have.has(a[0])).map(a=>a[0]);if(dup.length&&!confirmDup(dup))return;
-    $('#snBtn').disabled=true;const ws=L.map((a,i)=>['students/'+uid()+i,{name:a[0],phone:a[1]||'',school:a[2]||'',sphone:a[3]||'',cids,clinic}]);
-    if(await saveMany(ws)){closeSheet();toast(L.length+'명을 등록했어요')}else $('#snBtn').disabled=false});
+    const have=new Set(studs().map(x=>x.name)),dup=L.filter(o=>have.has(o.name)).map(o=>o.name);if(dup.length&&!confirmDup(dup))return;
+    $('#snBtn').disabled=true;const ws=L.map((o,i)=>['students/'+uid()+i,{...o,cids,clinic}]);
+    if(await saveMany(ws)){closeSheet();toast(L.length===1?L[0].name+' 학생을 등록했어요':L.length+'명을 등록했어요')}else $('#snBtn').disabled=false});
 }
 let dupOk='';const confirmDup=d=>{const k=d.join();if(dupOk===k)return true;dupOk=k;toast('이미 있는 이름이에요: '+d.join(', ')+' · 그래도 등록하려면 한 번 더 눌러 주세요');return false};
 function clsSheet(cid){
@@ -737,7 +747,8 @@ function stInfo(sid){
   const st=studs().find(x=>x.id===sid);if(!st)return;const L=consOf(sid),now=today()+'T'+nowHMS().slice(0,5);
   openSheet(`<h2 style="margin:0 0 12px">${esc(st.name)}</h2>
    <div class="list"><div class="row"><div class="t"><small>학생명</small><b>${esc(st.name)}</b></div></div>
-    <div class="row"><div class="t"><small>학교/학년</small><b>${esc(st.school||'')||'<span class="note">없음</span>'}</b></div></div>
+    <div class="row"><div class="t"><small>학교</small><b>${esc(st.school||'')||'<span class="note">없음</span>'}</b></div></div>
+    <div class="row"><div class="t"><small>학년</small><b>${esc(st.grade||'')||'<span class="note">없음</span>'}</b></div></div>
     <div class="row"><div class="t"><small>학생 연락처</small><b>${telA(st.sphone)}</b></div></div>
     <div class="row"><div class="t"><small>학부모 연락처</small><b>${telA(st.phone)}</b></div></div>
     <div class="row"><div class="t"><small>반</small><b>${esc(st.cids.map(cName).filter(Boolean).join(', ')||'미배정')}</b></div></div></div>
@@ -786,13 +797,13 @@ function stEditAll(){
   const ss=studs(),cs=clsList();if(!ss.length){toast('등록된 학생이 없어요');return}
   openSheet(`<form class="f" id="sef"><h2 style="margin:0">학생 한번에 편집</h2>
    <p class="note" style="margin:0">여러 학생의 이름, 반, 연락처, 학교를 한 화면에서 고치고 한 번에 저장해요. "삭제"를 체크한 학생은 저장할 때 지워져요.</p>
-   <div style="overflow:auto;max-height:60vh"><table style="min-width:${650+cs.length*70}px"><thead><tr><th>이름</th>${cs.map(c=>`<th style="text-align:center">${esc(c.name)}</th>`).join('')}<th>학생 연락처</th><th>학부모 연락처</th><th>학교/학년</th><th style="text-align:center">삭제</th></tr></thead>
-   <tbody>${ss.map(st=>`<tr><td><input name="n_${st.id}" value="${esc(st.name)}" style="min-width:90px"></td>${cs.map(c=>`<td style="text-align:center"><input type="checkbox" name="c_${st.id}" value="${esc(c.id)}" ${inC(st,c.id)?'checked':''} style="width:22px;min-height:22px"></td>`).join('')}<td><input name="sp_${st.id}" value="${esc(st.sphone||'')}" type="tel" style="min-width:120px"></td><td><input name="p_${st.id}" value="${esc(st.phone||'')}" type="tel" style="min-width:120px"></td><td><input name="s_${st.id}" value="${esc(st.school||'')}" style="min-width:100px"></td><td style="text-align:center"><input type="checkbox" name="x_${st.id}" style="width:22px;min-height:22px"></td></tr>`).join('')}</tbody></table></div>
+   <div style="overflow:auto;max-height:60vh"><table style="min-width:${720+cs.length*70}px"><thead><tr><th>이름</th>${cs.map(c=>`<th style="text-align:center">${esc(c.name)}</th>`).join('')}<th>학생 연락처</th><th>학부모 연락처</th><th>학교</th><th>학년</th><th style="text-align:center">삭제</th></tr></thead>
+   <tbody>${ss.map(st=>`<tr><td><input name="n_${st.id}" value="${esc(st.name)}" style="min-width:90px"></td>${cs.map(c=>`<td style="text-align:center"><input type="checkbox" name="c_${st.id}" value="${esc(c.id)}" ${inC(st,c.id)?'checked':''} style="width:22px;min-height:22px"></td>`).join('')}<td><input name="sp_${st.id}" value="${esc(st.sphone||'')}" type="tel" style="min-width:120px"></td><td><input name="p_${st.id}" value="${esc(st.phone||'')}" type="tel" style="min-width:120px"></td><td><input name="s_${st.id}" value="${esc(st.school||'')}" style="min-width:100px"></td><td><input name="g_${st.id}" value="${esc(st.grade||'')}" style="min-width:60px"></td><td style="text-align:center"><input type="checkbox" name="x_${st.id}" style="width:22px;min-height:22px"></td></tr>`).join('')}</tbody></table></div>
    <div class="bar"><button class="btn" id="seBtn">모두 저장</button><button type="button" class="btn ghost" data-close>취소</button></div></form>`);
   $('#sef').addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(e.target),ws=[];let n=0,x=0;
     ss.forEach(st=>{const{id,...o}=st;if(fd.get('x_'+id)){ws.push(['students/'+id,null],['pw/'+id,null]);x++;return}
-      const nn={...o,name:String(fd.get('n_'+id)||'').trim()||st.name,cids:[...fd.getAll('c_'+id),...st.cids.filter(c=>!S.classes[c])],phone:String(fd.get('p_'+id)||'').trim(),sphone:String(fd.get('sp_'+id)||'').trim(),school:String(fd.get('s_'+id)||'').trim()};
-      if(JSON.stringify([nn.name,[...nn.cids].sort(),nn.phone,nn.sphone,nn.school])!==JSON.stringify([st.name,[...st.cids].sort(),st.phone||'',st.sphone||'',st.school||''])){ws.push(['students/'+id,nn]);n++}});
+      const nn={...o,name:String(fd.get('n_'+id)||'').trim()||st.name,cids:[...fd.getAll('c_'+id),...st.cids.filter(c=>!S.classes[c])],phone:String(fd.get('p_'+id)||'').trim(),sphone:String(fd.get('sp_'+id)||'').trim(),school:String(fd.get('s_'+id)||'').trim(),grade:String(fd.get('g_'+id)||'').trim()};
+      if(JSON.stringify([nn.name,[...nn.cids].sort(),nn.phone,nn.sphone,nn.school,nn.grade])!==JSON.stringify([st.name,[...st.cids].sort(),st.phone||'',st.sphone||'',st.school||'',st.grade||''])){ws.push(['students/'+id,nn]);n++}});
     if(!ws.length){closeSheet();return}$('#seBtn').disabled=true;if(await saveMany(ws)){closeSheet();toast(`${n?n+'명 수정':''}${n&&x?', ':''}${x?x+'명 삭제':''}했어요`)}else $('#seBtn').disabled=false});
 }
 function lecToggle(){const c=$('#frm [name=cat]'),d=$('#frm [name=date]');if(!c||!d)return;const f=()=>{const sup=c.value==='보충';d.closest('label').style.display=sup?'none':'';if(sup)d.value=''};c.addEventListener('change',f);f()}
