@@ -129,7 +129,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='133f697-1797428233'</script><script src="app.js?v=133f697-1797428233"></script>
+<script>window.APPV='275e1b5-1797428874'</script><script src="app.js?v=275e1b5-1797428874"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -313,7 +313,7 @@ function makePick(s){
   const log=itemLog(s),wrong=log.filter(x=>!x.ok&&(!u||x.unit===u)&&(!t||x.type===t)&&(!src||src.includes(x.sk))&&inScope(x,pickF[s.id]));
   const wu=new Map(weak(log,'unit').map((o,i)=>[o.k,i]));
   const sh=wrong.map(x=>({x,r:Math.random()+(wu.get(x.unit)??9)*0.15})).sort((a,b)=>a.r-b.r).slice(0,n).map(o=>o.x);
-  pick30[s.id]=shuffle(sh); // random order; the saved file uses this same order
+  pick30[s.id]=shuffle(sh);pick30[s.id].pid=Date.now().toString(36); // random order; the saved file uses this same order
 }
 function stats(s){
   const at=allRecs(s.id);
@@ -1202,14 +1202,14 @@ async function loadBook(Z,bk){let raw;try{raw=await FB.bytes(bk.asset)}catch(e){
 function blocksOf(B,bk,keep){const out=[];(bk.probs||[]).forEach((p,i)=>{const sg=p.seg||B.segs?.[i];if(!keep.has(i+1)||!sg)return;const[s1,p1,s2,p2]=sg,L=[];for(let si=s1;si<=s2;si++){const ks=B.kids[si];for(let pi=(si===s1?p1:0);pi<=(si===s2?p2:ks.length-1);pi++)if(ks[pi]&&ln(ks[pi])==='p')L.push(ks[pi])}if(L.length){L.key=(bk.__id||'')+':'+(i+1);out.push(L)}});return out}
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 function keptParas(B,bk,keep){const set=new Set();(bk.probs||[]).forEach((p,i)=>{const sg=p.seg||B.segs?.[i];if(!keep.has(i+1)||!sg)return;const[s1,p1,s2,p2]=sg;for(let si=s1;si<=s2;si++){const ks=B.kids[si];for(let pi=(si===s1?p1:0);pi<=(si===s2?p2:ks.length-1);pi++)if(ks[pi]&&ln(ks[pi])==='p')set.add(ks[pi])}});return set}
-async function mergeWrong(Z,list,order){ // list: [{bk,keep}] ; first is the base document
+async function mergeWrong(Z,list,order,info){ // list: [{bk,keep}] ; first is the base document
   const base=await loadBook(Z,list[0].bk),bz=base.zip;
   const k0=keptParas(base,list[0].bk,list[0].keep);
   base.kids.forEach(ks=>ks.forEach(p=>{if(ln(p)!=='p'||k0.has(p))return;if(hasSec(p))bareSec(p);else p.remove()}));
   const blocks=blocksOf(base,list[0].bk,list[0].keep).map(L=>{const f=L.filter(p=>!hasSec(p));f.key=L.key;return f});
   const hx=bz.file('Contents/header.xml'),H=hx?new DOMParser().parseFromString(await hx.async('string'),'application/xml'):null;
   const hpfN=Object.keys(bz.files).find(f=>/content\.hpf$/i.test(f)),HP=hpfN?new DOMParser().parseFromString(await bz.file(hpfN).async('string'),'application/xml'):null;
-  const lastDoc=base.docs[base.docs.length-1],root=lastDoc.documentElement,PNS=root.firstElementChild?.namespaceURI||'http://www.hancom.co.kr/hwpml/2011/paragraph';
+  const lastDoc=base.docs[0],root=lastDoc.documentElement,PNS=root.firstElementChild?.namespaceURI||'http://www.hancom.co.kr/hwpml/2011/paragraph';
   const proto=[...root.children].find(p=>ln(p)==='p');
   const label=t=>{const p=lastDoc.createElementNS(PNS,(proto?.prefix?proto.prefix+':':'hp:')+'p');p.setAttribute('id','0');p.setAttribute('paraPrIDRef','0');p.setAttribute('styleIDRef','0');p.setAttribute('pageBreak','0');p.setAttribute('columnBreak','0');p.setAttribute('merged','0');
     const r=lastDoc.createElementNS(PNS,p.prefix+':run');r.setAttribute('charPrIDRef','0');const tt=lastDoc.createElementNS(PNS,p.prefix+':t');tt.textContent=t;r.appendChild(tt);p.appendChild(r);return p};
@@ -1239,9 +1239,34 @@ async function mergeWrong(Z,list,order){ // list: [{bk,keep}] ; first is the bas
       return c});nb.key=L.key;blocks.push(nb)}
   }
   // problems in random order (the endnote numbers follow the new order)
-  (order?blocks.sort((a,b)=>order.indexOf(a.key)-order.indexOf(b.key)):shuffle(blocks)).forEach(L=>L.forEach(p=>{if(p.hasAttribute('pageBreak'))p.setAttribute('pageBreak','0');root.appendChild(p)}));
-  base.docs.forEach(d=>allEl(d,'linesegarray').forEach(e=>e.remove()));
-  for(let i=0;i<base.secs.length;i++)bz.file(base.secs[i],new XMLSerializer().serializeToString(base.docs[i]));
+  const ord=(order?blocks.sort((a,b)=>order.indexOf(a.key)-order.indexOf(b.key)):shuffle(blocks)).filter(L=>L.length);
+  // one section only: drop the other section files of the base
+  for(let i=1;i<base.secs.length;i++){bz.remove(base.secs[i]);if(HP){const nm=base.secs[i].replace(/^Contents\//,'');allEl(HP,'item').filter(it=>(it.getAttribute('href')||'').replace(/^Contents\//,'')===nm).forEach(it=>{const id=it.getAttribute('id');allEl(HP,'itemref').filter(r=>r.getAttribute('idref')===id).forEach(r=>r.remove());it.remove()})}}
+  if(H&&base.secs.length>1)H.documentElement.setAttribute('secCnt','1');
+  // template: page 1 cover, page 2 list, page 3+ two columns with one problem per column
+  const cols=allEl(root,'colPr'),c0=cols[0];
+  const twoCol=c0?c0.cloneNode(true):lastDoc.createElementNS(PNS,(proto?.prefix||'hp')+':colPr');
+  if(!c0){twoCol.setAttribute('id','');twoCol.setAttribute('type','NEWSPAPER');twoCol.setAttribute('layout','LEFT');twoCol.setAttribute('sameSz','1');twoCol.setAttribute('sameGap','2268')}
+  twoCol.setAttribute('colCount','2');twoCol.setAttribute('type','NEWSPAPER');[...twoCol.children].forEach(e=>e.remove());
+  const cl=lastDoc.createElementNS(PNS,twoCol.prefix+':colLine');cl.setAttribute('type','SOLID');cl.setAttribute('width','0.12 mm');cl.setAttribute('color','#000000');twoCol.appendChild(cl);
+  cols.forEach(c=>{c.setAttribute('colCount','1');[...c.children].forEach(e=>e.remove())});
+  let big='0',mid='0',ctr='0';
+  if(H){const nid=cat=>String(allEl(H,cat).reduce((m,e)=>Math.max(m,+e.getAttribute('id')),-1)+1);
+    const addCh=(h,b)=>{const c0=allEl(H,'charPr').find(e=>e.getAttribute('id')==='0');if(!c0)return '0';const c=c0.cloneNode(true),id=nid('charPr');c.setAttribute('id',id);c.setAttribute('height',String(h));
+      if(b&&!allEl(c,'bold').length){const bo=H.createElementNS(c0.namespaceURI,(c0.prefix?c0.prefix+':':'')+'bold'),u=[...c.children].find(e=>['underline','strikeout','outline','shadow'].includes(ln(e)));u?c.insertBefore(bo,u):c.appendChild(bo)}
+      c0.parentNode.appendChild(c);c0.parentNode.hasAttribute('itemCnt')&&c0.parentNode.setAttribute('itemCnt',String(allEl(c0.parentNode,'charPr').length));return id};
+    big=addCh(2400,1);mid=addCh(1300,0);
+    const p0=allEl(H,'paraPr').find(e=>e.getAttribute('id')==='0');if(p0){const c=p0.cloneNode(true);ctr=nid('paraPr');c.setAttribute('id',ctr);allEl(c,'align').forEach(a=>a.setAttribute('horizontal','CENTER'));p0.parentNode.appendChild(c);p0.parentNode.hasAttribute('itemCnt')&&p0.parentNode.setAttribute('itemCnt',String(allEl(p0.parentNode,'paraPr').length))}}
+  const line=(t,ch,pp,pb)=>{const p=label(t);p.setAttribute('paraPrIDRef',pp||'0');p.firstChild.setAttribute('charPrIDRef',ch||'0');if(pb)p.setAttribute('pageBreak','1');root.appendChild(p);return p};
+  if(info){for(let i=0;i<9;i++)line('');line(info.title,big,ctr);line('');line('');
+    info.lines.forEach(([k,v])=>{line(k+' : '+(v||'-'),mid,ctr);line('')});
+    line('문항 목록',big,'0',1);line('');(info.list||[]).forEach((t,i)=>line((i+1)+'. '+t,mid))}
+  ord.forEach((L,bi)=>L.forEach((p,pi)=>{if(p.hasAttribute('pageBreak'))p.setAttribute('pageBreak','0');p.setAttribute('columnBreak','0');
+    if(pi===0&&bi===0){if(info)p.setAttribute('pageBreak','1');const fr=[...p.children].find(r=>ln(r)==='run'),r=lastDoc.createElementNS(PNS,p.prefix+':run'),ct=lastDoc.createElementNS(PNS,p.prefix+':ctrl');r.setAttribute('charPrIDRef',fr?.getAttribute('charPrIDRef')||'0');ct.appendChild(twoCol);r.appendChild(ct);p.insertBefore(r,p.firstChild)}
+    else if(pi===0)p.setAttribute('columnBreak','1');
+    root.appendChild(p)}));
+  allEl(lastDoc,'linesegarray').forEach(e=>e.remove());
+  bz.file(base.secs[0],new XMLSerializer().serializeToString(lastDoc));
   if(H)bz.file('Contents/header.xml',new XMLSerializer().serializeToString(H));if(HP)bz.file(hpfN,new XMLSerializer().serializeToString(HP));
   const mt=bz.file('mimetype');if(mt)bz.file('mimetype',await mt.async('string'),{compression:'STORE'});
   return bz.generateAsync({type:'uint8array',compression:'DEFLATE',mimeType:'application/hwp+zip'});
@@ -1254,8 +1279,16 @@ async function exportWrong(sid){
   const nm=S.students[sid]?.name||'학생',by=new Map();L.forEach(x=>{if(!by.has(x.bid))by.set(x.bid,new Set());by.get(x.bid).add(x.no)});
   // tests first, then textbooks
   const list=[...by].map(([bid,keep])=>({bk:{...S.books[bid],__id:bid},keep})).sort((a,b)=>(a.bk.kind==='교재')-(b.bk.kind==='교재'));
-  try{const Z=await jszip(),data=await mergeWrong(Z,list,L.map(x=>x.bid+':'+x.no));
-    await dl.save({filename:`${nm}_개별오답자료_${L.length}문항_${today()}.hwpx`.replace(/[\\/:*?"<>|]/g,'_'),data:new Blob([data],{type:'application/hwp+zip'})});
+  const F=pickF[sid]||{},ds=L.map(x=>x.date).filter(Boolean).sort();
+  // n-th set picked today for this student: (1), (2) ...
+  const P=pick30[sid],pid=P.pid||(P.pid=Date.now().toString(36)),dk='jhwn_'+sid+'_'+today();let seq=[];try{seq=JSON.parse(localStorage.getItem(dk)||'[]')}catch(e){}
+  if(!seq.includes(pid)){seq.push(pid);try{localStorage.setItem(dk,JSON.stringify(seq))}catch(e){}}
+  const yy=today().replace(/-/g,'').slice(2),title=`${yy} ${nm} 학생 개별오답노트(${seq.indexOf(pid)+1})`,dd=v=>(v||'').replace(/-/g,'.');
+  const rng=F.tf||F.tt||F.bf||F.bt?[F.tf||F.tt?'테스트 '+dd(F.tf||'처음')+' ~ '+dd(F.tt||today()):'',F.bf||F.bt?'교재 '+dd(F.bf||'처음')+' ~ '+dd(F.bt||today()):''].filter(Boolean).join(', '):ds.length?dd(ds[0])+' ~ '+dd(ds[ds.length-1]):'-';
+  const units=[...new Set(L.map(x=>x.unit).filter(Boolean))];
+  const info={title,lines:[['범위(날짜)',rng],['해당 단원',units.join(', ')||'-'],['정규/특강',!F.ty||F.ty==='전체'?'정규+특강':F.ty],['문항 수',L.length+'문항']],list:L.map(x=>`${x.src} ${x.no}번`)};
+  try{const Z=await jszip(),data=await mergeWrong(Z,list,L.map(x=>x.bid+':'+x.no),info);
+    await dl.save({filename:`${title}.hwpx`.replace(/[\\/:*?"<>|]/g,'_'),data:new Blob([data],{type:'application/hwp+zip'})});
     toast(`오답 ${L.length}문항을 한 파일로 저장했어요`);
   }catch(e){if(e&&e.code==='declined')return;toast('만들지 못했어요: '+(e.message||e.code||e))}
 }
