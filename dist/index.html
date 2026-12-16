@@ -129,7 +129,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='275e1b5-1797428874'</script><script src="app.js?v=275e1b5-1797428874"></script>
+<script>window.APPV='48e533e-1797429299'</script><script src="app.js?v=48e533e-1797429299"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -1284,9 +1284,9 @@ async function exportWrong(sid){
   const P=pick30[sid],pid=P.pid||(P.pid=Date.now().toString(36)),dk='jhwn_'+sid+'_'+today();let seq=[];try{seq=JSON.parse(localStorage.getItem(dk)||'[]')}catch(e){}
   if(!seq.includes(pid)){seq.push(pid);try{localStorage.setItem(dk,JSON.stringify(seq))}catch(e){}}
   const yy=today().replace(/-/g,'').slice(2),title=`${yy} ${nm} 학생 개별오답노트(${seq.indexOf(pid)+1})`,dd=v=>(v||'').replace(/-/g,'.');
-  const rng=F.tf||F.tt||F.bf||F.bt?[F.tf||F.tt?'테스트 '+dd(F.tf||'처음')+' ~ '+dd(F.tt||today()):'',F.bf||F.bt?'교재 '+dd(F.bf||'처음')+' ~ '+dd(F.bt||today()):''].filter(Boolean).join(', '):ds.length?dd(ds[0])+' ~ '+dd(ds[ds.length-1]):'-';
+  const ud=[...new Set(ds)],rng=ud.length>8?dd(ud[0])+' ~ '+dd(ud[ud.length-1])+' ('+ud.length+'회)':ud.map(dd).join(', ')||'-';
   const units=[...new Set(L.map(x=>x.unit).filter(Boolean))];
-  const info={title,lines:[['범위(날짜)',rng],['해당 단원',units.join(', ')||'-'],['정규/특강',!F.ty||F.ty==='전체'?'정규+특강':F.ty],['문항 수',L.length+'문항']],list:L.map(x=>`${x.src} ${x.no}번`)};
+  const info={title,lines:[['수업일',rng],['해당 단원',units.join(', ')||'-'],['정규/특강',!F.ty||F.ty==='전체'?'정규+특강':F.ty],['문항 수',L.length+'문항']],list:L.map(x=>`${x.src} ${x.no}번`)};
   try{const Z=await jszip(),data=await mergeWrong(Z,list,L.map(x=>x.bid+':'+x.no),info);
     await dl.save({filename:`${title}.hwpx`.replace(/[\\/:*?"<>|]/g,'_'),data:new Blob([data],{type:'application/hwp+zip'})});
     toast(`오답 ${L.length}문항을 한 파일로 저장했어요`);
