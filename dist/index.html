@@ -129,7 +129,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='e545f9f-1797423742'</script><script src="app.js?v=e545f9f-1797423742"></script>
+<script>window.APPV='b3caee9-1797424219'</script><script src="app.js?v=b3caee9-1797424219"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -1024,6 +1024,9 @@ const CIRC={'①':'1','②':'2','③':'3','④':'4','⑤':'5'};
 const ln=n=>n.localName||n.nodeName.replace(/^.*:/,'');
 const txt=n=>{let t='';n.querySelectorAll('*').forEach(e=>{if(ln(e)==='t')t+=e.textContent});return t};
 function secFiles(zip){return Object.keys(zip.files).filter(f=>/^Contents\/section\d+\.xml$/i.test(f)).sort((a,b)=>(+a.match(/\d+/)[0])-(+b.match(/\d+/)[0]))}
+function ansFrom(note){note=String(note||'');let ans='';const m=note.match(/(?:정답|답)\s*[\]】〕)>」』:：.]*\s*([①-⑳]+|[-+]?\d+(?:[./]\d+)?|[^\s,.<\[\]【】()]+)/);if(m)ans=m[1];else{const c=note.match(/[①-⑳]/);if(c)ans=c[0]}
+  return plainAns([...ans].map(c=>CIRC[c]||c).join(/^[①-⑳]{2,}$/.test(ans)?'|':''))}
+const badAns=a=>/^[\]\[【】)(>:：.]*$/.test(String(a??'').trim())&&String(a??'').trim()!=='';
 async function parseHwpx(buf,mode){
   const head=new Uint8Array(buf.slice(0,4));
   if(head[0]===0xD0&&head[1]===0xCF)throw new Error('예전 .hwp 형식이에요. 한글에서 "다른 이름으로 저장 → HWPX"로 저장해서 올려 주세요');
@@ -1040,8 +1043,7 @@ async function parseHwpx(buf,mode){
     const from=mode==='end'?(i?anchors[i-1].k+1:0):a.k, to=mode==='end'?a.k:(i+1<anchors.length?anchors[i+1].k-1:paras.length-1);
     const note=a.en.map(txt).join(' ').replace(/\s+/g,' ').trim();
     const body=paras.slice(from,to+1).map(p=>{const c=p.el.cloneNode(true);[...c.getElementsByTagName('*')].filter(e=>ln(e)==='endNote').forEach(e=>e.remove());return txt(c)}).join(' ').replace(/\s+/g,' ').trim();
-    let ans='';const m=note.match(/(?:정답|답)\s*[:：)]?\s*([①②③④⑤]|[-+]?\d+(?:[./]\d+)?|[^\s,.]+)/);if(m)ans=m[1];else{const c=note.match(/[①②③④⑤]/);if(c)ans=c[0]}
-    ans=CIRC[ans]||ans;
+    const ans=ansFrom(note);
     return{ans,unit:'',type:'',diff:'',pts:1,pv:body.slice(0,60),note:note.slice(0,140),seg:[paras[from].si,paras[from].pi,paras[to].si,paras[to].pi]};
   });
   return{probs,secs:secs.length};
@@ -1177,7 +1179,7 @@ async function mergeWrong(Z,list,title){ // list: [{bk,keep}] ; first is the bas
   for(let bi=1;bi<list.length;bi++){const {bk,keep}=list[bi],B=await loadBook(Z,bk),K=keptParas(B,bk,keep);
     const paras=B.kids.flat().filter(p=>K.has(p));if(!paras.length)continue;
     // style tables: append the other file's formats with shifted ids
-    const map={};const oh=B.zip.file('Contents/header.xml'),O=oh&&H?new DOMParser().parseFromString(await oh.async('string'),'application/xml'):null;
+    const map={};const SP=v=>+v>=1e6;const oh=B.zip.file('Contents/header.xml'),O=oh&&H?new DOMParser().parseFromString(await oh.async('string'),'application/xml'):null;
     if(O){for(const cat of Object.keys(HCAT)){const bc=allEl(H,cat),oc=allEl(O,cat);const off=bc.reduce((m,e)=>Math.max(m,+e.getAttribute('id')+1||0),0);map[cat]=id=>String(off+(+id));
         const cont=bc[0]?.parentNode||allEl(H,{borderFill:'borderFills',charPr:'charProperties',tabPr:'tabProperties',paraPr:'paraProperties',numbering:'numberings',bullet:'bullets'}[cat])[0];
         if(!cont){map[cat]=()=>'0';continue}
@@ -1185,7 +1187,7 @@ async function mergeWrong(Z,list,title){ // list: [{bk,keep}] ; first is the bas
       map.font={};for(const ff of allEl(O,'fontface')){const lang=ff.getAttribute('lang'),bf=allEl(H,'fontface').find(x=>x.getAttribute('lang')===lang);if(!bf)continue;const off=allEl(bf,'font').length;map.font[FLANG[lang]]=id=>String(off+(+id));
         allEl(ff,'font').forEach(f=>{const c=H.importNode(f,true);c.setAttribute('id',map.font[FLANG[lang]](f.getAttribute('id')));bf.appendChild(c)});bf.hasAttribute('fontCnt')&&bf.setAttribute('fontCnt',String(allEl(bf,'font').length))}
       // fix references inside the imported header items
-      const fixRefs=el=>{[el,...el.getElementsByTagName('*')].forEach(x=>{for(const [cat,a] of Object.entries(HCAT))if(a&&x.hasAttribute&&x.hasAttribute(a))x.setAttribute(a,map[cat](x.getAttribute(a)));
+      const fixRefs=el=>{[el,...el.getElementsByTagName('*')].forEach(x=>{for(const [cat,a] of Object.entries(HCAT))if(a&&x.hasAttribute&&x.hasAttribute(a)&&!SP(x.getAttribute(a)))x.setAttribute(a,map[cat](x.getAttribute(a)));
           if(ln(x)==='fontRef')for(const [k,f] of Object.entries(map.font))if(x.hasAttribute(k))x.setAttribute(k,f(x.getAttribute(k)));
           if(ln(x)==='heading'&&x.hasAttribute('idRef')&&+x.getAttribute('idRef')>0){const t=x.getAttribute('type');if(t==='BULLET')x.setAttribute('idRef',map.bullet(x.getAttribute('idRef')));else if(t==='NUMBER'||t==='OUTLINE')x.setAttribute('idRef',map.numbering(x.getAttribute('idRef')))}})};
       for(const cat of Object.keys(HCAT))allEl(H,cat).filter(e=>e.__cat).forEach(e=>{fixRefs(e);delete e.__cat})
@@ -1196,7 +1198,7 @@ async function mergeWrong(Z,list,title){ // list: [{bk,keep}] ; first is the bas
         const nid='m'+bi+'_'+it.getAttribute('id'),nh=href.replace(/^BinData\//i,'BinData/m'+bi+'_');bz.file(nh,await f.async('uint8array'));const c=HP.importNode(it,true);c.setAttribute('id',nid);c.setAttribute('href',nh);man.appendChild(c);imap[it.getAttribute('id')]=nid}}
     root.appendChild(label('['+bk.name+']'));
     for(const p of paras){const c=lastDoc.importNode(p,true);[...c.getElementsByTagName('*')].filter(e=>ln(e)==='secPr'||(ln(e)==='ctrl'&&allEl(e,'colPr').length)).forEach(e=>e.remove());
-      [c,...c.getElementsByTagName('*')].forEach(x=>{for(const [cat,a] of Object.entries(HCAT))if(a&&x.hasAttribute(a))x.setAttribute(a,O?map[cat](x.getAttribute(a)):'0');if(x.hasAttribute('styleIDRef'))x.setAttribute('styleIDRef','0');if(x.hasAttribute('binaryItemIDRef')&&imap[x.getAttribute('binaryItemIDRef')])x.setAttribute('binaryItemIDRef',imap[x.getAttribute('binaryItemIDRef')]);if(x.hasAttribute('pageBreak'))x.setAttribute('pageBreak','0')});
+      [c,...c.getElementsByTagName('*')].forEach(x=>{for(const [cat,a] of Object.entries(HCAT))if(a&&x.hasAttribute(a)&&!SP(x.getAttribute(a)))x.setAttribute(a,O?map[cat](x.getAttribute(a)):'0');if(x.hasAttribute('styleIDRef'))x.setAttribute('styleIDRef','0');if(x.hasAttribute('binaryItemIDRef')&&imap[x.getAttribute('binaryItemIDRef')])x.setAttribute('binaryItemIDRef',imap[x.getAttribute('binaryItemIDRef')]);if(x.hasAttribute('pageBreak'))x.setAttribute('pageBreak','0')});
       root.appendChild(c)}
   }
   for(let i=0;i<base.secs.length;i++)bz.file(base.secs[i],new XMLSerializer().serializeToString(base.docs[i]));
@@ -1372,7 +1374,7 @@ async function seed(){
 const isEx=(c,id,o)=>/^ex[a-z]*\d/.test(id)||/^ex\d+$/.test(o?.sid||'')||/^exh\d/.test(o?.hid||'')||/^exm\d/.test(o?.mid||'')||/(^|_)ex\d+$/.test(id);
 let cleaning=false;
 async function cleanExamples(){if(cleaning||!teacher())return;const ws=[];for(const c of COLS)for(const [id,o] of Object.entries(S[c]||{}))if(isEx(c,id,o))ws.push([c+'/'+id,null]);if(ws.length){cleaning=true;await saveMany(ws);cleaning=false;toast('예시 학생과 예시 기록을 모두 지웠어요')}plainMig()}
-let pmig=false;async function plainMig(){if(pmig||!teacher())return;const ws=[];for(const [c,K] of [['books','probs'],['tests','items'],['hw','items']])for(const [id,o] of Object.entries(S[c]||{}))if((o[K]||[]).some(x=>PLN.test(String(x.ans??''))))ws.push([c+'/'+id,{...o,[K]:o[K].map(x=>({...x,ans:plainAns(x.ans)}))}]);if(!ws.length)return;pmig=true;await saveMany(ws);pmig=false}
+let pmig=false;async function plainMig(){if(pmig||!teacher())return;const ws=[];for(const [c,K] of [['books','probs'],['tests','items'],['hw','items']])for(const [id,o] of Object.entries(S[c]||{})){const fixA=x=>{let a=x.ans;if(c==='books'&&badAns(a)&&x.note)a=ansFrom(x.note);else if(c!=='books'&&badAns(a)&&x.bid&&S.books[x.bid]){const P=S.books[x.bid].probs?.[(+x.no||0)-1];if(P)a=badAns(P.ans)&&P.note?ansFrom(P.note):P.ans}return plainAns(a)};if((o[K]||[]).some(x=>PLN.test(String(x.ans??''))||badAns(x.ans)))ws.push([c+'/'+id,{...o,[K]:o[K].map(x=>({...x,ans:fixA(x)}))}])}if(!ws.length)return;pmig=true;await saveMany(ws);pmig=false}
 function mergePriv(){const o={};for(const [id,v] of Object.entries(RAW.students)){o[id]={...v,...(S.priv[id]||{})}}S.students=o}
 let tSubs=null;function subT(){if(tSubs||!db)return;tSubs=['priv','cons'].map(k=>db.collection(k).onSnapshot(snap=>{const o={};snap.docs.forEach(d=>o[d.id]=d.data());S[k]=o;if(k==='priv')mergePriv();if(mode==='ready'){if(k==='priv')setTimeout(movePriv,600);render()}},()=>{}))}
 let moving=false;async function movePriv(){if(moving||!teacher())return;const ws=[];for(const [id,v] of Object.entries(RAW.students))if(PF.some(k=>k in v))ws.push(['students/'+id,{...v,...(S.priv[id]||{}),...Object.fromEntries(PF.filter(k=>k in v&&!(S.priv[id]&&k in S.priv[id])).map(k=>[k,v[k]]))}]);if(!ws.length)return;moving=true;await saveMany(ws);moving=false}
