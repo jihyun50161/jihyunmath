@@ -129,7 +129,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='48e533e-1797429299'</script><script src="app.js?v=48e533e-1797429299"></script>
+<script>window.APPV='94df593-1797429468'</script><script src="app.js?v=94df593-1797429468"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -289,6 +289,7 @@ function pickHtml(s){
   const F=pickF[s.id]||{},SL=srcList(wrong.filter(x=>inScope(x,F))),sel=F.src?F.src.filter(k=>SL.some(o=>o.k===k)):null;
   const box=(L,h)=>L.length?`<div style="margin:4px 0"><b style="font-size:13px">${h}</b><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">${L.map(o=>`<label style="display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-size:13px"><input type="checkbox" data-pks="${s.id}" value="${esc(o.k)}" ${!sel||sel.includes(o.k)?'checked':''} style="width:18px;min-height:18px">${esc(o.label)} <span class="note">오답 ${o.n}</span></label>`).join('')}</div></div>`:'';
   const dIn=(k,v,l)=>`<label style="display:flex;align-items:center;gap:4px;font-size:13px">${l}<input type="date" data-pkd="${s.id}" data-k="${k}" value="${esc(v||'')}" style="width:auto;min-height:34px"></label>`;
+  const inW=wrong.filter(x=>inScope(x,F)&&(!sel||sel.includes(x.sk))),DO=['최상','상','중상','중','중하','하','최하'],dfs=weak(inW,'diff').sort((a,b)=>{const i=DO.indexOf(a.k),j=DO.indexOf(b.k);return i>=0&&j>=0?i-j:i>=0?-1:j>=0?1:String(a.k).localeCompare(String(b.k),'ko',{numeric:true})});
   const hasType=clsList().some(c=>(c.type||'정규')==='특강');
   const open=F.src||F.tf||F.tt||F.bf||F.bt||(F.ty&&F.ty!=='전체');
   const srcHtml=wrong.some(x=>x.sk)?`<details ${open||F.op?'open':''} data-pkdet="${s.id}" style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px"><summary><b>추출할 범위</b> <span class="note">${sel?sel.length+'/'+SL.length+'개 선택':'전체 '+SL.length+'개'}${F.ty&&F.ty!=='전체'?' · '+F.ty+'만':''}</span></summary>
@@ -299,20 +300,29 @@ function pickHtml(s){
    ${box(SL.filter(o=>o.t!=='T'),'기간 안의 교재·과제')||'<p class="note" style="margin:0">이 기간에 틀린 문항이 있는 교재가 없어요.</p>'}<div class="bar" style="margin-top:6px"><button type="button" class="btn ghost sm" data-pksall="${s.id}">전체 선택</button><button type="button" class="btn ghost sm" data-pksnone="${s.id}">선택 해제</button></div></details>`:'';
   if(!log.length)return '<p class="note">문항이 설정된 테스트나 과제를 풀면 틀린 문항으로 오답노트를 만들 수 있어요.</p>';
   return `<p class="note" style="margin:0 0 8px">지금까지 틀린 문항 ${wrong.length}개 중에서 범위·단원·유형을 골라 랜덤으로 뽑아요.</p>${srcHtml}
-   <div class="bar"><select id="pkU_${s.id}" aria-label="단원" style="width:auto"><option value="">모든 단원</option>${weak(wrong,'unit').map(o=>`<option ${pickF[s.id]?.u===o.k?'selected':''}>${esc(o.k)}</option>`).join('')}</select>
-    <select id="pkT_${s.id}" aria-label="유형" style="width:auto"><option value="">모든 유형</option>${weak(wrong,'type').map(o=>`<option ${pickF[s.id]?.t===o.k?'selected':''}>${esc(o.k)}</option>`).join('')}</select>
-    <label style="display:flex;align-items:center;gap:6px;font-size:14px">문항 수<input id="pkN_${s.id}" type="number" min="1" max="${Math.max(1,wrong.length)}" inputmode="numeric" value="${pickF[s.id]?.n||Math.min(30,wrong.length)||30}" style="width:84px"></label><button class="btn sm" data-pick="${s.id}">개별 오답자료 랜덤 뽑기</button>${sample.length?`<button class="btn ghost sm" data-copypick="${s.id}">목록 복사</button>`:''}${sample.some(x=>x.bid&&S.books[x.bid])?`<button class="btn sm" data-hwpx="${s.id}">파일로 저장</button>`:''}</div>
+   ${chipBox(s.id,'pku','단원',weak(inW,'unit'),F.us)}${chipBox(s.id,'pkt','유형',weak(inW,'type'),F.ts)}
+   ${dfs.length?`<details ${F.dn&&Object.values(F.dn).some(v=>v>0)?'open':''} style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0"><summary><b>난이도별 문항 수</b> <span class="note">칸을 채우면 위의 문항 수 대신 난이도별로 뽑아요</span></summary><div class="bar" style="margin-top:6px;gap:10px">${dfs.map(o=>`<label style="display:flex;align-items:center;gap:4px;font-size:13px">${esc(o.k)} <span class="note">(${o.n})</span><input type="number" min="0" inputmode="numeric" data-pkdf="${s.id}" data-v="${esc(o.k)}" value="${F.dn?.[o.k]||''}" placeholder="0" style="width:64px;min-height:34px"></label>`).join('')}</div></details>`:''}
+   <div class="bar"><label style="display:flex;align-items:center;gap:6px;font-size:14px">문항 수<input id="pkN_${s.id}" type="number" min="1" inputmode="numeric" value="${F.n&&isFinite(F.n)?F.n:Math.min(30,inW.length)||30}" style="width:84px"></label><label style="display:flex;align-items:center;gap:6px;font-size:14px"><input type="checkbox" id="pkA_${s.id}" ${F.all?'checked':''} style="width:18px;min-height:18px">범위 안 전부 (${inW.length}문항)</label><button class="btn sm" data-pick="${s.id}">개별 오답자료 랜덤 뽑기</button>${sample.length?`<button class="btn ghost sm" data-copypick="${s.id}">목록 복사</button>`:''}${sample.some(x=>x.bid&&S.books[x.bid])?`<button class="btn sm" data-hwpx="${s.id}">파일로 저장</button>`:''}</div>
    ${pickF[s.id]&&!sample.length?'<p class="note">고른 조건에 맞는 오답 문항이 없어요.</p>':''}
-   ${sample.length?`<p class="note">${sample.length}문항을 뽑았어요.${pickF[s.id]?.n>sample.length?' 조건에 맞는 오답이 '+sample.length+'문항뿐이라 모두 넣었어요.':''}</p><ol style="margin:0;padding-left:1.6em;display:grid;gap:4px">${sample.map(x=>`<li><b>${esc(x.src)} ${x.no}번</b> <span class="note">${esc(x.kind)} · ${esc(x.unit||'-')} · ${esc(x.type||'-')} · 난이도 ${esc(x.diff||'-')}</span></li>`).join('')}</ol>`:''}`;
+   ${sample.length?`<p class="note">${sample.length}문항을 뽑았어요.${pickF[s.id]?.short?' 조건에 맞는 오답이 모자라 있는 만큼 넣었어요.':''}</p><ol style="margin:0;padding-left:1.6em;display:grid;gap:4px">${sample.map(x=>`<li><b>${esc(x.src)} ${x.no}번</b> <span class="note">${esc(x.kind)} · ${esc(x.unit||'-')} · ${esc(x.type||'-')} · 난이도 ${esc(x.diff||'-')}</span></li>`).join('')}</ol>`:''}`;
 }
 let pickF={};
+const chipBox=(sid,g,h,L,sel)=>L.length?`<div style="margin:6px 0"><b style="font-size:13px">${h}</b> <button type="button" class="btn ghost sm" data-pkgall="${g}|${sid}">전체 선택</button> <button type="button" class="btn ghost sm" data-pkgnone="${g}|${sid}">선택 해제</button><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">${L.map(o=>`<label style="display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-size:13px"><input type="checkbox" data-${g}="${sid}" value="${esc(o.k)}" ${!sel||sel.includes(o.k)?'checked':''} style="width:18px;min-height:18px">${esc(o.k)} <span class="note">${o.n}</span></label>`).join('')}</div></div>`:'';
 function pickRe(id,el){const st={id,...S.students[id],cids:S.students[id].cids||[]};if($('#box').contains(el))reportSheet(id);else render()}
 document.addEventListener('change',e=>{const x=e.target;if(!x.dataset||!x.dataset.pkd)return;const id=x.dataset.pkd;pickF[id]={...(pickF[id]||{}),[x.dataset.k]:x.value,src:null,op:1};x.blur();pickRe(id,x)},true);
 function makePick(s){
-  const u=document.getElementById('pkU_'+s.id)?.value||'',t=document.getElementById('pkT_'+s.id)?.value||'',n=Math.max(1,parseInt(document.getElementById('pkN_'+s.id)?.value)||30);const rt=$('#box').querySelector(`[data-pkdet="${s.id}"]`)?$('#box'):document,cbs=[...rt.querySelectorAll(`[data-pks="${s.id}"]`)],src=cbs.length&&cbs.some(c=>!c.checked)?cbs.filter(c=>c.checked).map(c=>c.value):null;pickF[s.id]={...(pickF[s.id]||{}),u,t,n,src};
-  const log=itemLog(s),wrong=log.filter(x=>!x.ok&&(!u||x.unit===u)&&(!t||x.type===t)&&(!src||src.includes(x.sk))&&inScope(x,pickF[s.id]));
+  const rt=$('#box').querySelector(`[data-pkdet="${s.id}"],[data-pku="${s.id}"],#pkN_${s.id}`)?$('#box'):document,q=sel=>[...rt.querySelectorAll(sel)];
+  const chk=g=>{const c=q(`[data-${g}="${s.id}"]`);return c.length&&c.some(x=>!x.checked)?c.filter(x=>x.checked).map(x=>x.value):null};
+  const n=Math.max(1,parseInt(rt.querySelector('#pkN_'+s.id)?.value)||30),all=!!rt.querySelector('#pkA_'+s.id)?.checked,src=chk('pks'),us=chk('pku'),ts=chk('pkt');
+  const dn={};q(`[data-pkdf="${s.id}"]`).forEach(x=>{const v=parseInt(x.value);if(v>0)dn[x.dataset.v]=v});
+  pickF[s.id]={...(pickF[s.id]||{}),n,all,src,us,ts,dn,u:'',t:''};
+  const log=itemLog(s),wrong=log.filter(x=>!x.ok&&(!us||us.includes(x.unit))&&(!ts||ts.includes(x.type))&&(!src||src.includes(x.sk))&&inScope(x,pickF[s.id]));
   const wu=new Map(weak(log,'unit').map((o,i)=>[o.k,i]));
-  const sh=wrong.map(x=>({x,r:Math.random()+(wu.get(x.unit)??9)*0.15})).sort((a,b)=>a.r-b.r).slice(0,n).map(o=>o.x);
+  const rk=L=>L.map(x=>({x,r:Math.random()+(wu.get(x.unit)??9)*0.15})).sort((a,b)=>a.r-b.r).map(o=>o.x);
+  let sh,short=false;
+  if(Object.keys(dn).length){sh=[];for(const [k,c] of Object.entries(dn)){const g=rk(wrong.filter(x=>String(x.diff)===k));if(g.length<c)short=true;sh.push(...g.slice(0,c))}}
+  else if(all)sh=wrong;else{sh=rk(wrong).slice(0,n);short=wrong.length<n}
+  pickF[s.id].short=short;
   pick30[s.id]=shuffle(sh);pick30[s.id].pid=Date.now().toString(36); // random order; the saved file uses this same order
 }
 function stats(s){
@@ -1338,6 +1348,7 @@ document.addEventListener('click',async e=>{
   if(b.id==='addBook'){bookSheet();return}
   if(d.paper){paperSheet(d.paper);return}
   if(d.pkty){const id=d.pkty;pickF[id]={...(pickF[id]||{}),ty:d.v,src:null,op:1};pickRe(id,b);return}
+  if(d.pkgall||d.pkgnone){const [g,id]=(d.pkgall||d.pkgnone).split('|');(b.closest('#box')||document).querySelectorAll(`[data-${g}="${id}"]`).forEach(c=>c.checked=!!d.pkgall);return}
   if(d.pksall||d.pksnone){const id=d.pksall||d.pksnone;(b.closest('details')||document).querySelectorAll(`[data-pks="${id}"]`).forEach(c=>c.checked=!!d.pksall);return}
   if(d.hwpx){exportWrong(d.hwpx);return}
   if(d.nbcopy){copy(S.notices[d.nbcopy].text);return}
