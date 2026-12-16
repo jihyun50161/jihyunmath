@@ -387,11 +387,10 @@ function ansForm(box,h,init,o){let cur=init?[...init]:null,edit=!cur,arm=0;
    box.innerHTML=`<form class="f" id="gaf"><h2 style="margin:0">${esc(h.title)} ${edit?'답안 입력':'채점 결과'}</h2>
     ${!edit&&g?`<div class="sec" style="margin:0;padding:10px 12px">${o.sum(g)}</div>`:`<p class="note" style="margin:0">${o.note}</p>`}
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px">${h.items.map((it,i)=>{const v=cur?String(cur[i]??''):'',st=!edit&&cur?(isOk(it,v)?1:-1):0,c=st>0?'var(--ok)':st<0?'var(--acc)':'';
-     return `<label style="display:grid;gap:2px;font-size:13px;color:${c||'var(--mute)'}"><span style="display:flex;justify-content:space-between">${esc(it.no||i+1)}번${st?`<b style="font-size:15px">${st>0?'○':'✕'}</b>`:''}</span><input name="q${i}" value="${esc(v)}" autocomplete="off" ${edit?'':'disabled'} style="${st?`border:2px solid ${c};background:${st>0?'#e8f5ec':'#fdecea'};color:${c};font-weight:700;opacity:1`:''}"></label>`}).join('')}</div>
-    <div class="bar">${edit?`<button class="btn" id="gaBtn">${cur?'수정한 답 제출하기':'제출하고 채점하기'}</button>${cur?'<button type="button" class="btn ghost" id="gaCancel">수정 취소</button>':''}`:o.canEdit?`<button type="button" class="btn" id="gaEdit">수정</button>`:''}<button type="button" class="btn ghost" data-close>닫기</button></div></form>`;
+     return `<label style="display:grid;gap:2px;font-size:13px;color:${c||'var(--mute)'}"><span style="display:flex;justify-content:space-between">${esc(it.no||i+1)}번${st?`<b style="font-size:15px">${st>0?'○':'✕'}</b>`:''}</span><input name="q${i}" value="${esc(v)}" autocomplete="off" ${edit||o.canEdit?'':'disabled'} data-gst="${st}" style="${st?`border:2px solid ${c};background:${st>0?'#e8f5ec':'#fdecea'};color:${c};font-weight:700;opacity:1`:''}"></label>`}).join('')}</div>
+    <div class="bar">${edit?`<button class="btn" id="gaBtn">제출하고 채점하기</button>`:o.canEdit?`<button class="btn" id="gaBtn">수정</button>`:''}<button type="button" class="btn ghost" data-close>닫기</button></div></form>`;
    const f=box.querySelector('#gaf');
-   box.querySelector('#gaEdit')?.addEventListener('click',()=>{edit=true;arm=0;draw();const g2=grade(h.items,cur);const w=box.querySelector(`[name=q${g2.wrong[0]??0}]`);w&&(w.focus(),w.select())});
-   box.querySelector('#gaCancel')?.addEventListener('click',()=>{edit=false;draw()});
+   f.addEventListener('input',e=>{const x=e.target;if(x.dataset.gst&&x.dataset.gst!=='0'){x.style.border='2px solid var(--blue)';x.style.background='';x.style.color='var(--ink)';x.style.fontWeight='';const b=x.closest('label').querySelector('b');if(b)b.textContent='✎'}});
    f.addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(f),answers=h.items.map((_,i)=>plainAns(fd.get('q'+i)||''));
     const blank=answers.filter(a=>!a).length;if(blank&&!arm&&o.warnBlank){arm=1;$('#gaBtn').textContent=`빈 칸 ${blank}개 · 그래도 제출`;return}
     $('#gaBtn').disabled=true;const first=!cur;if(await o.save(answers,first)){cur=answers;edit=false;draw();const g=grade(h.items,cur);toast(o.toast(g,first))}else $('#gaBtn').disabled=false});
@@ -400,14 +399,14 @@ function tAnswer(id){const t=S.tests[id]&&{...S.tests[id],id};if(!t||!hasItems(t
   if(!first&&t.due&&nowDT()>t.due){toast('제출 기한이 지났어요');return}
   openSheet('<div id="gaBox"></div>');let fixed=!!sub?.fix,fa=first;
   ansForm($('#gaBox'),t,sub?.fix||first,{note:`${t.items.length}문항${t.due?' · 기한 '+kDT(t.due):''} · 제출하면 바로 채점돼요. 맞은 답은 초록색, 틀린 답은 빨간색으로 보여요.`,warnBlank:1,canEdit:true,
-   sum:g=>{const f=grade(t.items,fa||[]);return `<b>점수 ${f.sc}/${f.mx}점</b> ${pfTag(t,f)} <span class="note">· 처음 제출 ${f.ok}/${f.n}문항 정답</span>${fixed?`<br><span class="note">수정한 답 기준 ${g.ok}/${g.n}문항 정답 · 점수는 처음 제출한 결과로 남아요</span>`:g.wrong.length?'<br><span class="note">틀린 답은 "수정"을 눌러 고쳐 볼 수 있어요. 점수는 처음 제출한 결과로 남아요.</span>':''}`},
+   sum:g=>{const f=grade(t.items,fa||[]);return `<b>점수 ${f.sc}/${f.mx}점</b> ${pfTag(t,f)} <span class="note">· 처음 제출 ${f.ok}/${f.n}문항 정답</span>${fixed?`<br><span class="note">수정한 답 기준 ${g.ok}/${g.n}문항 정답 · 점수는 처음 제출한 결과로 남아요</span>`:g.wrong.length?'<br><span class="note">틀린 답을 칸에서 바로 고치고 아래 "수정"을 누르면 저장돼요. 점수는 처음 제출한 결과로 남아요.</span>':''}`},
    save:async(answers,isFirst)=>{if(isFirst){if(t.due&&nowDT()>t.due){toast('제출 기한이 지났어요');return false}const ok=await save('tsub/'+id+'_'+me,{tid:id,sid:me,answers,at:today()+'T'+nowHMS()});if(ok)fa=answers;return ok}
      const cur=S.tsub?.[id+'_'+me]||(fa&&{tid:id,sid:me,answers:fa});if(!cur)return false;const ok=await save('tsub/'+id+'_'+me,{...cur,fix:answers,fixAt:today()+'T'+nowHMS()});if(ok)fixed=true;return ok},
    toast:(g,isFirst)=>isFirst?`채점 완료 · ${g.sc}/${g.mx}점${pfTxt(t,g)}`:`다시 채점했어요 · ${g.ok}/${g.n}문항 정답`})}
 function hwAnswer(id){const h=S.hw[id];if(!h||!me)return;const sub=S.hwsub[id+'_'+me];
   openSheet('<div id="gaBox"></div>');
   ansForm($('#gaBox'),h,sub?.answers||null,{note:`${h.items.length}문항 · 모르는 문항은 비워 두세요. 제출하면 바로 채점돼요. 맞은 답은 초록색, 틀린 답은 빨간색으로 보여요.`,canEdit:true,
-   sum:g=>`<b>정답률 ${g.n?Math.round(g.ok/g.n*100):0}%</b> <span class="note">· ${g.ok}/${g.n}문항 정답 · 완성도 ${g.n?Math.round(g.ans/g.n*100):0}%${g.wrong.length?' · 틀린 답은 "수정"을 눌러 고쳐 다시 제출할 수 있어요':''}</span>`,
+   sum:g=>`<b>정답률 ${g.n?Math.round(g.ok/g.n*100):0}%</b> <span class="note">· ${g.ok}/${g.n}문항 정답 · 완성도 ${g.n?Math.round(g.ans/g.n*100):0}%${g.wrong.length?' · 틀린 답을 칸에서 바로 고치고 아래 "수정"을 누르면 저장돼요':''}</span>`,
    save:answers=>save('hwsub/'+id+'_'+me,{hid:id,sid:me,answers,at:today()+'T'+nowHMS()}),
    toast:g=>`채점 완료 · ${g.ok}/${g.n}문항 정답`})}
 function vMedia(){
