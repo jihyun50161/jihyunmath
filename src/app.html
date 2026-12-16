@@ -186,7 +186,7 @@ function pickHtml(s){
   return `<p class="note" style="margin:0 0 8px">지금까지 틀린 문항 ${wrong.length}개 중에서 단원과 유형을 골라 랜덤으로 뽑아요.</p>
    <div class="bar"><select id="pkU_${s.id}" aria-label="단원" style="width:auto"><option value="">모든 단원</option>${weak(wrong,'unit').map(o=>`<option ${pickF[s.id]?.u===o.k?'selected':''}>${esc(o.k)}</option>`).join('')}</select>
     <select id="pkT_${s.id}" aria-label="유형" style="width:auto"><option value="">모든 유형</option>${weak(wrong,'type').map(o=>`<option ${pickF[s.id]?.t===o.k?'selected':''}>${esc(o.k)}</option>`).join('')}</select>
-    <label style="display:flex;align-items:center;gap:6px;font-size:14px">문항 수<input id="pkN_${s.id}" type="number" min="1" max="${Math.max(1,wrong.length)}" inputmode="numeric" value="${pickF[s.id]?.n||Math.min(30,wrong.length)||30}" style="width:84px"></label><button class="btn sm" data-pick="${s.id}">개별 오답자료 랜덤 뽑기</button>${sample.length?`<button class="btn ghost sm" data-copypick="${s.id}">목록 복사</button>`:''}${sample.some(x=>x.bid&&S.books[x.bid])?`<button class="btn sm" data-hwpx="${s.id}">한 파일(한글)로 받기</button>`:''}</div>
+    <label style="display:flex;align-items:center;gap:6px;font-size:14px">문항 수<input id="pkN_${s.id}" type="number" min="1" max="${Math.max(1,wrong.length)}" inputmode="numeric" value="${pickF[s.id]?.n||Math.min(30,wrong.length)||30}" style="width:84px"></label><button class="btn sm" data-pick="${s.id}">개별 오답자료 랜덤 뽑기</button>${sample.length?`<button class="btn ghost sm" data-copypick="${s.id}">목록 복사</button>`:''}${wrong.some(x=>x.bid&&S.books[x.bid])?`<button class="btn sm" data-hwpx="${s.id}">새로 랜덤 뽑아 한글 파일로 받기</button>`:''}</div>
    ${pickF[s.id]&&!sample.length?'<p class="note">고른 조건에 맞는 오답 문항이 없어요.</p>':''}
    ${sample.length?`<p class="note">${sample.length}문항을 뽑았어요.${pickF[s.id]?.n>sample.length?' 조건에 맞는 오답이 '+sample.length+'문항뿐이라 모두 넣었어요.':''}</p><ol style="margin:0;padding-left:1.6em;display:grid;gap:4px">${sample.map(x=>`<li><b>${esc(x.src)} ${x.no}번</b> <span class="note">${esc(x.kind)} · ${esc(x.unit||'-')} · ${esc(x.type||'-')} · 난이도 ${esc(x.diff||'-')}</span></li>`).join('')}</ol>`:''}`;
 }
@@ -1102,6 +1102,7 @@ async function mergeWrong(Z,list,title){ // list: [{bk,keep}] ; first is the bas
       [c,...c.getElementsByTagName('*')].forEach(x=>{for(const [cat,a] of Object.entries(HCAT))if(a&&x.hasAttribute(a)&&!SP(x.getAttribute(a)))x.setAttribute(a,O?map[cat](x.getAttribute(a)):'0');if(x.hasAttribute('styleIDRef'))x.setAttribute('styleIDRef','0');if(x.hasAttribute('binaryItemIDRef')&&imap[x.getAttribute('binaryItemIDRef')])x.setAttribute('binaryItemIDRef',imap[x.getAttribute('binaryItemIDRef')]);if(x.hasAttribute('pageBreak'))x.setAttribute('pageBreak','0')});
       root.appendChild(c)}
   }
+  base.docs.forEach(d=>allEl(d,'linesegarray').forEach(e=>e.remove()));
   for(let i=0;i<base.secs.length;i++)bz.file(base.secs[i],new XMLSerializer().serializeToString(base.docs[i]));
   if(H)bz.file('Contents/header.xml',new XMLSerializer().serializeToString(H));if(HP)bz.file(hpfN,new XMLSerializer().serializeToString(HP));
   const mt=bz.file('mimetype');if(mt)bz.file('mimetype',await mt.async('string'),{compression:'STORE'});
@@ -1165,7 +1166,7 @@ document.addEventListener('click',async e=>{
   if(d.delbook){if(b.dataset.armed){await del('books/'+d.delbook);toast('삭제했어요')}else{b.dataset.armed='1';b.textContent='한 번 더 누르면 삭제'}return}
   if(b.id==='addBook'){bookSheet();return}
   if(d.paper){paperSheet(d.paper);return}
-  if(d.hwpx){exportWrong(d.hwpx);return}
+  if(d.hwpx){const s={id:d.hwpx,...S.students[d.hwpx],cids:S.students[d.hwpx].cids||[]};makePick(s);if($('#box').contains(b))reportSheet(d.hwpx);else render();exportWrong(d.hwpx);return}
   if(d.nbcopy){copy(S.notices[d.nbcopy].text);return}
   if(d.ncopy){const o=nOut.find(x=>x.id===d.ncopy);copy(o.text);return}
   if(b.id==='nCopyAll'){copy(nOut.map(o=>`[${o.name} · ${o.phone||''}]\n${o.text}`).join('\n\n'));return}
