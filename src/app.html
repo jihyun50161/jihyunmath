@@ -161,8 +161,8 @@ function hwRes(h,sid){
 }
 function itemLog(s){
   const out=[];
-  byDate(S.tests).forEach(t=>{if(hasItems(t)&&tAns(t,s.id))t.items.forEach((it,i)=>out.push({src:t.title,kind:t.kind||'테스트',date:t.date,sk:'T:'+t.id,no:i+1,...it,ok:isOk(it,tAns(t,s.id)[i])}))});
-  byDate(S.hw).forEach(h=>{const sub=S.hwsub[h.id+'_'+s.id];if(hasItems(h)&&sub)h.items.forEach((it,i)=>out.push({src:h.title,kind:'과제',date:h.date,sk:it.bid&&S.books[it.bid]?'B:'+it.bid:'H:'+h.id,no:i+1,...it,ok:isOk(it,sub.answers[i])}))});
+  byDate(S.tests).forEach(t=>{if(hasItems(t)&&tAns(t,s.id))t.items.forEach((it,i)=>out.push({src:t.title,kind:t.kind||'테스트',date:t.date,cid:t.cid||'',sk:'T:'+t.id,no:i+1,...it,ok:isOk(it,tAns(t,s.id)[i])}))});
+  byDate(S.hw).forEach(h=>{const sub=S.hwsub[h.id+'_'+s.id];if(hasItems(h)&&sub)h.items.forEach((it,i)=>out.push({src:h.title,kind:'과제',date:h.date,cid:h.cid||'',sk:it.bid&&S.books[it.bid]?'B:'+it.bid:'H:'+h.id,no:i+1,...it,ok:isOk(it,sub.answers[i])}))});
   return out;
 }
 function weak(log,key){
@@ -180,14 +180,24 @@ function weakHtml(s,interactive,showPick=true){
    <p class="note">정답률이 낮은 순서예요. 지금까지 푼 ${log.length}문항 중 ${wrong.length}문항을 틀렸어요.</p>
    ${showPick?pickHtml(s):''}`;
 }
+const clsType=cid=>cid&&S.classes[cid]?(S.classes[cid].type||'정규'):'';
+const inScope=(x,f,kind)=>{if(!f)return true;const isT=x.sk&&x.sk[0]==='T',fr=isT?f.tf:f.bf,to=isT?f.tt:f.bt;if(fr&&(x.date||'')<fr)return false;if(to&&(x.date||'')>to)return false;if(f.ty&&f.ty!=='전체'){const t=clsType(x.cid);if(t&&t!==f.ty)return false}return true};
 const srcList=wrong=>{const m=new Map();wrong.forEach(x=>{if(!x.sk)return;if(!m.has(x.sk)){const id=x.sk.slice(2),t=x.sk[0];m.set(x.sk,{k:x.sk,t,n:0,date:t==='T'?S.tests[id]?.date||x.date:x.date,
     label:t==='T'?`${md(S.tests[id]?.date||x.date)} ${S.tests[id]?.title||x.src}`:t==='B'?(S.books[id]?.name||'교재'):`${md(x.date)} ${x.src}`})}const o=m.get(x.sk);o.n++;if(o.t!=='T'&&x.date>o.date)o.date=x.date});
   return [...m.values()].sort((a,b)=>(a.t==='T'?0:1)-(b.t==='T'?0:1)||(b.date||'').localeCompare(a.date||''))};
 function pickHtml(s){
   const log=itemLog(s),wrong=log.filter(x=>!x.ok),sample=pick30[s.id]||[];
-  const SL=srcList(wrong),sel=pickF[s.id]?.src;
+  const F=pickF[s.id]||{},SL=srcList(wrong.filter(x=>inScope(x,F))),sel=F.src?F.src.filter(k=>SL.some(o=>o.k===k)):null;
   const box=(L,h)=>L.length?`<div style="margin:4px 0"><b style="font-size:13px">${h}</b><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">${L.map(o=>`<label style="display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-size:13px"><input type="checkbox" data-pks="${s.id}" value="${esc(o.k)}" ${!sel||sel.includes(o.k)?'checked':''} style="width:18px;min-height:18px">${esc(o.label)} <span class="note">오답 ${o.n}</span></label>`).join('')}</div></div>`:'';
-  const srcHtml=SL.length?`<details ${sel?'open':''} style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px"><summary><b>추출할 범위</b> <span class="note">${sel?sel.length+'/'+SL.length+'개 선택':'전체 '+SL.length+'개'}</span></summary>${box(SL.filter(o=>o.t==='T'),'테스트 (응시일·이름)')}${box(SL.filter(o=>o.t!=='T'),'교재·과제')}<div class="bar" style="margin-top:6px"><button type="button" class="btn ghost sm" data-pksall="${s.id}">전체 선택</button><button type="button" class="btn ghost sm" data-pksnone="${s.id}">선택 해제</button></div></details>`:'';
+  const dIn=(k,v,l)=>`<label style="display:flex;align-items:center;gap:4px;font-size:13px">${l}<input type="date" data-pkd="${s.id}" data-k="${k}" value="${esc(v||'')}" style="width:auto;min-height:34px"></label>`;
+  const hasType=clsList().some(c=>(c.type||'정규')==='특강');
+  const open=F.src||F.tf||F.tt||F.bf||F.bt||(F.ty&&F.ty!=='전체');
+  const srcHtml=wrong.some(x=>x.sk)?`<details ${open||F.op?'open':''} data-pkdet="${s.id}" style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px"><summary><b>추출할 범위</b> <span class="note">${sel?sel.length+'/'+SL.length+'개 선택':'전체 '+SL.length+'개'}${F.ty&&F.ty!=='전체'?' · '+F.ty+'만':''}</span></summary>
+   ${hasType?`<div class="bar" style="margin:6px 0;gap:6px"><b style="font-size:13px">반 형태</b>${['전체','정규','특강'].map(t=>`<button type="button" class="pill ${(F.ty||'전체')===t?'on':''}" data-pkty="${s.id}" data-v="${t}">${t==='전체'?'정규+특강':t}</button>`).join('')}</div>`:''}
+   <div class="bar" style="margin:6px 0;gap:6px"><b style="font-size:13px">테스트 응시 기간</b>${dIn('tf',F.tf,'')}~${dIn('tt',F.tt,'')}</div>
+   ${box(SL.filter(o=>o.t==='T'),'기간 안의 테스트')||'<p class="note" style="margin:0">이 기간에 틀린 문항이 있는 테스트가 없어요.</p>'}
+   <div class="bar" style="margin:10px 0 6px;gap:6px"><b style="font-size:13px">교재 사용 기간</b>${dIn('bf',F.bf,'')}~${dIn('bt',F.bt,'')}</div>
+   ${box(SL.filter(o=>o.t!=='T'),'기간 안의 교재·과제')||'<p class="note" style="margin:0">이 기간에 틀린 문항이 있는 교재가 없어요.</p>'}<div class="bar" style="margin-top:6px"><button type="button" class="btn ghost sm" data-pksall="${s.id}">전체 선택</button><button type="button" class="btn ghost sm" data-pksnone="${s.id}">선택 해제</button></div></details>`:'';
   if(!log.length)return '<p class="note">문항이 설정된 테스트나 과제를 풀면 틀린 문항으로 오답노트를 만들 수 있어요.</p>';
   return `<p class="note" style="margin:0 0 8px">지금까지 틀린 문항 ${wrong.length}개 중에서 범위·단원·유형을 골라 랜덤으로 뽑아요.</p>${srcHtml}
    <div class="bar"><select id="pkU_${s.id}" aria-label="단원" style="width:auto"><option value="">모든 단원</option>${weak(wrong,'unit').map(o=>`<option ${pickF[s.id]?.u===o.k?'selected':''}>${esc(o.k)}</option>`).join('')}</select>
@@ -197,9 +207,11 @@ function pickHtml(s){
    ${sample.length?`<p class="note">${sample.length}문항을 뽑았어요.${pickF[s.id]?.n>sample.length?' 조건에 맞는 오답이 '+sample.length+'문항뿐이라 모두 넣었어요.':''}</p><ol style="margin:0;padding-left:1.6em;display:grid;gap:4px">${sample.map(x=>`<li><b>${esc(x.src)} ${x.no}번</b> <span class="note">${esc(x.kind)} · ${esc(x.unit||'-')} · ${esc(x.type||'-')} · 난이도 ${esc(x.diff||'-')}</span></li>`).join('')}</ol>`:''}`;
 }
 let pickF={};
+function pickRe(id,el){const st={id,...S.students[id],cids:S.students[id].cids||[]};if($('#box').contains(el))reportSheet(id);else render()}
+document.addEventListener('change',e=>{const x=e.target;if(!x.dataset||!x.dataset.pkd)return;const id=x.dataset.pkd;pickF[id]={...(pickF[id]||{}),[x.dataset.k]:x.value,src:null,op:1};x.blur();pickRe(id,x)},true);
 function makePick(s){
-  const u=document.getElementById('pkU_'+s.id)?.value||'',t=document.getElementById('pkT_'+s.id)?.value||'',n=Math.max(1,parseInt(document.getElementById('pkN_'+s.id)?.value)||30);const rt=$('#box').querySelector(`[data-pks="${s.id}"]`)?$('#box'):document,cbs=[...rt.querySelectorAll(`[data-pks="${s.id}"]`)],src=cbs.length&&cbs.some(c=>!c.checked)?cbs.filter(c=>c.checked).map(c=>c.value):null;pickF[s.id]={u,t,n,src};
-  const log=itemLog(s),wrong=log.filter(x=>!x.ok&&(!u||x.unit===u)&&(!t||x.type===t)&&(!src||src.includes(x.sk)));
+  const u=document.getElementById('pkU_'+s.id)?.value||'',t=document.getElementById('pkT_'+s.id)?.value||'',n=Math.max(1,parseInt(document.getElementById('pkN_'+s.id)?.value)||30);const rt=$('#box').querySelector(`[data-pkdet="${s.id}"]`)?$('#box'):document,cbs=[...rt.querySelectorAll(`[data-pks="${s.id}"]`)],src=cbs.length&&cbs.some(c=>!c.checked)?cbs.filter(c=>c.checked).map(c=>c.value):null;pickF[s.id]={...(pickF[s.id]||{}),u,t,n,src};
+  const log=itemLog(s),wrong=log.filter(x=>!x.ok&&(!u||x.unit===u)&&(!t||x.type===t)&&(!src||src.includes(x.sk))&&inScope(x,pickF[s.id]));
   const wu=new Map(weak(log,'unit').map((o,i)=>[o.k,i]));
   const sh=wrong.map(x=>({x,r:Math.random()+(wu.get(x.unit)??9)*0.15})).sort((a,b)=>a.r-b.r).slice(0,n).map(o=>o.x);
   pick30[s.id]=shuffle(sh); // random order; the saved file uses this same order
@@ -810,24 +822,30 @@ function vPlan(ro){
   for(let d=1;d<=days;d++){const ds=planM+'-'+pad(d),p=P(ds),cl=days2.has(dow(ds)),w=new Date(Y,M-1,d).getDay();
     cells.push(`<button type="button" data-plan="${ds}" style="all:unset;box-sizing:border-box;cursor:pointer;min-height:84px;padding:4px;border:1px solid ${ds===td?'var(--blue2)':'var(--line)'};border-radius:8px;background:${cl?'var(--card)':'var(--bg)'};display:flex;flex-direction:column;gap:2px;overflow:hidden;min-width:0">
      <span style="font-size:12px;font-weight:700;color:${w===0?'var(--bad)':w===6?'var(--blue2)':'var(--ink)'}">${d}${cl?' <span style="color:var(--blue2);font-size:9px;vertical-align:2px" aria-label="수업일">●</span>':''}</span>
-     ${p?['exp','done','next'].filter(k=>p[k]).map(k=>`<span style="font-size:10.5px;line-height:1.3;color:${PIC[k][1]};display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-all">${pIcon(k,11)} ${esc(p[k])}</span>`).join(''):''}</button>`)}
+     ${p?['exp','done','next'].filter(k=>p[k]).map(k=>`<span style="font-size:10.5px;line-height:1.3;color:${PIC[k][1]};display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-all">${pIcon(k,11)} ${esc(p[k])}</span>`).join('')+pBooks(p).map(x=>`<span style="font-size:10.5px;line-height:1.3;color:#7b3fbf;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">▤ ${pBookTxt(x)}</span>`).join(''):''}</button>`)}
   const L=Object.values(S.plan).filter(p=>p.cid===cid&&(p.date||'').startsWith(planM)).sort((a,b)=>a.date.localeCompare(b.date));
   const mv=n=>{const d=new Date(Y,M-1+n,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
   return `${ro?`<h2 style="margin:0 0 8px">진도표</h2>${my.length>1?`<div class="pills">${my.map(c=>`<button type="button" class="pill ${c===cid?'on':''}" data-spcls="${c}">${esc(cName(c))}</button>`).join('')}</div>`:''}`:''}<div class="sec"><div class="bar" style="margin-bottom:8px"><button type="button" class="btn ghost sm" data-planm="${mv(-1)}" aria-label="이전 달">‹</button><h2 class="grow" style="margin:0;text-align:center">${Y}년 ${M}월 · ${esc(c.name)}</h2><button type="button" class="btn ghost sm" data-planm="${mv(1)}" aria-label="다음 달">›</button>${planM!==td.slice(0,7)?`<button type="button" class="btn ghost sm" data-planm="${td.slice(0,7)}">오늘</button>`:''}</div>
    <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px">${DAY.map((x,i)=>`<div style="text-align:center;font-size:12px;font-weight:700;color:${i===0?'var(--bad)':i===6?'var(--blue2)':'var(--mute)'}">${x}</div>`).join('')}${cells.join('')}</div>
-   <p class="note" style="margin:8px 0 0">${ro?'날짜를 누르면 그날의 진도를 자세히 볼 수 있어요.':'날짜를 누르면 예상 진도, 수업 진도, 다음 진도를 적을 수 있어요.'} ${pIcon('exp')} 예상 진도 · ${pIcon('done')} 수업 진도 · ${pIcon('next')} 다음 진도. 파란 점(●)이 있는 날은 시간표상 수업일이에요.</p></div>
-   <div class="sec"><h2>${M}월 진도 목록 <span class="note">${L.length}일</span></h2>${L.length?`<div class="list">${L.map(p=>`<button type="button" class="row" data-plan="${p.date}" style="width:100%;text-align:left;cursor:pointer;font:inherit;color:inherit;border:0;display:block"><b>${md(p.date)} ${dow(p.date)}</b>${['exp','done','next'].filter(f=>p[f]).map(f=>`<br><small style="color:${PIC[f][1]}"><b>${{exp:'계획',done:'수업',next:'다음'}[f]}</b> ${esc(p[f])}</small>`).join('')}</button>`).join('')}</div>`:'<p class="note">이번 달에 적은 진도가 없어요.</p>'}</div>`;
+   <p class="note" style="margin:8px 0 0">${ro?'날짜를 누르면 그날의 진도를 자세히 볼 수 있어요.':'날짜를 누르면 예상 진도, 수업 진도, 다음 진도를 적을 수 있어요.'} ${pIcon('exp')} 예상 진도 · ${pIcon('done')} 수업 진도 · ${pIcon('next')} 다음 진도 · <span style="color:#7b3fbf">▤ 사용 교재</span>. 파란 점(●)이 있는 날은 시간표상 수업일이에요.</p></div>
+   <div class="sec"><h2>${M}월 진도 목록 <span class="note">${L.length}일</span></h2>${L.length?`<div class="list">${L.map(p=>`<button type="button" class="row" data-plan="${p.date}" style="width:100%;text-align:left;cursor:pointer;font:inherit;color:inherit;border:0;display:block"><b>${md(p.date)} ${dow(p.date)}</b>${['exp','done','next'].filter(f=>p[f]).map(f=>`<br><small style="color:${PIC[f][1]}"><b>${{exp:'계획',done:'수업',next:'다음'}[f]}</b> ${esc(p[f])}</small>`).join('')}${pBooks(p).map(x=>`<br><small style="color:#7b3fbf"><b>교재</b> ${pBookTxt(x)}</small>`).join('')}</button>`).join('')}</div>`:'<p class="note">이번 달에 적은 진도가 없어요.</p>'}</div>`;
 }
+const pBooks=p=>(p&&Array.isArray(p.books)?p.books:[]).filter(x=>x&&(x.bid||x.rng));
+const pBookTxt=x=>`${esc(S.books[x.bid]?.name||x.name||'교재')}${x.rng?' · '+esc(x.rng):''}`;
+const bookRow=(x={})=>`<div class="bar plb" style="gap:6px;margin:0"><select name="pb" style="flex:1 1 160px"><option value="">교재 선택</option>${booksOf(['교재']).map(b=>`<option value="${b.id}" ${b.id===x.bid?'selected':''}>${esc(b.name)}</option>`).join('')}${x.bid&&!S.books[x.bid]?`<option value="${esc(x.bid)}" selected>${esc(x.name||'지운 교재')}</option>`:''}</select><input name="pr" value="${esc(x.rng||'')}" placeholder="예: 25-40번, p.12~15" style="flex:1 1 160px"></div>`;
 function planSheet(ds){const cid=planCid(),k=cid+'_'+ds,p=S.plan[k]||{};
-  if(!teacher()){openSheet(`<h2 style="margin:0 0 12px">${md(ds)} ${dow(ds)} · ${esc(cName(cid))} 진도</h2><div class="list">${[['exp','계획'],['done','수업'],['next','다음']].map(([f,l])=>`<div class="row" style="display:block"><small style="color:${PIC[f][1]};font-weight:700">${l}</small><p style="margin:4px 0 0;white-space:pre-wrap;color:${PIC[f][1]}">${esc(p[f]||'')||'<span class="note">아직 적힌 내용이 없어요</span>'}</p></div>`).join('')}</div><div class="bar" style="margin-top:12px"><button type="button" class="btn ghost" data-close>닫기</button></div>`);return}
+  if(!teacher()){openSheet(`<h2 style="margin:0 0 12px">${md(ds)} ${dow(ds)} · ${esc(cName(cid))} 진도</h2><div class="list">${[['exp','계획'],['done','수업'],['next','다음']].map(([f,l])=>`<div class="row" style="display:block"><small style="color:${PIC[f][1]};font-weight:700">${l}</small><p style="margin:4px 0 0;white-space:pre-wrap;color:${PIC[f][1]}">${esc(p[f]||'')||'<span class="note">아직 적힌 내용이 없어요</span>'}</p></div>`).join('')}${pBooks(p).length?`<div class="row" style="display:block"><small style="color:#7b3fbf;font-weight:700">사용 교재</small><p style="margin:4px 0 0;color:#7b3fbf">${pBooks(p).map(pBookTxt).join('<br>')}</p></div>`:''}</div><div class="bar" style="margin-top:12px"><button type="button" class="btn ghost" data-close>닫기</button></div>`);return}
   openSheet(`<form class="f" id="plf"><h2 style="margin:0">${md(ds)} ${dow(ds)} · ${esc(cName(cid))} 진도</h2>
    <label><span style="color:${PIC.exp[1]};font-weight:700">계획 (예상 진도)</span><textarea name="exp" rows="2" placeholder="예: 연립방정식 활용 (거리·속력)">${esc(p.exp||'')}</textarea></label>
    <label><span style="color:${PIC.done[1]};font-weight:700">수업 (수업 진도)</span><textarea name="done" rows="2" placeholder="실제로 나간 진도">${esc(p.done||'')}</textarea></label>
    <label><span style="color:${PIC.next[1]};font-weight:700">다음 (다음 진도)</span><textarea name="next" rows="2" placeholder="다음 수업에 나갈 진도">${esc(p.next||'')}</textarea></label>
+   <div style="display:grid;gap:6px"><span style="color:#7b3fbf;font-weight:700">사용 교재 · 진도 나간 문항 번호 / 페이지</span><div id="plBooks" style="display:grid;gap:6px">${(pBooks(p).length?pBooks(p):[{}]).map(bookRow).join('')}</div><button type="button" class="btn ghost sm" id="plBookAdd" style="justify-self:start">+ 교재 추가</button></div>
    <div class="bar"><button class="btn">저장</button><button type="button" class="btn ghost" data-close>취소</button>${S.plan[k]?'<button type="button" class="btn ghost" id="plDel" style="color:var(--bad);margin-left:auto">지우기</button>':''}</div></form>`);
   $('#plDel')?.addEventListener('click',async()=>{await del('plan/'+k);closeSheet();toast('지웠어요')});
+  $('#plBookAdd').addEventListener('click',()=>{$('#plBooks').insertAdjacentHTML('beforeend',bookRow())});
   $('#plf').addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(e.target),o={cid,date:ds,exp:String(fd.get('exp')||'').trim(),done:String(fd.get('done')||'').trim(),next:String(fd.get('next')||'').trim()};
-    if(!o.exp&&!o.done&&!o.next){if(S.plan[k])await del('plan/'+k);closeSheet();return}if(await save('plan/'+k,o)){closeSheet();toast('진도를 저장했어요')}});
+    o.books=[...e.target.querySelectorAll('.plb')].map(r=>{const bid=r.querySelector('[name=pb]').value,rng=r.querySelector('[name=pr]').value.trim();return{bid,rng,name:S.books[bid]?.name||''}}).filter(x=>x.bid||x.rng);
+    if(!o.exp&&!o.done&&!o.next&&!o.books.length){if(S.plan[k])await del('plan/'+k);closeSheet();return}if(await save('plan/'+k,o)){closeSheet();toast('진도를 저장했어요')}});
 }
 function vCons(){
   const all=consOf(),day=all.filter(c=>(c.at||'').slice(0,10)===consDate).sort((a,b)=>(a.at||'').localeCompare(b.at||'')),cs=clsList(),ss=studs();
@@ -1187,6 +1205,7 @@ document.addEventListener('click',async e=>{
   if(d.delbook){if(b.dataset.armed){await del('books/'+d.delbook);toast('삭제했어요')}else{b.dataset.armed='1';b.textContent='한 번 더 누르면 삭제'}return}
   if(b.id==='addBook'){bookSheet();return}
   if(d.paper){paperSheet(d.paper);return}
+  if(d.pkty){const id=d.pkty;pickF[id]={...(pickF[id]||{}),ty:d.v,src:null,op:1};pickRe(id,b);return}
   if(d.pksall||d.pksnone){const id=d.pksall||d.pksnone;(b.closest('details')||document).querySelectorAll(`[data-pks="${id}"]`).forEach(c=>c.checked=!!d.pksall);return}
   if(d.hwpx){exportWrong(d.hwpx);return}
   if(d.nbcopy){copy(S.notices[d.nbcopy].text);return}
