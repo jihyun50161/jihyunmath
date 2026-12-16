@@ -334,20 +334,31 @@ function vAtt(){
   return top+`<p class="note">${['출석','지각','결석'].map(k=>k+' '+rs.filter(r=>r&&r.status===k).length).join(' · ')} · 미처리 ${rs.filter(r=>!r).length}</p><div class="list">${rows}</div>`;
 }
 const cidMatch=it=>cls==='all'||!it.cid||it.cid===cls;
+let tdF={f:'',t:''};
+document.addEventListener('change',e=>{const x=e.target;if(!x.dataset||!x.dataset.tdf)return;tdF[x.dataset.tdf]=x.value;x.blur();render()},true);
 function vTests(){
-  const ts=byDate(S.tests).filter(cidMatch);
-  if(!ts.length)return `<div class="empty">테스트가 아직 없어요. 위에서 추가하세요.</div>`;
-  return `<div class="list">${ts.map(t=>{const tb=testTable(t),mx=hasItems(t)?grade(t.items,[]).mx:(+t.max||100);
-   return `<div class="row"><div class="t"><b><span class="tag">${esc(t.kind||'테스트')}</span>${gsTag(t.gs||S.books[t.bid]?.gs)}${esc(t.title)}</b><small>${md(t.date)} · ${esc(cName(t.cid)||'전체')} · ${hasItems(t)?t.items.length+'문항 · ':''}만점 ${mx} · 응시 ${tb.n}명 · 반평균 ${tb.avgSc??'–'}점${tb.n?' · 최고 '+tb.rs[0].r.sc+' · 최저 '+tb.rs[tb.n-1].r.sc:''}</small></div>
+  const all=byDate(S.tests).filter(cidMatch),ts=all.filter(t=>(!tdF.f||(t.date||'')>=tdF.f)&&(!tdF.t||(t.date||'')<=tdF.t));
+  const bar=`<div class="bar" style="margin-bottom:10px;gap:6px"><b style="font-size:14px">테스트 기간</b><input type="date" data-tdf="f" value="${esc(tdF.f)}" style="width:auto;min-height:36px">~<input type="date" data-tdf="t" value="${esc(tdF.t)}" style="width:auto;min-height:36px">${tdF.f||tdF.t?`<span class="note">${ts.length}개</span><button type="button" class="btn ghost sm" data-tdfx="1">기간 지우기</button>`:''}</div>`;
+  if(!all.length)return `<div class="empty">테스트가 아직 없어요. 위에서 추가하세요.</div>`;
+  if(!ts.length)return bar+`<div class="empty">이 기간에 본 테스트가 없어요.</div>`;
+  return bar+`<div class="list">${ts.map(t=>{const tb=testTable(t),mx=hasItems(t)?grade(t.items,[]).mx:(+t.max||100);
+   return `<div class="row"><button type="button" class="t" data-tdetail="${t.id}" style="all:unset;cursor:pointer;flex:1;min-width:0;display:grid;gap:2px"><b><span class="tag">${esc(t.kind||'테스트')}</span>${gsTag(t.gs||S.books[t.bid]?.gs)}${esc(t.title)} <span class="note" style="font-weight:400">›</span></b><small>${md(t.date)} · ${esc(cName(t.cid)||'전체')} · ${hasItems(t)?t.items.length+'문항 · ':''}만점 ${mx} · 응시 ${tb.n}명 · 반평균 ${tb.avgSc??'–'}점${tb.n?' · 최고 '+tb.rs[0].r.sc+' · 최저 '+tb.rs[tb.n-1].r.sc:''}</small></button>
    ${(t.sids||[]).length?`<small style="flex-basis:100%;order:-1" class="note">배정 ${(t.sids||[]).length}명 · 제출 ${(t.sids||[]).filter(x=>tAns(t,x)).length}명${t.due?' · 기한 '+kDT(t.due):''}</small>`:''}${t.bid&&S.books[t.bid]?`<button class="btn sm" data-score="${t.id}">답안 입력·채점</button><button class="btn ghost sm" data-items="tests" data-id="${t.id}">문항 설정</button>`:`<button class="btn sm" data-items="tests" data-id="${t.id}">문항 직접 설정</button><button class="btn ghost sm" data-score="${t.id}">${hasItems(t)?'답안 입력·채점':'점수 입력'}</button>`}<button class="btn ghost sm" data-tdetail="${t.id}">분석</button><button class="btn ghost sm" data-edtest="${t.id}">수정</button></div>`}).join('')}</div>`;
 }
-function testDetail(id){
-  const t={...S.tests[id],id},tb=testTable(t),items=hasItems(t)?t.items:[];
-  const qs=items.map((it,i)=>{const takers=tb.rs.filter(o=>o.r.auto);const ok=takers.filter(o=>isOk(it,tAns(t,o.id)[i])).length;return{i,it,rate:takers.length?Math.round(ok/takers.length*100):null}});
-  openSheet(`<h2>${esc(t.title)} 분석</h2><p class="note">${esc(t.kind||'테스트')} · ${md(t.date)} · 응시 ${tb.n}명 · 반평균 ${tb.avgSc??'–'}점 ${okUrl(t.url)?`· <a href="${esc(t.url)}" target="_blank" rel="noopener">시험지 보기</a>`:''}</p>
-   <h3 style="margin:14px 0 6px">학생별 점수와 석차</h3>
-   ${tb.n?`<table class="stack"><thead><tr><th>석차</th><th>학생</th><th>점수</th>${t.kind==='주간테스트'?'<th>예상 등급</th>':''}<th>오답 문항</th><th></th></tr></thead><tbody>${tb.rs.map(o=>{const g=t.kind==='주간테스트'?estGrade(t,o.id,tb):null;return `<tr><td>${o.rank}/${tb.n}</td><td>${esc(S.students[o.id].name)}</td><td>${o.r.sc}/${o.r.mx} ${pfTag(t,o.r)} ${fixTag(t,o.id)}</td>${t.kind==='주간테스트'?`<td>${g?g.g+'등급':'–'}</td>`:''}<td>${o.r.wrong?o.r.wrong.map(i=>t.items[i].no||i+1).join(', ')||'없음':'–'}</td><td><button class="btn ghost sm" data-twrong="${id}" data-sid="${o.id}">오답 확인</button></td></tr>`}).join('')}</tbody></table>`:'<p class="note">아직 답안이나 점수가 없어요.</p>'}
-   ${items.length?`<h3 style="margin:18px 0 6px">문항별 분석</h3><div><table class="stack"><thead><tr><th>번호</th><th>문제</th><th>정답</th><th>단원</th><th>유형</th><th>난이도</th><th>정답률</th></tr></thead><tbody>${qs.map(q=>`<tr><td><b>${q.it.no||q.i+1}번</b></td><td class="note">${esc(q.it.bid&&S.books[q.it.bid]?.probs?.[q.it.no-1]?.pv||'')}</td><td>${esc(q.it.ans)}</td><td>${esc(q.it.unit)}</td><td>${esc(q.it.type)}</td><td>${esc(q.it.diff)}</td><td style="${q.rate!=null&&q.rate<50?'color:var(--acc);font-weight:700':''}">${q.rate??'–'}%</td></tr>`).join('')}</tbody></table></div>`:''}
+function testDetail(id,me){
+  const t={...S.tests[id],id},tb=testTable(t),items=hasItems(t)?t.items:[],rv=t.kind==='복습테스트',wk=t.kind==='주간테스트';
+  const takers=tb.rs.filter(o=>o.r.auto);
+  const qs=items.map((it,i)=>{const ok=takers.filter(o=>isOk(it,tAns(t,o.id)[i])).length;return{i,it,rate:takers.length?Math.round(ok/takers.length*100):null}});
+  const fixCell=sid=>{const x=fixSt(t,sid),r=testRes(t,sid);if(!r)return '–';if(!r.auto)return '–';return x?(x.done?'<span class="tag ok" style="font-weight:800">✓ 오답 완료</span>':`<span class="tag no">미완료 (${x.left}개 남음)</span>`):'<span class="note">오답 없음</span>'};
+  const wrongCell=o=>o.r.wrong?o.r.wrong.map(i=>t.items[i].no||i+1).join(', ')||'없음':'–';
+  let rows=tb.rs;if(me)rows=rows.filter(o=>o.id===me);
+  // assigned or class students who have not taken it yet (teacher only)
+  const miss=me?[]:[...new Set([...(t.sids||[]),...studs().filter(x=>t.cid&&forS(t.cid,x)).map(x=>x.id)])].filter(x=>S.students[x]&&!tb.rs.some(o=>o.id===x));
+  const myA=me?tAns(t,me):null;
+  openSheet(`<h2>${esc(t.title)} ${me?'결과':'분석'}</h2><p class="note">${esc(t.kind||'테스트')}${t.gs||S.books[t.bid]?.gs?' · '+esc(t.gs||S.books[t.bid]?.gs):''} · ${md(t.date)} · 응시 ${tb.n}명 · 반평균 ${tb.avgSc??'–'}점 ${okUrl(t.url)?`· <a href="${esc(t.url)}" target="_blank" rel="noopener">시험지 보기</a>`:''}</p>
+   <h3 style="margin:14px 0 6px">${me?'내 점수':'학생별 점수 · PASS/FAIL · 오답 완료'}</h3>
+   ${rows.length||miss.length?`<table class="stack"><thead><tr><th>석차</th><th>학생</th><th>점수</th>${rv?'<th>PASS/FAIL</th>':''}<th>오답 완료</th>${wk?'<th>예상 등급</th>':''}<th>오답 문항</th>${me?'':'<th></th>'}</tr></thead><tbody>${rows.map(o=>{const g=wk?estGrade(t,o.id,tb):null;return `<tr><td>${o.rank}/${tb.n}</td><td>${esc(S.students[o.id].name)}</td><td><b>${o.r.sc}</b>/${o.r.mx}</td>${rv?`<td>${pfTag(t,o.r)}</td>`:''}<td>${fixCell(o.id)}</td>${wk?`<td>${g?g.g+'등급':'–'}</td>`:''}<td>${wrongCell(o)}</td>${me?'':`<td><button class="btn ghost sm" data-twrong="${id}" data-sid="${o.id}">오답 확인</button></td>`}</tr>`}).join('')}${miss.map(x=>`<tr><td>–</td><td>${esc(S.students[x].name)}</td><td><span class="tag no">미응시</span></td>${rv?'<td>–</td>':''}<td>–</td>${wk?'<td>–</td>':''}<td>–</td><td></td></tr>`).join('')}</tbody></table>`:`<p class="note">${me?'아직 이 테스트의 점수가 없어요.':'아직 답안이나 점수가 없어요.'}</p>`}
+   ${items.length?`<h3 style="margin:18px 0 6px">문항별 분석</h3><div><table class="stack"><thead><tr><th>번호</th><th>단원</th><th>유형</th><th>난이도</th><th>정답</th><th>정답률</th>${myA?'<th>내 답</th>':''}</tr></thead><tbody>${qs.map(q=>`<tr><td><b>${esc(q.it.no||q.i+1)}번</b></td><td>${esc(q.it.unit||'-')}</td><td>${esc(q.it.type||'-')}</td><td>${esc(q.it.diff||'-')}</td><td>${esc(q.it.ans)}</td><td style="${q.rate!=null&&q.rate<50?'color:var(--acc);font-weight:700':''}">${q.rate??'–'}%</td>${myA?`<td>${isOk(q.it,myA[q.i])?'<b style="color:var(--ok)">○</b>':'<b style="color:var(--acc)">✕</b>'} ${esc(myA[q.i]||'')}</td>`:''}</tr>`).join('')}</tbody></table></div>`:''}
    <div class="bar" style="margin-top:14px"><button class="btn ghost" data-close>닫기</button></div>`);
 }
 function vHw(){
@@ -650,7 +661,7 @@ function testCards(s,x){
    const mw=!r.auto&&t.wrongs&&t.wrongs[s.id]?String(t.wrongs[s.id]):null;const wr=r.wrong&&hasItems(t)?r.wrong.map(i=>`${t.items[i].no||i+1}번`).join(', '):mw?parseNums(mw).map(n=>n+'번').join(', '):'';
    return `<div class="row"><div class="t"><b><span class="tag">${esc(t.kind||'테스트')}</span>${gsTag(t.gs||S.books[t.bid]?.gs)}${esc(t.title)}</b><small>${md(t.date)} · 반평균 ${tb.avgSc??'–'}점 · 석차 ${o?o.rank+'/'+tb.n:'–'}${g?` · <b>예상 ${g.g}등급</b>`:''}</small>
     <div class="meter" style="margin-top:6px"><i style="width:${Math.round(r.sc/(r.mx||100)*100)}%"></i></div>
-    </div><span style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none"><b style="font-size:20px">${r.sc}<span class="note">/${r.mx}</span></b>${pfTag(t,r)}</span><button class="btn sm" data-twrong="${t.id}" data-sid="${s.id}">오답 확인</button>${okUrl(t.url)?`<a class="btn ghost sm" href="${esc(t.url)}" target="_blank" rel="noopener" style="text-decoration:none">시험지</a>`:''}</div>`};
+    </div><span style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none"><b style="font-size:20px">${r.sc}<span class="note">/${r.mx}</span></b>${pfTag(t,r)}</span><button class="btn sm" data-twrong="${t.id}" data-sid="${s.id}">오답 확인</button>${hasItems(t)?`<button class="btn ghost sm" data-tdetail="${t.id}" data-sid="${s.id}">문항별 분석</button>`:''}${okUrl(t.url)?`<a class="btn ghost sm" href="${esc(t.url)}" target="_blank" rel="noopener" style="text-decoration:none">시험지</a>`:''}</div>`};
   const rest=all.slice(3);
   return `${trendHtml(x)}<div class="list">${all.slice(0,3).map(card).join('')}</div>${rest.length?`<details style="margin-top:10px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">지난 테스트 결과 모두 보기 (${rest.length})</summary><div class="list">${rest.map(card).join('')}</div></details>`:''}`;
 }
@@ -1274,7 +1285,8 @@ document.addEventListener('click',async e=>{
   if(d.copy){const s={id:d.sid,...S.students[d.sid]};copy(d.copy==='in'?msgIn(s,rec(attDate,cls,d.sid)?.time||nowHMS()):msgMiss(s));return}
   if(d.score){scoreSheet(d.score);return}
   if(d.items){itemSheet(d.items,d.id);return}
-  if(d.tdetail){testDetail(d.tdetail);return}
+  if(d.tdfx){tdF={f:'',t:''};render();return}
+  if(d.tdetail){testDetail(d.tdetail,teacher()?null:(d.sid||'__none'));return}
   if(d.hwst){hwStatus(d.hwst);return}
   if(d.hwans){hwAnswer(d.hwans);return}
   if(d.school){if(teacher())schoolSheet(d.school);return}
