@@ -129,7 +129,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='fa95f97-1797427785'</script><script src="app.js?v=fa95f97-1797427785"></script>
+<script>window.APPV='fb659f4-1797428018'</script><script src="app.js?v=fb659f4-1797428018"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -260,8 +260,8 @@ function hwRes(h,sid){
 }
 function itemLog(s){
   const out=[];
-  byDate(S.tests).forEach(t=>{if(hasItems(t)&&tAns(t,s.id))t.items.forEach((it,i)=>out.push({src:t.title,kind:t.kind||'테스트',date:t.date,no:i+1,...it,ok:isOk(it,tAns(t,s.id)[i])}))});
-  byDate(S.hw).forEach(h=>{const sub=S.hwsub[h.id+'_'+s.id];if(hasItems(h)&&sub)h.items.forEach((it,i)=>out.push({src:h.title,kind:'과제',date:h.date,no:i+1,...it,ok:isOk(it,sub.answers[i])}))});
+  byDate(S.tests).forEach(t=>{if(hasItems(t)&&tAns(t,s.id))t.items.forEach((it,i)=>out.push({src:t.title,kind:t.kind||'테스트',date:t.date,sk:'T:'+t.id,no:i+1,...it,ok:isOk(it,tAns(t,s.id)[i])}))});
+  byDate(S.hw).forEach(h=>{const sub=S.hwsub[h.id+'_'+s.id];if(hasItems(h)&&sub)h.items.forEach((it,i)=>out.push({src:h.title,kind:'과제',date:h.date,sk:it.bid&&S.books[it.bid]?'B:'+it.bid:'H:'+h.id,no:i+1,...it,ok:isOk(it,sub.answers[i])}))});
   return out;
 }
 function weak(log,key){
@@ -279,10 +279,16 @@ function weakHtml(s,interactive,showPick=true){
    <p class="note">정답률이 낮은 순서예요. 지금까지 푼 ${log.length}문항 중 ${wrong.length}문항을 틀렸어요.</p>
    ${showPick?pickHtml(s):''}`;
 }
+const srcList=wrong=>{const m=new Map();wrong.forEach(x=>{if(!x.sk)return;if(!m.has(x.sk)){const id=x.sk.slice(2),t=x.sk[0];m.set(x.sk,{k:x.sk,t,n:0,date:t==='T'?S.tests[id]?.date||x.date:x.date,
+    label:t==='T'?`${md(S.tests[id]?.date||x.date)} ${S.tests[id]?.title||x.src}`:t==='B'?(S.books[id]?.name||'교재'):`${md(x.date)} ${x.src}`})}const o=m.get(x.sk);o.n++;if(o.t!=='T'&&x.date>o.date)o.date=x.date});
+  return [...m.values()].sort((a,b)=>(a.t==='T'?0:1)-(b.t==='T'?0:1)||(b.date||'').localeCompare(a.date||''))};
 function pickHtml(s){
   const log=itemLog(s),wrong=log.filter(x=>!x.ok),sample=pick30[s.id]||[];
+  const SL=srcList(wrong),sel=pickF[s.id]?.src;
+  const box=(L,h)=>L.length?`<div style="margin:4px 0"><b style="font-size:13px">${h}</b><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">${L.map(o=>`<label style="display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-size:13px"><input type="checkbox" data-pks="${s.id}" value="${esc(o.k)}" ${!sel||sel.includes(o.k)?'checked':''} style="width:18px;min-height:18px">${esc(o.label)} <span class="note">오답 ${o.n}</span></label>`).join('')}</div></div>`:'';
+  const srcHtml=SL.length?`<details ${sel?'open':''} style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px"><summary><b>추출할 범위</b> <span class="note">${sel?sel.length+'/'+SL.length+'개 선택':'전체 '+SL.length+'개'}</span></summary>${box(SL.filter(o=>o.t==='T'),'테스트 (응시일·이름)')}${box(SL.filter(o=>o.t!=='T'),'교재·과제')}<div class="bar" style="margin-top:6px"><button type="button" class="btn ghost sm" data-pksall="${s.id}">전체 선택</button><button type="button" class="btn ghost sm" data-pksnone="${s.id}">선택 해제</button></div></details>`:'';
   if(!log.length)return '<p class="note">문항이 설정된 테스트나 과제를 풀면 틀린 문항으로 오답노트를 만들 수 있어요.</p>';
-  return `<p class="note" style="margin:0 0 8px">지금까지 틀린 문항 ${wrong.length}개 중에서 단원과 유형을 골라 랜덤으로 뽑아요.</p>
+  return `<p class="note" style="margin:0 0 8px">지금까지 틀린 문항 ${wrong.length}개 중에서 범위·단원·유형을 골라 랜덤으로 뽑아요.</p>${srcHtml}
    <div class="bar"><select id="pkU_${s.id}" aria-label="단원" style="width:auto"><option value="">모든 단원</option>${weak(wrong,'unit').map(o=>`<option ${pickF[s.id]?.u===o.k?'selected':''}>${esc(o.k)}</option>`).join('')}</select>
     <select id="pkT_${s.id}" aria-label="유형" style="width:auto"><option value="">모든 유형</option>${weak(wrong,'type').map(o=>`<option ${pickF[s.id]?.t===o.k?'selected':''}>${esc(o.k)}</option>`).join('')}</select>
     <label style="display:flex;align-items:center;gap:6px;font-size:14px">문항 수<input id="pkN_${s.id}" type="number" min="1" max="${Math.max(1,wrong.length)}" inputmode="numeric" value="${pickF[s.id]?.n||Math.min(30,wrong.length)||30}" style="width:84px"></label><button class="btn sm" data-pick="${s.id}">개별 오답자료 랜덤 뽑기</button>${sample.length?`<button class="btn ghost sm" data-copypick="${s.id}">목록 복사</button>`:''}${sample.some(x=>x.bid&&S.books[x.bid])?`<button class="btn sm" data-hwpx="${s.id}">파일로 저장</button>`:''}</div>
@@ -291,8 +297,8 @@ function pickHtml(s){
 }
 let pickF={};
 function makePick(s){
-  const u=document.getElementById('pkU_'+s.id)?.value||'',t=document.getElementById('pkT_'+s.id)?.value||'',n=Math.max(1,parseInt(document.getElementById('pkN_'+s.id)?.value)||30);pickF[s.id]={u,t,n};
-  const log=itemLog(s),wrong=log.filter(x=>!x.ok&&(!u||x.unit===u)&&(!t||x.type===t));
+  const u=document.getElementById('pkU_'+s.id)?.value||'',t=document.getElementById('pkT_'+s.id)?.value||'',n=Math.max(1,parseInt(document.getElementById('pkN_'+s.id)?.value)||30);const rt=$('#box').querySelector(`[data-pks="${s.id}"]`)?$('#box'):document,cbs=[...rt.querySelectorAll(`[data-pks="${s.id}"]`)],src=cbs.length&&cbs.some(c=>!c.checked)?cbs.filter(c=>c.checked).map(c=>c.value):null;pickF[s.id]={u,t,n,src};
+  const log=itemLog(s),wrong=log.filter(x=>!x.ok&&(!u||x.unit===u)&&(!t||x.type===t)&&(!src||src.includes(x.sk)));
   const wu=new Map(weak(log,'unit').map((o,i)=>[o.k,i]));
   const sh=wrong.map(x=>({x,r:Math.random()+(wu.get(x.unit)??9)*0.15})).sort((a,b)=>a.r-b.r).slice(0,n).map(o=>o.x);
   pick30[s.id]=shuffle(sh); // random order; the saved file uses this same order
@@ -1280,6 +1286,7 @@ document.addEventListener('click',async e=>{
   if(d.delbook){if(b.dataset.armed){await del('books/'+d.delbook);toast('삭제했어요')}else{b.dataset.armed='1';b.textContent='한 번 더 누르면 삭제'}return}
   if(b.id==='addBook'){bookSheet();return}
   if(d.paper){paperSheet(d.paper);return}
+  if(d.pksall||d.pksnone){const id=d.pksall||d.pksnone;(b.closest('details')||document).querySelectorAll(`[data-pks="${id}"]`).forEach(c=>c.checked=!!d.pksall);return}
   if(d.hwpx){exportWrong(d.hwpx);return}
   if(d.nbcopy){copy(S.notices[d.nbcopy].text);return}
   if(d.ncopy){const o=nOut.find(x=>x.id===d.ncopy);copy(o.text);return}
