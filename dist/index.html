@@ -203,6 +203,11 @@ const fList=k=>Object.entries(S.folders).map(([id,f])=>({id,...f,cids:f.cids||[]
 const canSeeF=(f,s)=>!!f&&((f.cids||[]).some(c=>s.cids.includes(c))||(f.sids||[]).includes(s.id));
 const wPct=(sid,mid)=>S.watch[sid+'_'+mid]?.pct??null;
 const LCAT=['정규','특강','보충'];const lecs=()=>byDate(S.media).filter(m=>m.lec).sort((a,b)=>LCAT.indexOf(a.cat)-LCAT.indexOf(b.cat)||(b.date||'').localeCompare(a.date||'')||(b.at||'').localeCompare(a.at||''));
+const lecF={cat:'',date:''};
+const lecFilter=L=>{const ds=[...new Set(L.filter(m=>m.date&&(!lecF.cat||(m.cat||'정규')===lecF.cat)).map(m=>m.date))].sort().reverse();if(lecF.date&&!ds.includes(lecF.date))lecF.date='';
+  const bar=`<div class="sec" style="padding:12px"><div class="pills" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${[['','전체'],...LCAT.map(c=>[c,c])].map(([k,l])=>`<button type="button" class="pill ${lecF.cat===k?'on':''}" data-lcat="${k}">${l} <span class="note">${L.filter(m=>!k||(m.cat||'정규')===k).length}</span></button>`).join('')}</div>
+   <label style="display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)">수업일<select id="lecDate" style="flex:1"><option value="">모든 수업일</option>${ds.map(d=>`<option value="${d}" ${d===lecF.date?'selected':''}>${md(d)} ${dow(d)}</option>`).join('')}</select></label></div>`;
+  return{bar,L:L.filter(m=>(!lecF.cat||(m.cat||'정규')===lecF.cat)&&(!lecF.date||m.date===lecF.date))}};
 const lecWho=m=>studs().filter(st=>canSeeM(m,st));
 const isSeen=(sid,m)=>!!S.checks[sid+'_'+m.id]||(wPct(sid,m.id)??0)>=90;
 const canSeeM=(m,s)=>m.lec?((m.cids||[]).some(c=>s.cids.includes(c))||(m.sids||[]).includes(s.id)):m.fid?canSeeF(S.folders[m.fid],s):forS(m.cid,s);
@@ -450,13 +455,13 @@ function vMedia(){
   return `${open.length?`<div class="sec" style="border:2px solid var(--acc)"><h2>영상 요청 ${open.length}건</h2><div class="list">${open.map(q=>`<div class="row"><div class="t"><b>${esc(S.students[q.sid]?.name||'')}</b><small>${esc(md(q.at?.slice(0,10)))} · ${esc(q.text)}</small></div><button class="btn sm" data-reqdone="${q.id}">수강 학생 지정 후 완료</button></div>`).join('')}</div><p class="note" style="margin:8px 0 0">요청한 영상이 있는 폴더의 "이름·접근 학생"에서 학생을 체크한 뒤 완료를 누르세요.</p></div>`:''}
    <h2>나의 강의실</h2>${lecTeacher()}${fList('video').length?`<h2>예전 영상 폴더</h2>${fsec('video')}`:''}<h2>자료실</h2>${fsec('file')}`;
 }
-function lecTeacher(){const L=lecs();if(!L.length)return '<div class="empty">아직 강의 영상이 없어요. 위의 "+ 강의 영상 추가"로 유튜브 링크를 올려 주세요.</div>';
-  return LCAT.map(c=>{const ms=L.filter(m=>(m.cat||'정규')===c);if(!ms.length)return '';return `<div class="sec"><h2>${c} 강의 <span class="note">${ms.length}개</span></h2><div class="list">${ms.map(m=>{const who=lecWho(m),seen=who.filter(st=>isSeen(st.id,m)),not=who.filter(st=>!isSeen(st.id,m));
+function lecTeacher(){const A=lecs();if(!A.length)return '<div class="empty">아직 강의 영상이 없어요. 위의 "+ 강의 영상 추가"로 유튜브 링크를 올려 주세요.</div>';const{bar,L}=lecFilter(A);
+  return bar+(L.length?'':'<p class="note">조건에 맞는 강의가 없어요.</p>')+LCAT.map(c=>{const ms=L.filter(m=>(m.cat||'정규')===c);if(!ms.length)return '';return `<div class="sec"><h2>${c} 강의 <span class="note">${ms.length}개</span></h2><div class="list">${ms.map(m=>{const who=lecWho(m),seen=who.filter(st=>isSeen(st.id,m)),not=who.filter(st=>!isSeen(st.id,m));
    return `<div class="row"><div class="t"><b><span class="tag">${esc(c)}</span>${esc(m.title)}</b><small>${m.date?md(m.date)+' 수업':'수업일 없음'}${m.desc?' · '+esc(m.desc):''}</small><br><small>수강 대상: ${esc([...(m.cids||[]).map(cName),...(m.sids||[]).map(x=>S.students[x]?.name)].filter(Boolean).join(', ')||'없음')} · 확인 ${seen.length}/${who.length}명</small>${not.length?`<br><small>미확인: ${not.map(st=>esc(st.name)).join(', ')}</small>`:who.length?'<br><small style="color:var(--ok)">모두 확인했어요</small>':''}</div>${okUrl(m.url)?`<a class="btn ghost sm" href="${esc(m.url)}" target="_blank" rel="noopener" style="text-decoration:none">열기</a>`:''}<button class="btn ghost sm" data-edmedia="${m.id}">수정</button></div>`}).join('')}</div></div>`}).join('');
 }
-function lecStudent(s){const L=lecs().filter(m=>canSeeM(m,s)),P=parent();if(!L.length)return '';
-  const done=L.filter(m=>isSeen(s.id,m)).length;
-  return `${P?`<div class="sec"><h2>수강 확인 현황</h2><p style="margin:0"><b>${done}/${L.length}</b>개 강의를 확인했어요</p><div class="meter" style="margin-top:8px"><i style="width:${Math.round(done/L.length*100)}%"></i></div></div>`:''}`+LCAT.map(c=>{const ms=L.filter(m=>(m.cat||'정규')===c);if(!ms.length)return '';return `<div class="sec"><h2>${c} 강의</h2><div class="list">${ms.map(m=>{const ck=S.checks[s.id+'_'+m.id];
+function lecStudent(s){const A=lecs().filter(m=>canSeeM(m,s)),P=parent();if(!A.length)return '';
+  const done=A.filter(m=>isSeen(s.id,m)).length,L0=A;const{bar,L}=lecFilter(A);
+  return `${P?`<div class="sec"><h2>수강 확인 현황</h2><p style="margin:0"><b>${done}/${L0.length}</b>개 강의를 확인했어요</p><div class="meter" style="margin-top:8px"><i style="width:${Math.round(done/L0.length*100)}%"></i></div></div>`:''}`+bar+(L.length?'':'<p class="note">조건에 맞는 강의가 없어요.</p>')+LCAT.map(c=>{const ms=L.filter(m=>(m.cat||'정규')===c);if(!ms.length)return '';return `<div class="sec"><h2>${c} 강의</h2><div class="list">${ms.map(m=>{const ck=S.checks[s.id+'_'+m.id];
    return `<div class="row"><div class="t"><b><span class="tag">${esc(c)}</span>${esc(m.title)}</b><small>${m.date?md(m.date)+' 수업':''}${m.date&&m.desc?' · ':''}${esc(m.desc||'')}</small></div>${!P&&okUrl(m.url)?`<a class="btn sm" href="${esc(m.url)}" target="_blank" rel="noopener" data-lk="${m.id}" style="text-decoration:none">강의 보기</a>`:''}${ck?`<span class="tag ok">확인 ${md(ck.at)}</span>`:'<span class="tag no">미확인</span>'}</div>`}).join('')}</div></div>`}).join('');
 }
 const mRow=(m,who)=>{const not=who.filter(st=>!isSeen(st.id,m));const ws=who.map(st=>({st,w:wPct(st.id,m.id)||0}));return `<div class="row"><div class="t"><b><span class="tag">${m.kind==='video'?'영상':'자료'}</span>${esc(m.title)}${m.asset?' <span class="tag ok">진도율 추적</span>':''}</b><small>${md(m.date)} · ${m.asset?'시청 완료':'확인'} ${who.length-not.length}/${who.length}명${m.asset?' · 평균 진도율 '+(ws.length?Math.round(ws.reduce((q,o)=>q+o.w,0)/ws.length):0)+'%':''}${!m.asset&&not.length&&not.length<=8?' · 미확인: '+not.map(st=>esc(st.name)).join(', '):''}</small>${m.asset&&ws.length?`<div class="bars" style="margin-top:8px">${ws.map(o=>`<div class="r"><span>${esc(o.st.name)}</span><div class="tr"><i style="width:${o.w}%;background:${o.w>=90?'var(--ok)':'var(--blue2)'}"></i></div><b>${o.w}%</b></div>`).join('')}</div>`:''}</div>${m.asset?`<button class="btn ghost sm" data-play="${m.id}">재생</button>`:''}${okUrl(m.url)?`<a class="btn ghost sm" href="${esc(m.url)}" target="_blank" rel="noopener" style="text-decoration:none">열기</a>`:''}<button class="btn ghost sm" data-edmedia="${m.id}">수정</button></div>`};
@@ -876,6 +881,8 @@ async function exportWrong(sid){
 }
 async function sha(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 /* ---------- events ---------- */
+document.addEventListener('click',e=>{const b=e.target.closest('button[data-lcat]');if(!b)return;lecF.cat=b.dataset.lcat;lecF.date='';render()},true);
+document.addEventListener('change',e=>{if(e.target.id==='lecDate'){lecF.date=e.target.value;render()}},true);
 document.addEventListener('click',e=>{const a=e.target.closest('a[data-lk]');if(!a||teacher()||parent()||!me)return;const mid=a.dataset.lk;if(S.checks[me+'_'+mid])return;save('checks/'+me+'_'+mid,{sid:me,mid,at:today(),time:nowHMS()}).then(ok=>{if(ok)toast('강의 확인 처리했어요')})},true);
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b||(b.type==='submit'&&b.form))return;
