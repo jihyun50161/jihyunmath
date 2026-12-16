@@ -603,7 +603,7 @@ function vLogin(){
   }else if(!cs.length)body='<div class="empty">아직 반이 없어요. 선생님께 문의하세요.</div>';
   else body=`<form class="f" id="login">
    <label>반<select id="lgCls">${cs.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select></label>
-   <label>${lgRole==='parent'?'자녀 이름':'이름 (ID)'}<select id="lgName">${nameOpts(cs[0].id)}</select></label>
+   <label>${lgRole==='parent'?'자녀 이름':'이름 (ID)'}<input id="lgName" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="${lgRole==='parent'?'자녀 이름을 적어 주세요':'이름을 적어 주세요'}"></label>
    <label>${lgRole==='parent'?'학부모 비밀번호':'비밀번호'}<input id="lgPw" type="password" inputmode="numeric" autocomplete="current-password"></label>
    <button class="btn">${lgRole==='parent'?'학부모로 로그인':'학생으로 로그인'}</button><p class="note" id="lgMsg">처음 비밀번호는 1111이에요. 로그인 후 마이페이지에서 바꿀 수 있어요.</p></form>`;
   return `<div class="login"><h2>로그인</h2>${roles}${body}</div>`;
@@ -1086,7 +1086,6 @@ document.addEventListener('change',async e=>{
   if(t.dataset.ncm){const k=attDate+'_'+t.dataset.ncm,sid=t.dataset.ncm;if(await save('notes/'+k,{sid,date:attDate,comment:t.value.trim()})){toast('코멘트를 저장했어요');if(nOut)setTimeout(()=>{nOut=nOut.map(o=>o.id===sid?{...o,text:noticeText({id:sid,...S.students[sid],cids:S.students[sid].cids||[]},attDate,cls)}:o);render()},200)}}
   if(t.id==='saMon'){saMon=t.value;render();return}
   if(t.id==='snbDate'){snbDate=t.value;render();return}
-  if(t.id==='lgCls'){$('#lgName').innerHTML=nameOpts(t.value);return}
   if(t.dataset.reason){const k=aKey(attDate,cls,t.dataset.reason);if(S.att[k]&&await save('att/'+k,{...S.att[k],note:t.value.trim()}))toast('결석 사유를 저장했어요')}
 });
 document.addEventListener('submit',async e=>{
@@ -1095,8 +1094,13 @@ document.addEventListener('submit',async e=>{
   if(f.id==='tForm'){e.preventDefault();const m=$('#tMsg'),tid=$('#tId').value.trim(),tpw=$('#tPw').value;if(!tid||!tpw){m.textContent='아이디와 비밀번호를 적어 주세요.';return}
     m.textContent='확인하는 중…';try{await FB.teacherLogin(tid,tpw)}catch(err){m.textContent=String(err.code||'').includes('weak-password')?'비밀번호는 4자 이상으로 해 주세요.':(err.message||'로그인하지 못했어요.');return}
     canEdit=true;role='teacher';setLS('acad.role',role);tab='home';subT();full();setTimeout(cleanExamples,800);return}
-  if(f.id==='login'){e.preventDefault();const id=$('#lgName').value,pw=$('#lgPw').value.trim();
-    if(id&&S.students[id]&&pw===curPw(id,lgRole==='parent')){me=id;role=lgRole;setLS('acad.me',id);setLS('acad.role',role);tab='shome';full()}else $('#lgMsg').textContent='이름이나 비밀번호가 맞지 않아요. 선생님께 확인해 주세요.';return}
+  if(f.id==='login'){e.preventDefault();const nm=$('#lgName').value.replace(/\s+/g,''),cid=$('#lgCls').value,pw=$('#lgPw').value.trim(),m=$('#lgMsg');
+    if(!nm){m.textContent='이름을 적어 주세요.';return}
+    const cand=studs().filter(x=>(x.name||'').replace(/\s+/g,'')===nm&&inC(x,cid));
+    if(!cand.length){m.textContent='등록되지 않은 학생입니다.';return}
+    const id=(cand.find(x=>pw===curPw(x.id,lgRole==='parent'))||{}).id;
+    if(!id){m.textContent='비밀번호가 맞지 않아요. 선생님께 확인해 주세요.';return}
+    if(id){me=id;role=lgRole;setLS('acad.me',id);setLS('acad.role',role);tab='shome';full()}else $('#lgMsg').textContent='이름이나 비밀번호가 맞지 않아요. 선생님께 확인해 주세요.';return}
   if(f.id==='ckForm'){e.preventDefault();const s=meS(),td=today(),code=S.codes[td]?.code,inp=$('#ckCode').value.trim();
     if(!code){toast('오늘 출석 비밀번호가 아직 없어요. 선생님께 말씀드리세요');return}
     if(inp!==code){toast('출석 비밀번호가 맞지 않아요');return}
