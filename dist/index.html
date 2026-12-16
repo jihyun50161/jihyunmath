@@ -129,7 +129,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script src="app.js"></script>
+<script>window.APPV='e6722a7-1797415680'</script><script src="app.js?v=e6722a7-1797415680"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -1264,6 +1264,9 @@ async function cleanExamples(){if(cleaning||!teacher())return;const ws=[];for(co
 function mergePriv(){const o={};for(const [id,v] of Object.entries(RAW.students)){o[id]={...v,...(S.priv[id]||{})}}S.students=o}
 let tSubs=null;function subT(){if(tSubs||!db)return;tSubs=['priv','cons'].map(k=>db.collection(k).onSnapshot(snap=>{const o={};snap.docs.forEach(d=>o[d.id]=d.data());S[k]=o;if(k==='priv')mergePriv();if(mode==='ready'){if(k==='priv')setTimeout(movePriv,600);render()}},()=>{}))}
 let moving=false;async function movePriv(){if(moving||!teacher())return;const ws=[];for(const [id,v] of Object.entries(RAW.students))if(PF.some(k=>k in v))ws.push(['students/'+id,{...v,...(S.priv[id]||{}),...Object.fromEntries(PF.filter(k=>k in v&&!(S.priv[id]&&k in S.priv[id])).map(k=>[k,v[k]]))}]);if(!ws.length)return;moving=true;await saveMany(ws);moving=false}
+// new-version check: GitHub Pages caches pages for a few minutes; offer a reload when a newer build is live
+async function verCheck(){if(!window.APPV||location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();if(j.v&&j.v!==window.APPV&&!document.getElementById('newv')){const d=document.createElement('button');d.id='newv';d.type='button';d.textContent='새 버전이 있어요 · 눌러서 새로고침';d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:12px;z-index:99;background:var(--blue);color:#fff;border:0;border-radius:99px;padding:10px 18px;font:inherit;font-weight:700;box-shadow:0 4px 16px rgba(0,0,0,.25);cursor:pointer';d.onclick=()=>location.reload();document.body.appendChild(d)}}catch(e){}}
+setTimeout(verCheck,3000);setInterval(verCheck,5*60*1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)verCheck()});
 /* ---------- start ---------- */
 const timer=setTimeout(()=>{if(mode!=='ready')$('#view').innerHTML='<div class="empty">데이터를 불러오지 못했어요. 인터넷 연결을 확인한 뒤 다시 열어 주세요.</div>'},10000);
 (async()=>{
