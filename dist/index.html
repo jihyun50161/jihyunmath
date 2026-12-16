@@ -129,7 +129,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='52849e6-1797418403'</script><script src="app.js?v=52849e6-1797418403"></script>
+<script>window.APPV='5c19365-1797418865'</script><script src="app.js?v=5c19365-1797418865"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -431,12 +431,12 @@ function parseQuick(txt){
   if(rg){let n=+rg[1];const L=lines.slice(1).flatMap(l=>l.split(/[\s,，]+/).filter(Boolean).reduce((A,x)=>{if(x.startsWith('#')&&A.length&&A[A.length-1].startsWith('#'))A[A.length-1]+='|'+x;else A.push(x);return A},[]));
     L.forEach(x=>out[n++]=x.replace(/#/g,''));Object.defineProperty(out,'_rg',{value:{a:+rg[1],b:+rg[2],n:L.length}});return out}
   for(let i=0;i+1<lines.length;i++){const a=lines[i].split(/\t|\s{2,}|\s+/),b=lines[i+1].split(/\t/).length>1?lines[i+1].split(/\t/):lines[i+1].split(/\s+/);
-    if(a.length>1&&a.length===b.length&&a.every((x,k)=>/^\d{1,3}$/.test(x)&&(k===0||+x===+a[k-1]+1))&&!b.every((x,k)=>/^\d{1,3}$/.test(x)&&(k===0||+x===+b[k-1]+1))){a.forEach((n,k)=>out[+n]=b[k].trim());lines[i]='';lines[i+1]='';i++}}
+    if(a.length>1&&a.length===b.length&&a.every((x,k)=>/^\d{1,4}$/.test(x)&&(k===0||+x===+a[k-1]+1))&&!b.every((x,k)=>/^\d{1,4}$/.test(x)&&(k===0||+x===+b[k-1]+1))){a.forEach((n,k)=>out[+n]=b[k].trim());lines[i]='';lines[i+1]='';i++}}
   const rest=lines.join(' ');
-  const mk=rest.replace(/(\d{1,3})\s*(?:번|\)|:|\.(?!\d))/g,' @$1 '),tk=mk.split(/[\s,，]+/).filter(Boolean).reduce((A,x)=>{if(x.startsWith('#')&&A.length&&A[A.length-1].startsWith('#'))A[A.length-1]+='|'+x;else A.push(x);return A},[]);
+  const mk=rest.replace(/(\d{1,4})\s*(?:번|\)|:|\.(?!\d))/g,' @$1 '),tk=mk.split(/[\s,，]+/).filter(Boolean).reduce((A,x)=>{if(x.startsWith('#')&&A.length&&A[A.length-1].startsWith('#'))A[A.length-1]+='|'+x;else A.push(x);return A},[]);
   if(tk.some(x=>/^@\d+$/.test(x))){let cur=null;tk.forEach(x=>{if(/^@\d+$/.test(x))cur=+x.slice(1);else if(cur!=null){if(out[cur]==null)out[cur]=x;else if(x.startsWith('#')&&out[cur].startsWith('#'))out[cur]+='|'+x;else cur=null}})}
   else if(tk.length){const odd=tk.filter((_,k)=>k%2===0);
-    if(tk.length%2===0&&odd.length>1&&odd.every((x,k)=>/^\d{1,3}$/.test(x)&&(k===0||+x===+odd[k-1]+1)))for(let k=0;k<tk.length;k+=2)out[+tk[k]]=tk[k+1];
+    if(tk.length%2===0&&odd.length>1&&odd.every((x,k)=>/^\d{1,4}$/.test(x)&&(k===0||+x===+odd[k-1]+1)))for(let k=0;k<tk.length;k+=2)out[+tk[k]]=tk[k+1];
     else{let n=Math.max(0,...Object.keys(out).map(Number));tk.forEach(x=>out[++n]=x)}}
   for(const k in out)out[k]=String(out[k]).replace(/#/g,'').replace(/\|+/g,'|').trim();
   return out}
@@ -446,7 +446,7 @@ function itemSheet(col,id){
   const types=[...new Set([...Object.values(S.tests),...Object.values(S.hw)].flatMap(x=>(x.items||[]).map(i=>i.type)).filter(Boolean))];
   const draw=()=>{$('#itRows').innerHTML=rows.map((r,i)=>`<tr><td>${esc(r.no||i+1)}${r.pv?`<div class="note" style="max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.pv)}</div>`:''}</td><td><input data-i="${i}" data-f="ans" value="${esc(r.ans)}" style="width:70px"></td><td><input data-i="${i}" data-f="unit" list="uList" value="${esc(r.unit)}" style="width:140px"></td><td><input data-i="${i}" data-f="type" list="tList" value="${esc(r.type)}" style="width:130px"></td><td><select data-i="${i}" data-f="diff" style="width:80px">${['','상','중','하'].map(d=>`<option ${r.diff===d?'selected':''}>${d}</option>`).join('')}</select></td><td><input data-i="${i}" data-f="pts" type="number" step="any" value="${esc(r.pts??'')}" style="width:70px" placeholder="1"></td></tr>`).join('')};
   openSheet(`<form class="f" id="itf"><h2 style="margin:0">${esc(o.title||o.name)} 문항 ${col==='books'?'정보':'설정'}</h2>${col==='tests'&&booksOf(['복습테스트','주간테스트']).length?`<div class="bar"><select id="itBook" style="width:auto">${booksOf(['복습테스트','주간테스트']).map(b=>`<option value="${b.id}">${esc(b.kind)} · ${esc(b.name)} (${(b.probs||[]).length}문항)</option>`).join('')}</select><button type="button" class="btn ghost sm" id="itImport">올린 시험지에서 문항 가져오기</button></div>`:''}
-   <div class="bar"><label style="flex:0 0 auto">문항 수<input id="itN" type="number" min="0" max="200" value="${rows.length}" style="width:100px"></label><button type="button" class="btn ghost sm" id="itApply" style="align-self:end">적용</button></div>
+   <div class="bar"><label style="flex:0 0 auto">문항 수<input id="itN" type="number" min="0" value="${rows.length}" style="width:100px"></label><button type="button" class="btn ghost sm" id="itApply" style="align-self:end">적용</button></div>
    <details open style="border:1px solid var(--line);border-radius:10px;padding:8px 10px"><summary><b>빠른 정답 붙여넣기</b> <span class="note">미주 정답이 잘못 읽혔을 때</span></summary><p class="note">교재의 빠른 정답을 그대로 복사해 붙여넣으세요. "1 ③ 2 ⑤", "1) 3 2) 12", 번호 줄과 정답 줄로 된 표, 정답만 순서대로 적은 것 모두 읽어요. 첫 줄에 "1번~645번"처럼 범위를 적고 그 아래에 한 줄에 하나씩 정답을 붙여넣어도 돼요. 단원·유형·배점은 그대로 두고 정답만 바꿔요.</p><textarea id="qkPaste" rows="4" placeholder="예: 1 ③ 2 ⑤ 3 12 4 ②"></textarea><div class="bar"><button type="button" class="btn ghost sm" id="qkGo">정답 바꾸기</button><span class="note" id="qkMsg"></span></div></details>
    <details><summary>엑셀에서 붙여넣기</summary><p class="note">한 줄에 한 문항, 정답 · 단원 · 유형 · 난이도 · 배점 순서로 칸을 나눠 붙여넣으세요. 복수 정답은 2|4처럼 적어요.</p><textarea id="itPaste" rows="5"></textarea><button type="button" class="btn ghost sm" id="itPasteGo">붙여넣은 내용으로 채우기</button></details>
    <div class="scroll"><table><thead><tr><th>번호</th><th>정답</th><th>단원</th><th>유형</th><th>난이도</th><th>배점</th></tr></thead><tbody id="itRows"></tbody></table></div>
@@ -456,7 +456,7 @@ function itemSheet(col,id){
   $('#itRows').addEventListener('input',e=>{const t=e.target;if(t.dataset.i!=null)rows[+t.dataset.i][t.dataset.f]=t.value});
   $('#itRows').addEventListener('change',e=>{const t=e.target;if(t.dataset.i!=null)rows[+t.dataset.i][t.dataset.f]=t.value});
   document.getElementById('itImport')?.addEventListener('click',()=>{const bid=$('#itBook').value,b=S.books[bid];rows=(b.probs||[]).map((p,i)=>({ans:p.ans,unit:p.unit,type:p.type,diff:p.diff,pts:'',pv:p.pv,bid,no:i+1}));$('#itN').value=rows.length;draw();toast(rows.length+'문항을 가져왔어요')});
-  $('#itApply').addEventListener('click',()=>{const n=Math.max(0,Math.min(200,+$('#itN').value||0));while(rows.length<n){const p=rows[rows.length-1]||{};rows.push({ans:'',unit:p.unit||'',type:'',diff:'중',pts:p.pts||''})}rows.length=n;draw()});
+  $('#itApply').addEventListener('click',()=>{const n=Math.max(0,Math.floor(+$('#itN').value||0));while(rows.length<n){const p=rows[rows.length-1]||{};rows.push({ans:'',unit:p.unit||'',type:'',diff:'중',pts:p.pts||''})}rows.length=n;draw()});
   $('#qkGo').addEventListener('click',()=>{const m=parseQuick($('#qkPaste').value),ks=Object.keys(m).map(Number).filter(n=>n>0).sort((a,b)=>a-b);if(!ks.length){$('#qkMsg').textContent='정답을 찾지 못했어요';return}
     const pos=n=>{const j=rows.findIndex(r=>+r.no===n);return j>=0?j:n-1};let ch=0,add=0;
     ks.forEach(n=>{const j=pos(n);while(rows.length<=j){const p=rows[rows.length-1]||{};rows.push({ans:'',unit:p.unit||'',type:'',diff:'중',pts:p.pts||'',no:rows.length+1});add++}if(String(rows[j].ans||'')!==m[n]){rows[j].ans=m[n];ch++}});
