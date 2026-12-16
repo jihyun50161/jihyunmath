@@ -129,7 +129,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='b8f2ac9-1797424793'</script><script src="app.js?v=b8f2ac9-1797424793"></script>
+<script>window.APPV='aa33157-1797425119'</script><script src="app.js?v=aa33157-1797425119"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -1022,9 +1022,10 @@ let JSZ=null;
 function jszip(){if(JSZ)return JSZ;JSZ=new Promise((ok,no)=>{if(window.JSZip)return ok(window.JSZip);const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';sc.onload=()=>ok(window.JSZip);sc.onerror=()=>{JSZ=null;no(new Error('압축 도구를 불러오지 못했어요'))};document.head.appendChild(sc)});return JSZ}
 const CIRC={'①':'1','②':'2','③':'3','④':'4','⑤':'5'};
 const ln=n=>n.localName||n.nodeName.replace(/^.*:/,'');
+const txtEq=n=>{let t='';n.querySelectorAll('*').forEach(e=>{const l=ln(e);if(l==='t')t+=e.textContent;else if(l==='script')t+=' '+e.textContent.replace(/\s+/g,' ').trim()+' '});return t};
 const txt=n=>{let t='';n.querySelectorAll('*').forEach(e=>{if(ln(e)==='t')t+=e.textContent});return t};
 function secFiles(zip){return Object.keys(zip.files).filter(f=>/^Contents\/section\d+\.xml$/i.test(f)).sort((a,b)=>(+a.match(/\d+/)[0])-(+b.match(/\d+/)[0]))}
-function ansFrom(note){note=String(note||'');let ans='';const m=note.match(/(?:정답|답)\s*[\]】〕)>」』:：.]*\s*([①-⑳]+|[-+]?\d+(?:[./]\d+)?|[^\s,.<\[\]【】()]+)/);if(m)ans=m[1];else{const c=note.match(/[①-⑳]/);if(c)ans=c[0]}
+function ansFrom(note){note=String(note||'');let ans='';const m=note.match(/(?:정답|답)\s*[\]】〕)>」』:：.]*\s*([①-⑳]+|[-+]?\d+(?:[./]\d+)?|[^\s,.<\[\]【】()]+)/);if(m)ans=m[1];else{const c=note.match(/[①-⑳]/);if(c)ans=c[0];else{const z=note.replace(/[{}\s]/g,'');if(/^[-+]?\d+(\.\d+)?$/.test(z))ans=z}}
   return plainAns([...ans].map(c=>CIRC[c]||c).join(/^[①-⑳]{2,}$/.test(ans)?'|':''))}
 const badAns=a=>/^[\]\[【】)(>:：.]*$/.test(String(a??'').trim())&&String(a??'').trim()!=='';
 async function parseHwpx(buf,mode){
@@ -1039,10 +1040,13 @@ async function parseHwpx(buf,mode){
     [...doc.documentElement.children].forEach((p,pi)=>{if(ln(p)==='p')paras.push({si,pi,el:p})})}
   const anchors=[];paras.forEach((p,k)=>{const en=[...p.el.getElementsByTagName('*')].filter(e=>ln(e)==='endNote');if(en.length)anchors.push({k,en})});
   if(!anchors.length)throw new Error('미주를 하나도 찾지 못했어요. 문제마다 미주가 달려 있는지 확인해 주세요');
+  // in "start" mode, empty or picture-only paragraphs right before a problem (number badges, spacing) belong to that problem
+  const blank=p=>!txt(p.el).trim()&&![...p.el.getElementsByTagName('*')].some(e=>['tbl','equation','rect','container'].includes(ln(e)));
+  const st=anchors.map((a,i)=>{let f=a.k;if(mode!=='end'){const lo=i?anchors[i-1].k+1:0;let n=0;while(f>lo&&n<3&&blank(paras[f-1])&&paras[f-1].si===paras[a.k].si){f--;n++}}return f});
   const probs=anchors.map((a,i)=>{
-    const from=mode==='end'?(i?anchors[i-1].k+1:0):a.k, to=mode==='end'?a.k:(i+1<anchors.length?anchors[i+1].k-1:paras.length-1);
-    const note=a.en.map(txt).join(' ').replace(/\s+/g,' ').trim();
-    const body=paras.slice(from,to+1).map(p=>{const c=p.el.cloneNode(true);[...c.getElementsByTagName('*')].filter(e=>ln(e)==='endNote').forEach(e=>e.remove());return txt(c)}).join(' ').replace(/\s+/g,' ').trim();
+    const from=mode==='end'?(i?anchors[i-1].k+1:0):st[i], to=mode==='end'?a.k:(i+1<anchors.length?st[i+1]-1:paras.length-1);
+    const note=a.en.map(txtEq).join(' ').replace(/\s+/g,' ').trim();
+    const body=paras.slice(from,to+1).map(p=>{const c=p.el.cloneNode(true);[...c.getElementsByTagName('*')].filter(e=>ln(e)==='endNote').forEach(e=>e.remove());return txtEq(c)}).join(' ').replace(/\s+/g,' ').trim();
     const ans=ansFrom(note);
     return{ans,unit:'',type:'',diff:'',pts:1,pv:body.slice(0,60),note:note.slice(0,140),seg:[paras[from].si,paras[from].pi,paras[to].si,paras[to].pi]};
   });
