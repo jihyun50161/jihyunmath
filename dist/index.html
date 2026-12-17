@@ -129,7 +129,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='9b62968-1797504917'</script><script src="app.js?v=9b62968-1797504917"></script>
+<script>window.APPV='3cba5b2-1797505768'</script><script src="app.js?v=3cba5b2-1797505768"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -339,7 +339,7 @@ function stats(s){
   const achC={상:0,중:0,하:0};recs.forEach(r=>{if(achC[r.ach]!=null)achC[r.ach]++});
   const media=byDate(S.media).filter(m=>canSeeM(m,s));
   const seen=media.filter(m=>isSeen(s.id,m)).length;
-  return{at,att:at.length?Math.round(at.filter(a=>a.status!=='결석').length/at.length*100):null,late:at.filter(a=>a.status==='지각').length,absent:at.filter(a=>a.status==='결석').length,tests,scR:kAvg(tests,'복습테스트'),scW:kAvg(tests,'주간테스트'),nR:tests.filter(o=>(o.t.kind||'복습테스트')==='복습테스트').length,nW:tests.filter(o=>o.t.kind==='주간테스트').length,test:avg(tp),testSc:tests.length?Math.round(tests.reduce((q,o)=>q+o.r.sc,0)/tests.length*10)/10:null,hws,hw:avg(recs.map(r=>+r.done||0)),achC,media,seen,seenP:media.length?Math.round(seen/media.length*100):null};
+  return{at,att:at.length?Math.round(at.filter(a=>a.status!=='결석').length/at.length*100):null,late:at.filter(a=>a.status==='지각').length,absent:at.filter(a=>a.status==='결석').length,video:at.filter(a=>a.status==='영상').length,tests,scR:kAvg(tests,'복습테스트'),scW:kAvg(tests,'주간테스트'),nR:tests.filter(o=>(o.t.kind||'복습테스트')==='복습테스트').length,nW:tests.filter(o=>o.t.kind==='주간테스트').length,test:avg(tp),testSc:tests.length?Math.round(tests.reduce((q,o)=>q+o.r.sc,0)/tests.length*10)/10:null,hws,hw:avg(recs.map(r=>+r.done||0)),achC,media,seen,seenP:media.length?Math.round(seen/media.length*100):null};
 }
 const topAch=c=>{const m=Math.max(c.상,c.중,c.하);return m?ACH.find(a=>c[a]===m):'–'};
 const kTime2=t=>{if(!t)return'';const[h,m,x]=t.split(':');return `${+h}시 ${m}분 ${x||'00'}초`};
@@ -405,7 +405,7 @@ function vHome(){
    <div class="kpi"><b>${pctTxt(avg(st.map(o=>o.x.seenP).filter(v=>v!=null)))}</b><span>강의실 확인률</span></div></div>
   ${cls==='all'?clsStat(td):`<h2>${esc(cls==='clinic'?'클리닉':cName(cls))} 학생별 현황 <button type="button" class="btn ghost sm" data-cls="all">← 반별 현황</button></h2>
   <table class="stack"><thead><tr><th>학생</th><th>출석률</th><th>복습테스트 평균</th><th>주간테스트 평균</th><th>과제 완성도</th><th>성취도</th><th>강의실 확인</th></tr></thead><tbody>
-  ${st.map(({s,x})=>`<tr><td>${nmBtn(s)} <span class="note">${esc(s.cids.map(cName).join(', '))}</span></td><td>${pctTxt(x.att)}${x.late?` <span class="tag">지각 ${x.late}</span>`:''}${x.absent?` <span class="tag no">결석 ${x.absent}</span>`:''}</td><td>${scT(x.scR)}</td><td>${scT(x.scW)}</td><td><div class="meter"><i style="width:${x.hw??0}%"></i></div><span class="note">${pctTxt(x.hw)}</span></td><td>${topAch(x.achC)}</td><td>${x.seen}/${x.media.length}</td></tr>`).join('')}
+  ${st.map(({s,x})=>`<tr><td>${nmBtn(s)} <span class="note">${esc(s.cids.map(cName).join(', '))}</span></td><td>${pctTxt(x.att)}${x.late?` <span class="tag">지각 ${x.late}</span>`:''}${x.absent?` <span class="tag no">결석 ${x.absent}</span>`:''}${x.video?` <span class="tag" style="background:#e8f0fe;color:#1a73e8">영상 ${x.video}</span>`:''}</td><td>${scT(x.scR)}</td><td>${scT(x.scW)}</td><td><div class="meter"><i style="width:${x.hw??0}%"></i></div><span class="note">${pctTxt(x.hw)}</span></td><td>${topAch(x.achC)}</td><td>${x.seen}/${x.media.length}</td></tr>`).join('')}
   </tbody></table>`}`;
 }
 function clsStat(td){const cs=clsList();if(!cs.length)return '';
@@ -665,7 +665,7 @@ function vSAtt(){
   return `<div class="bar"><h2 class="grow" style="margin:0">출결</h2><select id="saMon" style="width:auto" aria-label="월"><option value="" ${!saMon&&!rng?'selected':''}>전체 기간</option>${rng?'<option selected>기간 설정</option>':''}${mons.map(m=>`<option value="${m}" ${!rng&&m===saMon?'selected':''}>${+m.slice(0,4)}년 ${+m.slice(5)}월</option>`).join('')}</select></div>
    ${cp}<div class="bar" style="gap:6px;margin:6px 0"><b style="font-size:14px">기간</b><input type="date" id="saF" value="${esc(saF)}" style="width:auto;min-height:36px">~<input type="date" id="saT" value="${esc(saT)}" style="width:auto;min-height:36px">${rng?'<button type="button" class="btn ghost sm" id="saClr">이번 달로</button>':''}</div>
    <p class="note" style="margin:0 0 6px">${saCls?esc(saCls==='clinic'?'클리닉':cName(saCls))+' · ':''}${lbl} 출결 ${L.length}회</p>
-   <div class="kpis"><div class="kpi"><b>${pctTxt(rate)}</b><span>출석률</span></div><div class="kpi"><b>${c('출석')}</b><span>출석</span></div><div class="kpi"><b>${c('지각')}</b><span>지각</span></div><div class="kpi"><b>${c('결석')}</b><span>결석</span></div>${c('영상')?`<div class="kpi"><b>${c('영상')}</b><span>영상 시청</span></div>`:''}</div>
+   <div class="kpis"><div class="kpi"><b>${pctTxt(rate)}</b><span>출석률</span></div><div class="kpi"><b>${c('출석')}</b><span>출석</span></div><div class="kpi"><b>${c('지각')}</b><span>지각</span></div><div class="kpi"><b>${c('결석')}</b><span>결석</span></div><div class="kpi"><b style="color:#1a73e8">${c('영상')}</b><span>영상 시청</span></div></div>
    <div class="sec">${attList({at:L},1000)}</div>`;
 }
 function vSGr(){
@@ -873,7 +873,7 @@ function vQna(){
     ${rs.map(r=>`<div class="row" style="border-left:4px solid var(--blue2)"><div class="t"><b>${esc(r.by||'선생님')}</b><small>${esc(md(r.at?.slice(0,10)))}</small><p style="margin:4px 0 0;white-space:pre-wrap">${esc(r.text)}</p></div></div>`).join('')}
     ${t?`<div class="bar" style="margin:8px 0 0"><button class="btn sm" data-reply="${q.id}">답글 달기</button><button class="btn ghost sm" data-delq="${q.id}" style="color:var(--bad)">삭제</button></div>`:(q.sid===me&&!parent()&&!rs.length?`<div class="bar" style="margin:8px 0 0"><button class="btn ghost sm" data-delq="${q.id}">내 질문 삭제</button></div>`:'')}</div>`}).join('')}</div>`:'<div class="empty">아직 질문이 없어요.</div>');
 }
-const attList=(x,n=12)=>x.at.length?`<div class="list">${x.at.slice(0,n).map(a=>`<div class="row"><div class="t"><b>${md(a.date)} ${dow(a.date)} · ${esc(cName(a.sess))}</b><small>${a.time?'등원 '+esc(kTime(a.time)):''}${a.note?' · 사유: '+esc(a.note):''}</small></div><span class="tag ${a.status==='출석'?'ok':a.status==='결석'?'no':''}">${esc(a.status)}</span></div>`).join('')}</div>`:'<p class="note">출결 기록이 없어요.</p>';
+const attList=(x,n=12)=>x.at.length?`<div class="list">${x.at.slice(0,n).map(a=>`<div class="row"><div class="t"><b>${md(a.date)} ${dow(a.date)} · ${esc(cName(a.sess))}</b><small>${a.time?'등원 '+esc(kTime(a.time)):''}${a.note?' · 사유: '+esc(a.note):''}</small></div><span style="display:inline-flex;gap:6px;align-items:center;flex:none">${aDot(a.status,20)}<b style="color:${AC[a.status]?.[0]||'var(--ink)'}">${esc(a.status==='영상'?'영상 시청':a.status)}</b></span></div>`).join('')}</div>`:'<p class="note">출결 기록이 없어요.</p>';
 function mediaList(s,x,interactive){if(!x.media.length)return '<p class="note">올라온 영상이나 자료가 없어요.</p>';
   return `<div class="list">${x.media.map(m=>{const c=S.checks[s.id+'_'+m.id],w=wPct(s.id,m.id);return `<div class="row"><div class="t"><b><span class="tag">${m.kind==='video'?'복습영상':'자료'}</span>${esc(m.title)}</b><small>${md(m.date)}${m.desc?' · '+esc(m.desc):''}</small>${m.asset?`<div class="meter" style="margin-top:6px"><i style="width:${w||0}%"></i></div><small>시청 진도율 ${w??0}%${w>=90?' · 시청 완료':''}</small>`:''}</div>${m.asset?`<button class="btn sm" data-play="${m.id}" data-sid="${s.id}">${interactive?(w?'이어 보기':'영상 보기'):'미리 보기'}</button>`:''}${okUrl(m.url)?`<a class="btn ghost sm" href="${esc(m.url)}" target="_blank" rel="noopener" style="text-decoration:none">${m.kind==='video'?'영상 보기':'자료 열기'}</a>`:''}${m.asset?'':c?`<span class="tag ok">확인함 ${md(c.at)}</span>`:interactive?`<button class="btn sm" data-chk="${m.id}">확인했어요</button>`:'<span class="tag no">미확인</span>'}</div>`}).join('')}</div>`}
 function vMy(){
