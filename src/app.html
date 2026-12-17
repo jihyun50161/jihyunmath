@@ -334,9 +334,10 @@ function attCal(ss){
 function attDay(ds){const s=S.students[attSid]&&{id:attSid,...S.students[attSid],cids:S.students[attSid].cids||[]};if(!s)return;const r=rec(ds,cls,s.id),se=sessions(s,ds).find(x=>x.sess===cls);
   openSheet(`<h2 style="margin:0 0 6px">${esc(s.name)} · ${md(ds)} ${dow(ds)}요일 출결</h2><p class="note" style="margin:0 0 10px">${esc(cName(cls)||'')} ${se?esc(hm(se.start)+'–'+hm(se.end)):'· 시간표상 수업 없는 날'}${r&&r.time?' · 등원 '+esc(kTime(r.time)):''}${r?' · '+r.by+' 처리':''}</p>
    <div class="seg">${['출석','지각','결석','영상'].map(k=>`<button type="button" data-attset="${k}" data-d="${ds}" class="${r&&r.status===k?'on':''}">${k==='영상'?'영상 시청':k}</button>`).join('')}</div>
-   ${r&&r.status==='결석'?`<label style="display:grid;gap:4px;margin-top:10px">결석 사유<input id="attNote" value="${esc(r.note)}" placeholder="결석 사유 입력"></label>`:''}
+   ${r&&r.status==='결석'?`<label style="display:grid;gap:4px;margin-top:10px">결석 사유<span class="bar" style="gap:6px;margin:0"><input id="attNote" value="${esc(r.note)}" placeholder="결석 사유 입력" style="flex:1"><button type="button" class="btn sm" id="attNoteSave">저장</button></span></label>`:''}
    <div class="bar" style="margin-top:12px">${S.att[aKey(ds,cls,s.id)]?`<button type="button" class="btn ghost" data-attset="__del" data-d="${ds}" style="color:var(--bad)">강사 처리 지우기</button>`:''}<button type="button" class="btn ghost" data-close>닫기</button></div>`);
-  $('#attNote')?.addEventListener('change',async e=>{const k=aKey(ds,cls,s.id);if(S.att[k]&&await save('att/'+k,{...S.att[k],note:e.target.value.trim()}))toast('결석 사유를 저장했어요')});
+  const sv=async()=>{const k=aKey(ds,cls,s.id),v=$('#attNote').value.trim();if(S.att[k]&&S.att[k].note!==v&&await save('att/'+k,{...S.att[k],note:v}))toast('결석 사유를 저장했어요')};
+  $('#attNote')?.addEventListener('change',sv);$('#attNoteSave')?.addEventListener('click',async()=>{const k=aKey(ds,cls,s.id),v=$('#attNote').value.trim();if(S.att[k]&&await save('att/'+k,{...S.att[k],note:v}))toast('결석 사유를 저장했어요')});
 }
 function vAtt(){
   const vt=`<div class="pills" style="margin-bottom:10px"><button type="button" class="pill ${attV==='day'?'on':''}" data-attv="day">날짜별 출석 체크</button><button type="button" class="pill ${attV==='stu'?'on':''}" data-attv="stu">학생별 출결 현황</button></div>`;
@@ -362,7 +363,7 @@ function vAttDay(){
     const miss=isToday&&se&&!r&&now>=mins(se.start)+missMin();
     return `<div class="row"><div class="t"><b>${esc(s.name)}</b><small>${se?esc(se.day+' '+hm(se.start)+'–'+hm(se.end)):'이날 수업 없음'}${r&&r.time?' · 등원 '+esc(kTime(r.time)):''}${r?' · '+r.by+' 처리':''}${miss?' · <b style="color:var(--bad)">미등원</b>':''}</small></div>
      <div class="seg">${['출석','지각','결석','영상'].map(k=>`<button data-att="${s.id}" data-s="${k}" class="${r&&r.status===k?'on':''}" aria-pressed="${!!(r&&r.status===k)}">${k}</button>`).join('')}</div>
-     ${r&&r.status==='결석'?`<input class="reason" data-reason="${s.id}" placeholder="결석 사유 입력" value="${esc(r.note)}">`:''}
+     ${r&&r.status==='결석'?`<div class="bar" style="flex-basis:100%;gap:6px;margin:0"><input class="reason" data-reason="${s.id}" placeholder="결석 사유 입력" value="${esc(r.note)}" style="flex:1"><button type="button" class="btn sm" data-rsave="${s.id}">저장</button></div>`:''}
      ${r&&r.status!=='결석'&&r.time?`<div class="msg">${esc(msgIn(s,r.time))}<br><button class="btn ghost sm" data-copy="in" data-sid="${s.id}">문자 문구 복사</button> <span class="note">${esc(s.phone||'연락처 없음')}</span></div>`:''}
      ${miss||(r&&r.status==='결석')?`<div class="msg">${esc(msgMiss(s))}<br><button class="btn ghost sm" data-copy="miss" data-sid="${s.id}">문자 문구 복사</button> <span class="note">${esc(s.phone||'연락처 없음')}</span></div>`:''}</div>`}).join('');
   const rs=ss.map(s=>rec(attDate,cls,s.id));
@@ -1329,6 +1330,7 @@ document.addEventListener('click',async e=>{
   if(b.id==='scClear'){document.querySelectorAll('[data-scode]').forEach(i=>i.value='');toast('칸을 비웠어요. 저장을 눌러 주세요');return}
   if(b.id==='scSave'){const ws=[];for(const i of document.querySelectorAll('[data-scode]')){const sid=i.dataset.scode,v=i.value.trim(),old=S.priv['sc_'+sid]?.code||'';if(v===old)continue;ws.push(['priv/sc_'+sid,v?{code:v,sid}:null],['codes/s_'+sid,v?{h:await scHash(sid,v),sid}:null])}if(!ws.length){toast('바뀐 번호가 없어요');return}if(await saveMany(ws))toast(`${ws.length/2}명 번호를 저장했어요`);return}
   if(b.id==='codeSave'||b.id==='codeRand'){const c=b.id==='codeRand'?String(Math.floor(1000+Math.random()*9000)):$('#codeIn').value.trim();if(!c){toast('번호를 입력하세요');return}if(await save('codes/'+attDate,{code:c,date:attDate}))toast('출석 비밀번호 '+c+' 저장');return}
+  if(d.rsave){const i=document.querySelector(`[data-reason="${d.rsave}"]`),k=aKey(attDate,cls,d.rsave);if(i&&S.att[k]){i.blur();if(await save('att/'+k,{...S.att[k],note:i.value.trim()}))toast('결석 사유를 저장했어요')}return}
   if(d.attv){attV=d.attv;render();return}
   if(d.atts){attSid=d.atts;render();return}
   if(d.attm){attM=d.attm;render();return}
@@ -1372,7 +1374,7 @@ document.addEventListener('change',async e=>{
   if(t.dataset.ncm){const k=attDate+'_'+t.dataset.ncm,sid=t.dataset.ncm;if(await save('notes/'+k,{sid,date:attDate,comment:t.value.trim()})){toast('코멘트를 저장했어요');if(nOut)setTimeout(()=>{nOut=nOut.map(o=>o.id===sid?{...o,text:noticeText({id:sid,...S.students[sid],cids:S.students[sid].cids||[]},attDate,cls)}:o);render()},200)}}
   if(t.id==='saMon'){saMon=t.value;render();return}
   if(t.id==='snbDate'){snbDate=t.value;render();return}
-  if(t.dataset.reason){const k=aKey(attDate,cls,t.dataset.reason);if(S.att[k]&&await save('att/'+k,{...S.att[k],note:t.value.trim()}))toast('결석 사유를 저장했어요')}
+  if(t.dataset.reason){const k=aKey(attDate,cls,t.dataset.reason);if(S.att[k]&&S.att[k].note!==t.value.trim()&&await save('att/'+k,{...S.att[k],note:t.value.trim()}))toast('결석 사유를 저장했어요')}
 });
 document.addEventListener('submit',async e=>{
   const f=e.target;
