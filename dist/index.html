@@ -129,7 +129,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='c7cfd81-1797506775'</script><script src="app.js?v=c7cfd81-1797506775"></script>
+<script>window.APPV='5429488-1797507150'</script><script src="app.js?v=5429488-1797507150"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -481,8 +481,8 @@ function vAttDay(){
      ${r&&r.status!=='결석'&&r.status!=='영상'&&r.time?`<div class="msg">${esc(msgIn(s,r.time,r.status))}${smsBtns(s,'in',msgIn(s,r.time,r.status),aKey(attDate,cls,s.id))}</div>`:''}
      ${miss||(r&&r.status==='결석')?`<div class="msg">${esc(msgMiss(s))}${smsBtns(s,'miss',msgMiss(s),aKey(attDate,cls,s.id))}</div>`:''}</div>`}).join('');
   const rs=ss.map(s=>rec(attDate,cls,s.id));
-  const np=Object.keys(attPend).length,sb=`<div class="bar" style="margin:8px 0"><button type="button" class="btn" id="attSaveAll">출결 저장${np?' ('+np+'명)':''}</button>${np?'<button type="button" class="btn ghost sm" id="attUndo">되돌리기</button><span class="note">저장을 눌러야 기록돼요</span>':'<span class="note">출석·지각·결석·영상을 고른 뒤 저장을 눌러요</span>'}</div>`;
-  return top+`<p class="note">${['출석','지각','결석','영상'].map(k=>k+' '+rs.filter(r=>r&&r.status===k).length).join(' · ')} · 미처리 ${rs.filter(r=>!r).length}</p>${sb}<div class="list">${rows}</div>${sb}`;
+  const np=Object.keys(attPend).length,sb=`<div class="bar" style="margin:8px 0"><button type="button" class="btn" id="attSaveAll">출결 저장${np?' ('+np+'명)':''}</button><button type="button" class="btn" id="attSms" style="background:var(--blue2)">문자 발송</button>${np?'<button type="button" class="btn ghost sm" id="attUndo">되돌리기</button><span class="note">저장을 눌러야 기록돼요</span>':'<span class="note">출석·지각·결석·영상을 고른 뒤 저장을 눌러요</span>'}</div>`;
+  return top+`<p class="note">${['출석','지각','결석','영상'].map(k=>k+' '+rs.filter(r=>r&&r.status===k).length).join(' · ')} · 미처리 ${rs.filter(r=>!r).length}</p>${sb}<div class="list">${rows}</div>`;
 }
 const cidMatch=it=>cls==='all'||!it.cid||it.cid===cls;
 document.addEventListener('change',e=>{const x=e.target;if(!x.dataset||!x.dataset.pjump||!x.value)return;const v=x.value;x.blur();planM=v.slice(0,7);render();setTimeout(()=>planSheet(v),50)},true);
@@ -1522,6 +1522,15 @@ document.addEventListener('click',async e=>{
     const want=ef===d.s?(sv?'__del':null):d.s;document.querySelectorAll('[data-reason]').forEach(i=>attNote[i.dataset.reason]=i.value);
     if(want===null||want===sv)delete attPend[d.att];else if(want==='__del'&&!sv)delete attPend[d.att];else attPend[d.att]=want;render();
     if(want==='결석')setTimeout(()=>{const i=document.querySelector(`[data-reason="${d.att}"]`);i&&i.focus()},100);return}
+  if(b.id==='attSms'){if(Object.keys(attPend).length){toast('먼저 출결 저장을 눌러 주세요');return}
+    const ss=studs().filter(s=>cls==='clinic'?sessions(s,attDate).some(x=>x.sess==='clinic'):inC(s,cls)),L=[];
+    ss.forEach(s=>{const r=rec(attDate,cls,s.id);if(!r||!s.phone||r.status==='영상')return;if(r.status!=='결석'&&!r.time)return;const key=aKey(attDate,cls,s.id);L.push({s,key,body:r.status==='결석'?msgMiss(s):msgIn(s,r.time,r.status),sent:!!S.notes['sms_'+key]})});
+    if(!L.length){toast('보낼 수 있는 출결 문자가 없어요 (출결 기록과 학부모 연락처가 필요해요)');return}
+    openSheet(`<h2 style="margin:0 0 8px">출결 문자를 보낼까요?</h2><p class="note" style="margin:0 0 6px">${md(attDate)} · 체크한 학생에게 보내요. 이미 보낸 학생은 체크가 풀려 있어요.</p>
+     <div style="max-height:50vh;overflow:auto;display:grid;gap:6px">${L.map((o,i)=>`<label class="row" style="display:flex;gap:10px;align-items:flex-start;color:var(--ink)"><input type="checkbox" data-asi="${i}" ${o.sent?'':'checked'} style="width:20px;min-height:20px;flex:none;margin-top:2px"><span><b>${esc(o.s.name)}</b> <span class="note">${esc(o.s.phone)}${o.sent?' · 보냄':''}</span><br><small>${esc(o.body)}</small></span></label>`).join('')}</div>
+     <div class="bar" style="margin-top:12px"><button type="button" class="btn" id="asOk">보내기</button><button type="button" class="btn ghost" data-close>취소</button></div>`);
+    $('#asOk').addEventListener('click',async()=>{const pick=[...$('#box').querySelectorAll('[data-asi]')].filter(c=>c.checked).map(c=>L[+c.dataset.asi]);if(!pick.length){toast('보낼 학생을 체크해 주세요');return}$('#asOk').disabled=true;const at=today()+'T'+nowHMS();
+      if(await saveMany(pick.map(o=>['smsq/'+uid(),{sid:o.s.id,text:o.body,key:o.key,at}]))){closeSheet();toast(pick.length+'명에게 출결 문자를 보냈어요')}else $('#asOk').disabled=false});return}
   if(b.id==='attUndo'){attPend={};attNote={};render();return}
   if(b.id==='attSaveAll'){document.querySelectorAll('[data-reason]').forEach(i=>attNote[i.dataset.reason]=i.value.trim());const ws=Object.entries(attPend).map(([sid,st])=>{const k=aKey(attDate,cls,sid);return ['att/'+k,st==='__del'?null:{sid,date:attDate,sess:cls,status:st,note:st==='결석'?(attNote[sid]??S.att[k]?.note??''):''}]});
     for(const [sid,v] of Object.entries(attNote)){const k=aKey(attDate,cls,sid);if(!attPend[sid]&&S.att[k]&&S.att[k].status==='결석'&&(S.att[k].note||'')!==v)ws.push(['att/'+k,{...S.att[k],note:v}])}
