@@ -129,7 +129,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='5429488-1797507150'</script><script src="app.js?v=5429488-1797507150"></script>
+<script>window.APPV='ad35d3a-1797507377'</script><script src="app.js?v=ad35d3a-1797507377"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -343,7 +343,7 @@ function stats(s){
 }
 const topAch=c=>{const m=Math.max(c.상,c.중,c.하);return m?ACH.find(a=>c[a]===m):'–'};
 const kTime2=t=>{if(!t)return'';const[h,m,x]=t.split(':');return `${+h}시 ${m}분 ${x||'00'}초`};
-const msgIn=(s,t,st='출석',ds=attDate)=>`${s.name}학생 ${md(ds)}일 ${kTime2(t)} ${st==='지각'?'지각':'출석'}입니다. ${sign()}`.trim();
+const msgIn=(s,t,st='출석',ds=attDate)=>`${s.name}학생 ${md(ds)}일 ${t?kTime2(t)+' ':''}${st==='지각'?'지각':'출석'}입니다. ${sign()}`.trim();
 const msgMiss=(s,ds=attDate)=>`${s.name}학생 ${md(ds)}일 결석입니다. 확인 부탁드립니다. ${sign()}`.trim();
 const smsHref=(ph,body)=>`sms:${String(ph||'').replace(/[^0-9+]/g,'')}?&body=${encodeURIComponent(body)}`;
 const smsQ={};
@@ -448,7 +448,7 @@ let dayPend=null;
 function attDay(ds,keep){const s=S.students[attSid]&&{id:attSid,...S.students[attSid],cids:S.students[attSid].cids||[]};if(!s)return;if(!keep)dayPend=null;const r0=rec(ds,cls,s.id),se=sessions(s,ds).find(x=>x.sess===cls),ef=dayPend==='__del'?null:dayPend||r0?.status,r=r0&&!dayPend?r0:ef?{...(r0||{}),status:ef,note:r0?.note||'',time:r0?.time||''}:null;
   openSheet(`<h2 style="margin:0 0 6px">${esc(s.name)} · ${md(ds)} ${dow(ds)}요일 출결</h2><p class="note" style="margin:0 0 10px">${esc(cName(cls)||'')} ${se?esc(hm(se.start)+'–'+hm(se.end)):'· 시간표상 수업 없는 날'}${r&&r.time?' · 등원 '+esc(kTime(r.time)):''}${r?' · '+r.by+' 처리':''}</p>
    <div class="seg" id="attSeg">${['출석','지각','결석','영상'].map(k=>`<button type="button" data-attset="${k}" data-d="${ds}" class="${ef===k?'on':''}" style="${ef===k?aBtnOn(k):''}">${k==='영상'?'영상 시청':k}</button>`).join('')}</div>
-   ${!dayPend&&r&&s.phone&&r.status!=='영상'&&(r.status==='결석'||r.time)?(()=>{const key=aKey(ds,cls,s.id),body=r.status==='결석'?msgMiss(s,ds):msgIn(s,r.time,r.status,ds),sent=S.notes['sms_'+key];smsQ[key]={sid:s.id,body};return `<div class="msg" style="margin-top:10px">${esc(body)}<br><button type="button" class="btn sm" data-smsday="${key}" data-d="${ds}">${sent?'문자 다시 전송':'문자 전송'}</button>${sent?` <span class="note">${esc(kTime2(sent.at?.slice(11)))} 보냄</span>`:''}</div>`})():''}
+   ${!dayPend&&r&&s.phone&&r.status!=='영상'?(()=>{const key=aKey(ds,cls,s.id),body=r.status==='결석'?msgMiss(s,ds):msgIn(s,r.time,r.status,ds),sent=S.notes['sms_'+key];smsQ[key]={sid:s.id,body};return `<div class="msg" style="margin-top:10px">${esc(body)}<br><button type="button" class="btn sm" data-smsday="${key}" data-d="${ds}">${sent?'문자 다시 전송':'문자 전송'}</button>${sent?` <span class="note">${esc(kTime2(sent.at?.slice(11)))} 보냄</span>`:''}</div>`})():''}
    ${r&&r.status==='결석'?`<label style="display:grid;gap:4px;margin-top:10px">결석 사유<input id="attNote" value="${esc(r.note)}" placeholder="결석 사유 입력"></label>`:''}
    <div class="bar" style="margin-top:12px"><button type="button" class="btn" data-attsave="${ds}">저장</button>${dayPend?'<span class="tag" style="background:#fff4e5;color:#b06000">저장 전</span>':''}${S.att[aKey(ds,cls,s.id)]?`<button type="button" class="btn ghost" data-attset="__del" data-d="${ds}" style="color:var(--bad)">강사 처리 지우기</button>`:''}<button type="button" class="btn ghost" data-close>닫기</button></div>`);
   $('#attNote')?.addEventListener('input',e=>{attNote['__day']=e.target.value})
@@ -478,7 +478,7 @@ function vAttDay(){
     return `<div class="row"><div class="t"><b>${cls==='clinic'?`<span class="tag">${esc(clsOrd(s)==='~'?'반 없음':clsOrd(s))}</span>`:''}${esc(s.name)}</b><small>${se?esc(se.day+' '+hm(se.start)+'–'+hm(se.end)):'이날 수업 없음'}${r&&r.time?' · 등원 '+esc(kTime(r.time)):''}${r?' · '+r.by+' 처리':''}${miss?' · <b style="color:var(--bad)">미등원</b>':''}</small></div>
      <div class="seg">${['출석','지각','결석','영상'].map(k=>`<button data-att="${s.id}" data-s="${k}" class="${ef===k?'on':''}" style="${ef===k?aBtnOn(k):''}" aria-pressed="${ef===k}">${k}</button>`).join('')}</div>${pd?`<span class="tag" style="background:#fff4e5;color:#b06000">저장 전</span>`:''}
      ${ef==='결석'?`<div class="bar" style="flex-basis:100%;gap:6px;margin:0"><input class="reason" data-reason="${s.id}" placeholder="결석 사유 입력" value="${esc(attNote[s.id]??r?.note??'')}" style="flex:1"></div>`:''}
-     ${r&&r.status!=='결석'&&r.status!=='영상'&&r.time?`<div class="msg">${esc(msgIn(s,r.time,r.status))}${smsBtns(s,'in',msgIn(s,r.time,r.status),aKey(attDate,cls,s.id))}</div>`:''}
+     ${r&&r.status!=='결석'&&r.status!=='영상'?`<div class="msg">${esc(msgIn(s,r.time,r.status))}${smsBtns(s,'in',msgIn(s,r.time,r.status),aKey(attDate,cls,s.id))}</div>`:''}
      ${miss||(r&&r.status==='결석')?`<div class="msg">${esc(msgMiss(s))}${smsBtns(s,'miss',msgMiss(s),aKey(attDate,cls,s.id))}</div>`:''}</div>`}).join('');
   const rs=ss.map(s=>rec(attDate,cls,s.id));
   const np=Object.keys(attPend).length,sb=`<div class="bar" style="margin:8px 0"><button type="button" class="btn" id="attSaveAll">출결 저장${np?' ('+np+'명)':''}</button><button type="button" class="btn" id="attSms" style="background:var(--blue2)">문자 발송</button>${np?'<button type="button" class="btn ghost sm" id="attUndo">되돌리기</button><span class="note">저장을 눌러야 기록돼요</span>':'<span class="note">출석·지각·결석·영상을 고른 뒤 저장을 눌러요</span>'}</div>`;
@@ -1524,7 +1524,7 @@ document.addEventListener('click',async e=>{
     if(want==='결석')setTimeout(()=>{const i=document.querySelector(`[data-reason="${d.att}"]`);i&&i.focus()},100);return}
   if(b.id==='attSms'){if(Object.keys(attPend).length){toast('먼저 출결 저장을 눌러 주세요');return}
     const ss=studs().filter(s=>cls==='clinic'?sessions(s,attDate).some(x=>x.sess==='clinic'):inC(s,cls)),L=[];
-    ss.forEach(s=>{const r=rec(attDate,cls,s.id);if(!r||!s.phone||r.status==='영상')return;if(r.status!=='결석'&&!r.time)return;const key=aKey(attDate,cls,s.id);L.push({s,key,body:r.status==='결석'?msgMiss(s):msgIn(s,r.time,r.status),sent:!!S.notes['sms_'+key]})});
+    ss.forEach(s=>{const r=rec(attDate,cls,s.id);if(!r||!s.phone||r.status==='영상')return;const key=aKey(attDate,cls,s.id);L.push({s,key,body:r.status==='결석'?msgMiss(s):msgIn(s,r.time,r.status),sent:!!S.notes['sms_'+key]})});
     if(!L.length){toast('보낼 수 있는 출결 문자가 없어요 (출결 기록과 학부모 연락처가 필요해요)');return}
     openSheet(`<h2 style="margin:0 0 8px">출결 문자를 보낼까요?</h2><p class="note" style="margin:0 0 6px">${md(attDate)} · 체크한 학생에게 보내요. 이미 보낸 학생은 체크가 풀려 있어요.</p>
      <div style="max-height:50vh;overflow:auto;display:grid;gap:6px">${L.map((o,i)=>`<label class="row" style="display:flex;gap:10px;align-items:flex-start;color:var(--ink)"><input type="checkbox" data-asi="${i}" ${o.sent?'':'checked'} style="width:20px;min-height:20px;flex:none;margin-top:2px"><span><b>${esc(o.s.name)}</b> <span class="note">${esc(o.s.phone)}${o.sent?' · 보냄':''}</span><br><small>${esc(o.body)}</small></span></label>`).join('')}</div>
@@ -1534,7 +1534,7 @@ document.addEventListener('click',async e=>{
   if(b.id==='attUndo'){attPend={};attNote={};render();return}
   if(b.id==='attSaveAll'){document.querySelectorAll('[data-reason]').forEach(i=>attNote[i.dataset.reason]=i.value.trim());const ws=Object.entries(attPend).map(([sid,st])=>{const k=aKey(attDate,cls,sid);return ['att/'+k,st==='__del'?null:{sid,date:attDate,sess:cls,status:st,note:st==='결석'?(attNote[sid]??S.att[k]?.note??''):''}]});
     for(const [sid,v] of Object.entries(attNote)){const k=aKey(attDate,cls,sid);if(!attPend[sid]&&S.att[k]&&S.att[k].status==='결석'&&(S.att[k].note||'')!==v)ws.push(['att/'+k,{...S.att[k],note:v}])}
-    if(!ws.length){toast('바뀐 출결이 없어요');return}b.disabled=true;if(await saveMany(ws)){attPend={};attNote={};toast(`${ws.length}명 출결을 저장했어요`)}else b.disabled=false;return}
+    if(!ws.length){toast('바뀐 출결이 없어요');return}b.disabled=true;if(await saveMany(ws)){attPend={};attNote={};document.activeElement?.blur?.();render();toast(`${ws.length}명 출결을 저장했어요`)}else b.disabled=false;return}
   if(d.copy){const s={id:d.sid,...S.students[d.sid]};const rr=rec(attDate,cls,d.sid);copy(d.copy==='in'?msgIn(s,rr?.time||nowHMS(),rr?.status):msgMiss(s));return}
   if(d.score){scoreSheet(d.score);return}
   if(d.items){itemSheet(d.items,d.id);return}
