@@ -129,7 +129,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='f08710a-1797506091'</script><script src="app.js?v=f08710a-1797506091"></script>
+<script>window.APPV='0aa9399-1797506566'</script><script src="app.js?v=0aa9399-1797506566"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -346,7 +346,8 @@ const kTime2=t=>{if(!t)return'';const[h,m,x]=t.split(':');return `${+h}시 ${m}�
 const msgIn=(s,t,st='출석',ds=attDate)=>`${s.name}학생 ${md(ds)}일 ${kTime2(t)} ${st==='지각'?'지각':'출석'}입니다. ${sign()}`.trim();
 const msgMiss=(s,ds=attDate)=>`${s.name}학생 ${md(ds)}일 결석입니다. 확인 부탁드립니다. ${sign()}`.trim();
 const smsHref=(ph,body)=>`sms:${String(ph||'').replace(/[^0-9+]/g,'')}?&body=${encodeURIComponent(body)}`;
-const smsBtns=(s,kind,body,key)=>{const sent=S.notes['sms_'+key];return `<br>${s.phone?`<a class="btn sm" href="${smsHref(s.phone,body)}" data-smsgo="${key}" style="text-decoration:none">${sent?'문자 다시 보내기':'문자 보내기'}</a> `:''}<button class="btn ghost sm" data-copy="${kind}" data-sid="${s.id}">문구 복사</button> <span class="note">${esc(s.phone||'학부모 연락처 없음')}${sent?' · '+esc(kTime2(sent.at?.slice(11)))+' 보냄':''}</span>`};
+const smsQ={};
+const smsBtns=(s,kind,body,key)=>{const sent=S.notes['sms_'+key];smsQ[key]={sid:s.id,body};return `<br>${s.phone?`<button type="button" class="btn sm" data-smssend="${key}">${sent?'문자 다시 전송':'문자 전송'}</button> <a class="btn ghost sm" href="${smsHref(s.phone,body)}" data-smsgo="${key}" style="text-decoration:none">휴대폰 문자앱</a> `:''}<button class="btn ghost sm" data-copy="${kind}" data-sid="${s.id}">문구 복사</button> <span class="note">${esc(s.phone||'학부모 연락처 없음')}${sent?' · '+esc(kTime2(sent.at?.slice(11)))+' 보냄':''}</span>`};
 const absMin=()=>+(cfg().abs??15);
 
 /* ---------- chrome ---------- */
@@ -445,6 +446,7 @@ function attCal(ss){
 function attDay(ds){const s=S.students[attSid]&&{id:attSid,...S.students[attSid],cids:S.students[attSid].cids||[]};if(!s)return;const r=rec(ds,cls,s.id),se=sessions(s,ds).find(x=>x.sess===cls);
   openSheet(`<h2 style="margin:0 0 6px">${esc(s.name)} · ${md(ds)} ${dow(ds)}요일 출결</h2><p class="note" style="margin:0 0 10px">${esc(cName(cls)||'')} ${se?esc(hm(se.start)+'–'+hm(se.end)):'· 시간표상 수업 없는 날'}${r&&r.time?' · 등원 '+esc(kTime(r.time)):''}${r?' · '+r.by+' 처리':''}</p>
    <div class="seg" id="attSeg">${['출석','지각','결석','영상'].map(k=>`<button type="button" data-attset="${k}" data-d="${ds}" class="${r&&r.status===k?'on':''}" style="${r&&r.status===k?aBtnOn(k):''}">${k==='영상'?'영상 시청':k}</button>`).join('')}</div>
+   ${r&&s.phone&&r.status!=='영상'&&(r.status==='결석'||r.time)?(()=>{const key=aKey(ds,cls,s.id),body=r.status==='결석'?msgMiss(s,ds):msgIn(s,r.time,r.status,ds),sent=S.notes['sms_'+key];smsQ[key]={sid:s.id,body};return `<div class="msg" style="margin-top:10px">${esc(body)}<br><button type="button" class="btn sm" data-smsday="${key}" data-d="${ds}">${sent?'문자 다시 전송':'문자 전송'}</button>${sent?` <span class="note">${esc(kTime2(sent.at?.slice(11)))} 보냄</span>`:''}</div>`})():''}
    ${r&&r.status==='결석'?`<label style="display:grid;gap:4px;margin-top:10px">결석 사유<span class="bar" style="gap:6px;margin:0"><input id="attNote" value="${esc(r.note)}" placeholder="결석 사유 입력" style="flex:1"><button type="button" class="btn sm" id="attNoteSave">저장</button></span></label>`:''}
    <div class="bar" style="margin-top:12px">${S.att[aKey(ds,cls,s.id)]?`<button type="button" class="btn ghost" data-attset="__del" data-d="${ds}" style="color:var(--bad)">강사 처리 지우기</button>`:''}<button type="button" class="btn ghost" data-close>닫기</button></div>`);
   const sv=async()=>{const k=aKey(ds,cls,s.id),v=$('#attNote').value.trim();if(S.att[k]&&S.att[k].note!==v&&await save('att/'+k,{...S.att[k],note:v}))toast('결석 사유를 저장했어요')};
@@ -596,7 +598,7 @@ function ansForm(box,h,init,o){let cur=init?[...init]:null,edit=!cur,arm=0;
    box.innerHTML=`<form class="f" id="gaf"><h2 style="margin:0">${esc(h.title)} ${edit?'답안 입력':'채점 결과'}</h2>
     ${!edit&&g?`<div class="sec" style="margin:0;padding:10px 12px">${o.sum(g)}</div>`:`<p class="note" style="margin:0">${o.note}</p>`}
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px">${h.items.map((it,i)=>{const v=cur?String(cur[i]??''):'',f1=o.first?.(),st=!edit&&cur?(norm(v)===''?2:isOk(it,v)?(f1&&!isOk(it,f1[i])?3:1):-1):0,c=st===3?'#111':st===2?'#2b8fc7':st>0?'var(--ok)':st<0?'var(--acc)':'';
-     return `<label style="display:grid;gap:2px;font-size:13px;color:${c||'var(--mute)'}"><span style="display:flex;justify-content:space-between">${esc(it.no||i+1)}번${st===2?'<b style="font-size:12px">미응답</b>':st===3?'<b style="font-size:15px" title="오답 수정 완료">✕</b>':st?`<b style="font-size:15px">${st>0?'○':'✕'}</b>`:''}</span><input name="q${i}" value="${esc(v)}" autocomplete="off" ${edit||o.canEdit?'':'disabled'} data-gst="${st}" style="${st===2||!v?SKY:st===3?'border:2px solid #111;background:#f1f3f4;color:#111;font-weight:700;opacity:1':st?`border:2px solid ${c};background:${st>0?'#e8f5ec':'#fdecea'};color:${c};font-weight:700;opacity:1`:''}"></label>`}).join('')}</div>
+     return `<label style="display:grid;gap:2px;font-size:13px;color:${c||'var(--mute)'}"><span style="display:flex;justify-content:space-between">${esc(it.no||i+1)}번${st===2?'<b style="font-size:12px">미응답</b>':st===3?'<b style="font-size:15px" title="오답 수정 완료">▲</b>':st?`<b style="font-size:15px">${st>0?'○':'✕'}</b>`:''}</span><input name="q${i}" value="${esc(v)}" autocomplete="off" ${edit||o.canEdit?'':'disabled'} data-gst="${st}" style="${st===2||!v?SKY:st===3?'border:2px solid #111;background:#f1f3f4;color:#111;font-weight:700;opacity:1':st?`border:2px solid ${c};background:${st>0?'#e8f5ec':'#fdecea'};color:${c};font-weight:700;opacity:1`:''}"></label>`}).join('')}</div>
     <div class="bar">${edit?`<button class="btn" id="gaBtn">제출하고 채점하기</button>`:o.canEdit?`<button class="btn" id="gaBtn">수정</button>`:''}<button type="button" class="btn ghost" data-close>닫기</button></div></form>`;
    const f=box.querySelector('#gaf');
    f.addEventListener('input',e=>{const x=e.target;if(!x.dataset.gst)return;const b=x.closest('label').querySelector('b');
@@ -616,7 +618,7 @@ function tAnswer(id){const t=S.tests[id]&&{...S.tests[id],id};if(!t||!hasItems(t
    toast:(g,isFirst)=>isFirst?`채점 완료 · ${g.sc}/${g.mx}점${pfTxt(t,g)}`:g.wrong.length?`다시 채점했어요 · ${g.ok}/${g.n}문항 정답`:'오답 완료! 틀린 문항을 모두 고쳤어요'})}
 function hwAnswer(id){const h=S.hw[id]&&{...S.hw[id],id};if(!h||!me)return;const sub=S.hwsub[id+'_'+me];let f0=sub?(sub.first||sub.answers):null;
   openSheet('<div id="gaBox"></div>');
-  ansForm($('#gaBox'),h,sub?.answers||null,{note:`${h.items.length}문항 · 모르는 문항은 비워 두세요. 제출하면 바로 채점돼요. 맞은 답은 초록색, 틀린 답은 빨간색으로 보여요.`,canEdit:true,
+  ansForm($('#gaBox'),h,sub?.answers||null,{first:()=>f0,note:`${h.items.length}문항 · 모르는 문항은 비워 두세요. 제출하면 바로 채점돼요. 맞은 답은 초록색, 틀린 답은 빨간색으로 보여요.`,canEdit:true,
    sum:g=>(!g.wrong.length&&f0&&grade(h.items,f0).wrong.length?'<div style="margin-bottom:8px;padding:8px 10px;border-radius:10px;background:var(--ok);color:#fff;font-weight:800;font-size:16px">✓ 오답 완료 · 틀린 문항을 모두 고쳤어요</div>':'')+`<b>완성도 ${g.n?Math.round(g.ans/g.n*100):0}%</b> · <b>정답률 ${g.n?Math.round(g.ok/g.n*100):0}%</b> <span class="note">· 정답 ${g.ok} · 오답 ${g.wrong.length-(g.n-g.ans)} · <span style="color:#2b8fc7">미응답 ${g.n-g.ans}</span>${g.wrong.length?' · 틀린 답을 칸에서 바로 고치고 아래 "수정"을 누르면 저장돼요':''}</span>`,
    save:async answers=>{const ok=await save('hwsub/'+id+'_'+me,{hid:id,sid:me,answers,blank:blankNos(h.items,answers),first:f0||answers,at:today()+'T'+nowHMS()});if(ok&&!f0)f0=answers;return ok},
    toast:g=>!g.wrong.length&&f0&&grade(h.items,f0).wrong.length?'오답 완료! 틀린 문항을 모두 고쳤어요':`채점 완료 · ${g.ok}/${g.n}문항 정답`})}
@@ -721,7 +723,7 @@ function vNotice(){
    <label>과제<input id="cnHw" data-cnote="hw" value="${esc(cn.hw||hwAuto)}" placeholder="예: 쎈 B단계 p.84~91"></label>
    <div class="bar" style="margin:0"><button type="button" class="btn sm" id="cnSave">저장</button><span class="note">진도는 진도표의 수업 진도(없으면 계획)와 사용 교재, 과제는 이 날짜의 과제가 자동으로 들어가요. 고친 뒤 저장하면 반 학생 모두의 알림장에 들어가요.</span></div></div></div>
   <p class="note">보낼 학생을 체크하고, 이름을 누르면 개별 코멘트를 적을 수 있어요. 코멘트는 칸을 벗어나면 저장돼요.</p>
-   <div class="bar"><button class="btn ghost sm" id="nAll">${all?'모두 해제':'모두 선택'}</button><span class="grow"></span><button class="btn" id="nSend">알림장 문자 만들기 (${ss.filter(s=>nSel[s.id]).length}명)</button></div>
+   <div class="bar"><button class="btn ghost sm" id="nAll">${all?'모두 해제':'모두 선택'}</button><span class="grow"></span><button class="btn" id="nSend">알림장 문자 만들기 (${ss.filter(s=>nSel[s.id]).length}명)</button><button class="btn" id="nSms" style="background:var(--blue2)">문자 전송 (${ss.filter(s=>nSel[s.id]).length}명)</button></div>
    <div class="list">${ss.map(s=>{const cm=S.notes[attDate+'_'+s.id]?.comment||'';return `<div class="row"><input type="checkbox" data-nsel="${s.id}" ${nSel[s.id]?'checked':''} aria-label="${esc(s.name)} 선택" style="width:24px;min-height:24px;flex:none"><button class="t" data-nopen="${s.id}" style="text-align:left;background:none;border:0;color:inherit;font:inherit;cursor:pointer;padding:6px 0"><b>${esc(s.name)}</b><small>${cm?'코멘트: '+esc(cm.slice(0,40)):'눌러서 코멘트 입력'}</small></button>
     ${nOpen[s.id]?`<textarea class="reason" data-ncm="${s.id}" rows="3" placeholder="${esc(s.name)} 학생 개별 코멘트">${esc(cm)}</textarea>`:''}</div>`}).join('')}</div>
    ${!nOut&&saved.length?`<div class="sec" style="margin-top:16px"><h2><span class="grow">${md(attDate)} 저장된 알림장 ${saved.length}명</span><button class="btn ghost sm" id="svCopyAll">모두 복사</button></h2>${saved.map(n=>{const st=S.students[n.sid]||{};return `<div class="row" style="display:block;margin-bottom:8px"><b>${esc(st.name||'')}</b> <span class="note">${esc(st.phone||'연락처 없음')}</span><pre style="white-space:pre-wrap;font:inherit;font-size:14px;margin:8px 0">${esc(n.text)}</pre><button class="btn ghost sm" data-nbcopy="${n.id}">복사</button></div>`}).join('')}</div>`:''}
@@ -1073,6 +1075,13 @@ function vCons(){
    <div class="sec"><h2>반별 상담 기록 <span class="note">전체 ${all.length}건</span></h2>
    <div class="pills" style="flex-wrap:wrap">${cs.map(c=>`<button type="button" class="pill ${consCls===c.id?'on':''}" data-conscls="${c.id}">${esc(c.name)} <span class="note">${all.filter(x=>{const st=S.students[x.sid];return st&&(st.cids||[]).includes(c.id)}).length}</span></button>`).join('')}${none.length?`<button type="button" class="pill ${consCls==='none'?'on':''}" data-conscls="none">미배정</button>`:''}</div>
    ${consCls?(L.length?`<div class="list">${L.map(st=>{const cc=cnt(st.id);return `<div class="row"><div class="t">${nmBtn(st)}<br><small>상담 ${cc.length}건${cc[0]?' · 최근 '+kDT(cc[0].at)+' ('+esc(cc[0].who||'학생')+')':''}</small></div><button type="button" class="btn ghost sm" data-stinfo="${st.id}">기록 보기</button></div>`}).join('')}</div>`:'<p class="note">이 반에 학생이 없어요.</p>'):'<p class="note">반을 고르면 학생 목록이 나와요. 학생 이름을 누르면 정보와 상담 기록을 볼 수 있어요.</p>'}</div>`;
+}
+function smsConfirm(key,back){const q=smsQ[key],st=q&&S.students[q.sid];if(!q||!st)return;const prev=$('#sheet').classList.contains('open')?$('#box').innerHTML:null;
+  openSheet(`<h2 style="margin:0 0 8px">문자를 보낼까요?</h2><p class="note" style="margin:0 0 6px">받는 사람: ${esc(st.name)} 학부모 · ${esc(st.phone||'연락처 없음')}</p><pre style="white-space:pre-wrap;font:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;margin:0">${esc(q.body)}</pre>
+   <div class="bar" style="margin-top:12px"><button type="button" class="btn" id="smsOk">보내기</button><button type="button" class="btn ghost" id="smsNo">취소</button></div>`);
+  const done=()=>{if(back)back();else closeSheet()};
+  $('#smsNo').addEventListener('click',done);
+  $('#smsOk').addEventListener('click',async()=>{$('#smsOk').disabled=true;if(await save('smsq/'+uid(),{sid:q.sid,text:q.body,key,at:today()+'T'+nowHMS()})){toast('문자를 보냈어요');done()}else $('#smsOk').disabled=false});
 }
 function consNew(){const cs=clsList(),ss=studs(),hh=new Date();const tm=pad(hh.getHours())+':'+pad(hh.getMinutes());
   const opts=cid=>{const L=cid==='none'?ss.filter(s=>!s.cids.some(c=>S.classes[c])):cid?ss.filter(s=>inC(s,cid)):[];return '<option value="">학생 선택</option>'+L.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')};
@@ -1485,6 +1494,14 @@ document.addEventListener('click',async e=>{
   if(b.id==='scSave'){const ws=[];for(const i of document.querySelectorAll('[data-scode]')){const sid=i.dataset.scode,v=i.value.trim(),old=S.priv['sc_'+sid]?.code||'';if(v===old)continue;ws.push(['priv/sc_'+sid,v?{code:v,sid}:null],['codes/s_'+sid,v?{h:await scHash(sid,v),sid}:null])}if(!ws.length){toast('바뀐 번호가 없어요');return}if(await saveMany(ws))toast(`${ws.length/2}명 번호를 저장했어요`);return}
   if(d.sacls!=null&&b.hasAttribute('data-sacls')){saCls=d.sacls;render();return}
   if(b.id==='saClr'){saF='';saT='';saMon=today().slice(0,7);render();return}
+  if(d.smsday){const ds=d.d;smsConfirm(d.smsday,()=>attDay(ds));return}
+  if(d.smssend){smsConfirm(d.smssend);return}
+  if(b.id==='nSms'){const ss=studs().filter(s=>inC(s,cls)&&nSel[s.id]);if(!ss.length){toast('보낼 학생을 먼저 체크하세요');return}
+    const L=ss.map(s=>({s,text:(nOut||[]).find(o=>o.id===s.id)?.text||noticeText(s,attDate,cls)})),noPh=L.filter(o=>!o.s.phone);
+    openSheet(`<h2 style="margin:0 0 8px">알림장 문자를 보낼까요?</h2><p class="note" style="margin:0 0 6px">${md(attDate)} 알림장 · ${L.length-noPh.length}명에게 보내요${noPh.length?` · 연락처 없는 ${noPh.map(o=>esc(o.s.name)).join(', ')}은 빠져요`:''}</p>
+     <div style="max-height:45vh;overflow:auto;display:grid;gap:8px">${L.filter(o=>o.s.phone).map(o=>`<div class="row" style="display:block"><b>${esc(o.s.name)}</b> <span class="note">${esc(o.s.phone)}</span><pre style="white-space:pre-wrap;font:inherit;font-size:13px;margin:6px 0 0">${esc(o.text)}</pre></div>`).join('')}</div>
+     <div class="bar" style="margin-top:12px"><button type="button" class="btn" id="nsOk">보내기</button><button type="button" class="btn ghost" data-close>취소</button></div>`);
+    $('#nsOk').addEventListener('click',async()=>{$('#nsOk').disabled=true;const at=today()+'T'+nowHMS(),ws=L.filter(o=>o.s.phone).map(o=>['smsq/'+uid(),{sid:o.s.id,text:o.text,key:'nb_'+attDate+'_'+o.s.id,at}]);if(await saveMany(ws)){closeSheet();toast(ws.length+'명에게 알림장 문자를 보냈어요')}else $('#nsOk').disabled=false});return}
   if(b.id==='consNew'){consNew();return}
   if(b.id==='cnSave'){const k=attDate+'_c_'+cls;if(await save('notes/'+k,{...(S.notes[k]||{}),cid:cls,date:attDate,prog:$('#cnProg').value.trim(),hw:$('#cnHw').value.trim()})){toast('저장했어요');if(nOut)setTimeout(()=>{nOut=nOut.map(o=>({...o,text:noticeText({id:o.id,...S.students[o.id],cids:S.students[o.id].cids||[]},attDate,cls)}));render()},400)}return}
   if(b.id==='codeSave'||b.id==='codeRand'){const c=b.id==='codeRand'?String(Math.floor(1000+Math.random()*9000)):$('#codeIn').value.trim();if(!c){toast('번호를 입력하세요');return}if(await save('codes/'+attDate,{code:c,date:attDate}))toast('출석 비밀번호 '+c+' 저장');return}

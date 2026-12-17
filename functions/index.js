@@ -62,6 +62,7 @@ exports.smsCheckin = onDocumentCreated('checkins/{id}', async e => {
 exports.smsAbsent = onDocumentWritten('att/{id}', async e => {
   const a = e.data?.after?.data(), b = e.data?.before?.data();
   if (!a || a.status !== '결석' || (b && b.status === '결석')) return;
+  if (!a.auto) return; // absences set by the teacher are sent only when the teacher chooses to
   if (a.date !== kst().date) return; // only for today, not when fixing past days
   await notify(e.params.id, 'abs', a.sid, (nm, sign) => `${nm}학생 ${md(a.date)}일 결석입니다. 확인 부탁드립니다. ${sign}`);
 });
@@ -88,4 +89,14 @@ exports.autoAbsent = onSchedule({schedule: 'every 1 minutes', timeZone: 'Asia/Se
     }
   }
   await Promise.all(jobs);
+});
+
+// teacher pressed "문자 보내기" (after a confirm dialog)
+exports.smsQueue = onDocumentCreated('smsq/{id}', async e => {
+  const q = e.data?.data(); if (!q || !q.sid || !q.text) return;
+  const [st, pv] = await Promise.all([db.doc('students/' + q.sid).get(), db.doc('priv/' + q.sid).get()]);
+  const s = {...(st.data() || {}), ...(pv.data() || {})};
+  const ok = await sendSms(s.phone, q.text);
+  await e.data.ref.set({ok, doneAt: kst().date + 'T' + kst().hms}, {merge: true});
+  if (ok && q.key) await db.doc('notes/sms_' + q.key).set({at: kst().date + 'T' + kst().hms, kind: 'manual'});
 });
