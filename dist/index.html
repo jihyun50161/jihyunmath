@@ -129,7 +129,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='c000ec4-1797499839'</script><script src="app.js?v=c000ec4-1797499839"></script>
+<script>window.APPV='8d1d1c4-1797500012'</script><script src="app.js?v=8d1d1c4-1797500012"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -412,7 +412,36 @@ function clsStat(td){const cs=clsList();if(!cs.length)return '';
   return `<h2>반별 현황</h2><table class="stack"><thead><tr><th>반</th><th>인원</th><th>오늘 등원</th><th>출석률</th><th>최근 복습테스트 평균</th><th>최근 주간테스트 평균</th><th>최근 과제 완성도</th><th>강의실 확인률</th></tr></thead><tbody>
    ${rows.map(r=>`<tr><td><button type="button" data-cls="${esc(r.c.id)}" style="all:unset;cursor:pointer;font-weight:700;color:var(--blue2);text-decoration:underline;text-underline-offset:3px">${esc(r.c.name)}</button>${r.c.type==='특강'?' <span class="tag ok">특강</span>':''}</td><td>${r.n}명</td><td>${r.tod.length?r.tod.filter(x=>x&&x.status!=='결석').length+'/'+r.tod.length:'수업 없음'}</td><td>${pctTxt(r.att)}</td>${['복습테스트','주간테스트'].map(k=>{const o=lastAvg(k,r.c.id,studs().filter(s=>inC(s,r.c.id)));return `<td>${scT(o.v)}${o.lt?` <span class="note">${esc(o.lt.title)}</span>`:''}</td>`}).join('')}<td><div class="meter"><i style="width:${r.hw??0}%"></i></div><span class="note">${pctTxt(r.hw)}${r.lh?' · '+esc(r.lh.title):''}</span></td><td>${pctTxt(r.seen)}</td></tr>`).join('')}
   </tbody></table><p class="note">반 이름을 누르면 그 반의 학생별 현황을 볼 수 있어요.</p>`}
+let attV='day',attSid='',attM=today().slice(0,7);
+const AC={출석:['#188038','출'],지각:['#188038','지'],결석:['#d93025','결'],영상:['#1a73e8','영']};
+const aDot=(st,sz=22)=>{const c=AC[st];if(!c)return '';return `<span title="${st}" style="display:inline-flex;align-items:center;justify-content:center;width:${sz}px;height:${sz}px;border-radius:50%;${st==='지각'?`border:3px solid ${c[0]};color:${c[0]};background:#fff`:`background:${c[0]};color:#fff`};font-size:${Math.round(sz*.5)}px;font-weight:800;box-sizing:border-box">${c[1]}</span>`};
+function attCal(ss){
+  const s=ss.find(x=>x.id===attSid)||ss[0];attSid=s.id;
+  const [Y,M]=attM.split('-').map(Number),days=new Date(Y,M,0).getDate(),lead=new Date(Y,M-1,1).getDay(),td=today(),cells=[];
+  for(let i=0;i<lead;i++)cells.push('<div></div>');const cnt={출석:0,지각:0,결석:0,영상:0,미처리:0};
+  for(let d=1;d<=days;d++){const ds=attM+'-'+pad(d),se=sessions(s,ds).find(x=>x.sess===cls),r=rec(ds,cls,s.id),w=new Date(Y,M-1,d).getDay();
+    if(r&&cnt[r.status]!=null)cnt[r.status]++;else if(se&&ds<=td)cnt.미처리++;
+    cells.push(`<button type="button" data-attd="${ds}" style="all:unset;box-sizing:border-box;cursor:pointer;min-height:64px;padding:4px;border:1px solid ${ds===td?'var(--blue2)':'var(--line)'};border-radius:8px;background:${se?'var(--card)':'var(--bg)'};display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0">
+     <span style="font-size:12px;font-weight:700;align-self:flex-start;color:${w===0?'var(--bad)':w===6?'var(--blue2)':'var(--ink)'}">${d}</span>${r?aDot(r.status):se&&ds<=td?'<span title="미처리" style="width:22px;height:22px;border-radius:50%;border:2px dashed var(--line);box-sizing:border-box"></span>':se?'<span class="note" style="font-size:10px">수업</span>':''}</button>`)}
+  const mv=n=>{const d=new Date(Y,M-1+n,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
+  return `<div class="sec"><div class="pills" style="margin-bottom:8px">${ss.map(x=>`<button type="button" class="pill ${x.id===s.id?'on':''}" data-atts="${x.id}">${esc(x.name)}</button>`).join('')}</div>
+   <div class="bar" style="margin-bottom:8px"><button type="button" class="btn ghost sm" data-attm="${mv(-1)}" aria-label="이전 달">‹</button><h2 class="grow" style="margin:0;text-align:center">${esc(s.name)} · ${Y}년 ${M}월</h2><button type="button" class="btn ghost sm" data-attm="${mv(1)}" aria-label="다음 달">›</button>${attM!==td.slice(0,7)?`<button type="button" class="btn ghost sm" data-attm="${td.slice(0,7)}">이번 달</button>`:''}</div>
+   <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px">${DAY.map((x,i)=>`<div style="text-align:center;font-size:12px;font-weight:700;color:${i===0?'var(--bad)':i===6?'var(--blue2)':'var(--mute)'}">${x}</div>`).join('')}${cells.join('')}</div>
+   <p class="note" style="margin:8px 0 0;display:flex;flex-wrap:wrap;gap:10px;align-items:center">${['출석','지각','결석','영상'].map(k=>`<span style="display:inline-flex;gap:4px;align-items:center">${aDot(k,18)} ${k==='영상'?'영상 시청':k} ${cnt[k]}</span>`).join('')}<span>미처리 ${cnt.미처리}</span></p>
+   <p class="note" style="margin:4px 0 0">날짜를 누르면 그날 출결을 바꿀 수 있어요. 지난 날짜도 고칠 수 있어요.</p></div>`;
+}
+function attDay(ds){const s=S.students[attSid]&&{id:attSid,...S.students[attSid],cids:S.students[attSid].cids||[]};if(!s)return;const r=rec(ds,cls,s.id),se=sessions(s,ds).find(x=>x.sess===cls);
+  openSheet(`<h2 style="margin:0 0 6px">${esc(s.name)} · ${md(ds)} ${dow(ds)}요일 출결</h2><p class="note" style="margin:0 0 10px">${esc(cName(cls)||'')} ${se?esc(hm(se.start)+'–'+hm(se.end)):'· 시간표상 수업 없는 날'}${r&&r.time?' · 등원 '+esc(kTime(r.time)):''}${r?' · '+r.by+' 처리':''}</p>
+   <div class="seg">${['출석','지각','결석','영상'].map(k=>`<button type="button" data-attset="${k}" data-d="${ds}" class="${r&&r.status===k?'on':''}">${k==='영상'?'영상 시청':k}</button>`).join('')}</div>
+   ${r&&r.status==='결석'?`<label style="display:grid;gap:4px;margin-top:10px">결석 사유<input id="attNote" value="${esc(r.note)}" placeholder="결석 사유 입력"></label>`:''}
+   <div class="bar" style="margin-top:12px">${S.att[aKey(ds,cls,s.id)]?`<button type="button" class="btn ghost" data-attset="__del" data-d="${ds}" style="color:var(--bad)">강사 처리 지우기</button>`:''}<button type="button" class="btn ghost" data-close>닫기</button></div>`);
+  $('#attNote')?.addEventListener('change',async e=>{const k=aKey(ds,cls,s.id);if(S.att[k]&&await save('att/'+k,{...S.att[k],note:e.target.value.trim()}))toast('결석 사유를 저장했어요')});
+}
 function vAtt(){
+  const vt=`<div class="pills" style="margin-bottom:10px"><button type="button" class="pill ${attV==='day'?'on':''}" data-attv="day">날짜별 출석 체크</button><button type="button" class="pill ${attV==='stu'?'on':''}" data-attv="stu">학생별 출결 현황</button></div>`;
+  if(attV==='stu'){const ss=studs().filter(s=>cls==='clinic'?parseSched(s.clinic).length:inC(s,cls));return vt+(ss.length?attCal(ss):`<div class="empty">${cls==='clinic'?'클리닉이 있는 학생이 없어요.':'이 반에 배정된 학생이 없어요.'}</div>`)}
+  return vt+vAttDay()}
+function vAttDay(){
   const code=S.codes[attDate]?.code||'';
   const isToday=attDate===today();
   const top=`<div class="sec"><h2>${md(attDate)} ${dow(attDate)}요일 출석 비밀번호</h2>
@@ -426,12 +455,12 @@ function vAtt(){
     const r=rec(attDate,cls,s.id);
     const miss=isToday&&se&&!r&&now>=mins(se.start)+missMin();
     return `<div class="row"><div class="t"><b>${esc(s.name)}</b><small>${se?esc(se.day+' '+hm(se.start)+'–'+hm(se.end)):'이날 수업 없음'}${r&&r.time?' · 등원 '+esc(kTime(r.time)):''}${r?' · '+r.by+' 처리':''}${miss?' · <b style="color:var(--bad)">미등원</b>':''}</small></div>
-     <div class="seg">${['출석','지각','결석'].map(k=>`<button data-att="${s.id}" data-s="${k}" class="${r&&r.status===k?'on':''}" aria-pressed="${!!(r&&r.status===k)}">${k}</button>`).join('')}</div>
+     <div class="seg">${['출석','지각','결석','영상'].map(k=>`<button data-att="${s.id}" data-s="${k}" class="${r&&r.status===k?'on':''}" aria-pressed="${!!(r&&r.status===k)}">${k}</button>`).join('')}</div>
      ${r&&r.status==='결석'?`<input class="reason" data-reason="${s.id}" placeholder="결석 사유 입력" value="${esc(r.note)}">`:''}
      ${r&&r.status!=='결석'&&r.time?`<div class="msg">${esc(msgIn(s,r.time))}<br><button class="btn ghost sm" data-copy="in" data-sid="${s.id}">문자 문구 복사</button> <span class="note">${esc(s.phone||'연락처 없음')}</span></div>`:''}
      ${miss||(r&&r.status==='결석')?`<div class="msg">${esc(msgMiss(s))}<br><button class="btn ghost sm" data-copy="miss" data-sid="${s.id}">문자 문구 복사</button> <span class="note">${esc(s.phone||'연락처 없음')}</span></div>`:''}</div>`}).join('');
   const rs=ss.map(s=>rec(attDate,cls,s.id));
-  return top+`<p class="note">${['출석','지각','결석'].map(k=>k+' '+rs.filter(r=>r&&r.status===k).length).join(' · ')} · 미처리 ${rs.filter(r=>!r).length}</p><div class="list">${rows}</div>`;
+  return top+`<p class="note">${['출석','지각','결석','영상'].map(k=>k+' '+rs.filter(r=>r&&r.status===k).length).join(' · ')} · 미처리 ${rs.filter(r=>!r).length}</p><div class="list">${rows}</div>`;
 }
 const cidMatch=it=>cls==='all'||!it.cid||it.cid===cls;
 let tdF={f:'',t:''};
@@ -1390,6 +1419,11 @@ document.addEventListener('click',async e=>{
     $('#impf').addEventListener('submit',async ev=>{ev.preventDefault();const fl=new FormData(ev.target).get('file'),bt=$('#impGo');if(!fl||!fl.size)return;bt.disabled=true;try{const data=JSON.parse(await fl.text());const n=await FB.importAll(data,(a,t)=>{bt.textContent=`옮기는 중… ${a}/${t}`});closeSheet();toast(n+'개 기록을 옮겼어요')}catch(err){toast('가져오지 못했어요: '+(err.message||err.code||err));bt.disabled=false;bt.textContent='가져오기'}});return}
   if(b.id==='cfgBtn'){const v={late:'0',miss:'10',...cfg()};form('학원 이름·문자·지각 기준',F.cfg,v,o=>(async()=>{if(o.tid&&!o.tpw){toast('아이디를 바꿀 때는 비밀번호도 함께 적어 주세요');return false}if(o.tpw){if(o.tpw.length<4){toast('비밀번호는 4자 이상으로 해 주세요');return false}try{await FB.changeTeacher(o.tid,o.tpw)}catch(e){toast('강사 계정을 바꾸지 못했어요: '+(e.code==='auth/requires-recent-login'?'다시 로그인한 뒤 해 주세요':(e.message||e.code)));return false}}return save('config/main',{aname:o.aname,sign:o.sign,link:/^https:\/\//.test(o.link||'')?o.link:'',late:+o.late||0,miss:+o.miss||10})})());return}
   if(b.id==='codeSave'||b.id==='codeRand'){const c=b.id==='codeRand'?String(Math.floor(1000+Math.random()*9000)):$('#codeIn').value.trim();if(!c){toast('번호를 입력하세요');return}if(await save('codes/'+attDate,{code:c,date:attDate}))toast('출석 비밀번호 '+c+' 저장');return}
+  if(d.attv){attV=d.attv;render();return}
+  if(d.atts){attSid=d.atts;render();return}
+  if(d.attm){attM=d.attm;render();return}
+  if(d.attd){attDay(d.attd);return}
+  if(d.attset){const ds=d.d,k=aKey(ds,cls,attSid);if(d.attset==='__del'||(S.att[k]&&S.att[k].status===d.attset))await del('att/'+k);else await save('att/'+k,{sid:attSid,date:ds,sess:cls,status:d.attset,note:d.attset==='결석'?(S.att[k]?.note||''):''});setTimeout(()=>{if($('#sheet').classList.contains('open'))attDay(ds)},350);render();return}
   if(d.att){const k=aKey(attDate,cls,d.att),cur=rec(attDate,cls,d.att);
     if(S.att[k]&&S.att[k].status===d.s){await del('att/'+k)}else await save('att/'+k,{sid:d.att,date:attDate,sess:cls,status:d.s,note:d.s==='결석'?(S.att[k]?.note||''):''});
     if(d.s==='결석'&&!(cur&&cur.status==='결석'))setTimeout(()=>{const i=document.querySelector(`[data-reason="${d.att}"]`);i&&i.focus()},300);return}
