@@ -1,0 +1,15 @@
+name: Function logs
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  logs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - run: gcloud logging read 'resource.labels.service_name="smsqueue" AND severity>=WARNING' --project jihyunmath --limit 10 --format='value(timestamp,textPayload,jsonPayload.message)' --freshness=2h | sed -E 's/(apiKey=)[^,]*/\1***/g'
