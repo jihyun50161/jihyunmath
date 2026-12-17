@@ -6,7 +6,8 @@ const {setGlobalOptions, logger} = require('firebase-functions/v2');
 const admin = require('firebase-admin');
 const crypto = require('crypto');
 admin.initializeApp();
-setGlobalOptions({region: 'asia-northeast3', maxInstances: 3});
+// Outbound traffic leaves through the Seoul static IP (Cloud NAT), which Solapi allows.
+setGlobalOptions({region: 'asia-northeast3', maxInstances: 3, vpcConnector: 'sms-conn', vpcConnectorEgressSettings: 'ALL_TRAFFIC'});
 const db = admin.firestore();
 
 const KEY = process.env.SOLAPI_KEY || '', SECRET = process.env.SOLAPI_SECRET || '', FROM = (process.env.SMS_FROM || '').replace(/[^0-9]/g, '');
