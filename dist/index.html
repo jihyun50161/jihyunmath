@@ -129,7 +129,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='1f4015e-1797491271'</script><script src="app.js?v=1f4015e-1797491271"></script>
+<script>window.APPV='e7035c3-1797492186'</script><script src="app.js?v=e7035c3-1797492186"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -229,8 +229,9 @@ function parseAns(str,n){str=String(str||'').trim();if(!str)return null;const p=
 const hasItems=o=>Array.isArray(o.items)&&o.items.length>0;
 const fixSt=(t,sid)=>{const a=tAns(t,sid);if(!a||!hasItems(t))return null;const w=grade(t.items,a).wrong;if(!w.length)return null;const f=S.tsub?.[t.id+'_'+sid]?.fix;const left=f?w.filter(i=>!isOk(t.items[i],f[i])).length:w.length;return{left,done:left===0,n:w.length}};
 const fixTag=(t,sid)=>{const x=fixSt(t,sid);return x?(x.done?'<span class="tag ok" style="font-weight:800">✓ 오답 완료</span>':`<span class="tag">오답 ${x.left}개 남음</span>`):''};
-const hwFix=(h,sid)=>{const sb=S.hwsub?.[h.id+'_'+sid];if(!sb||!hasItems(h))return null;const f0=sb.first||sb.answers,w=grade(h.items,f0).wrong;if(!w.length)return null;const left=grade(h.items,sb.answers).wrong.length;return{left,done:left===0}};
-const hwFixTag=(h,sid)=>{const x=hwFix(h,sid);return x?(x.done?'<span class="tag ok" style="font-weight:800">✓ 오답 완료</span>':`<span class="tag">오답 ${x.left}개 남음</span>`):''};
+const hwFix=(h,sid)=>{const sb=S.hwsub?.[h.id+'_'+sid];if(!sb||!hasItems(h))return null;const f0=sb.first||sb.answers,w=grade(h.items,f0).wrong;if(!w.length)return null;const L=grade(h.items,sb.answers).wrong,lb=L.filter(i=>norm(sb.answers[i]??'')==='').length;return{left:L.length,lw:L.length-lb,lb,done:L.length===0}};
+const leftTxt=x=>[x.lw?`오답 ${x.lw}개`:'',x.lb?`미응답 ${x.lb}개`:''].filter(Boolean).join(' · ')+' 남음';
+const hwFixTag=(h,sid)=>{const x=hwFix(h,sid);return x?(x.done?'<span class="tag ok" style="font-weight:800">✓ 오답 완료</span>':`<span class="tag">${leftTxt(x)}</span>`):''};
 const tAns=(t,sid)=>(t.answers&&t.answers[sid])||S.tsub?.[t.id+'_'+sid]?.answers||null;
 function testRes(t,sid){
   if(hasItems(t)&&tAns(t,sid)){const g=grade(t.items,tAns(t,sid));return{...g,auto:true}}
@@ -634,7 +635,7 @@ function noticeText(s,date,cid){
   const a=rec(date,cid,s.id)||sessions(s,date).map(z=>rec(date,z.sess,s.id)).find(Boolean);
   const hs=byDate(S.hw).filter(h=>h.date===date&&(!h.cid||h.cid===cid));
   const ts=byDate(S.tests).filter(t=>t.date===date&&(t.kind||'복습테스트')==='복습테스트'&&(!t.cid||t.cid===cid));
-  const hwL=hs.map(h=>{const r=hwRes(h,s.id);const hx=r&&r.auto?hwFix(h,s.id):null;return r?`${h.title} 완성도 ${r.done}%${r.auto?' / 정답률 '+r.rate+'%'+(hx?(hx.done?' / 오답 완료':` / 오답 미완료(${hx.left}문항 남음)`):''):''}`:`${h.title} 미제출`});
+  const hwL=hs.map(h=>{const r=hwRes(h,s.id);const hx=r&&r.auto?hwFix(h,s.id):null;return r?`${h.title} 완성도 ${r.done}%${r.auto?' / 정답률 '+r.rate+'%'+(r.nb?' / 미응답 '+r.nb+'문항':'')+(hx?(hx.done?' / 오답 완료':` / 오답 미완료(${leftTxt(hx)})`):''):''}`:`${h.title} 미제출`});
   const tL=ts.map(t=>{const r=testRes(t,s.id),tb=testTable(t),o=tb.rs.find(q=>q.id===s.id);const fx=r&&r.auto?fixSt(t,s.id):null;return r&&o?`${t.title} ${r.sc}점${pfTxt(t,r)}${r.auto?(fx?(fx.done?', 오답 완료':`, 오답 미완료(${fx.left}문항 남음)`):', 오답 없음'):''}, 석차 ${o.rank}/${tb.n}, 반평균 ${tb.avgSc}점`:`${t.title} 미응시`});
   const cm=S.notes[date+'_'+s.id]?.comment||'',cn=S.notes[date+'_c_'+cid]||{};
   const hwNew=cn.hw||hs.map(h=>h.title+(h.desc?' ('+h.desc+')':'')).join(' · ');
