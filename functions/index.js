@@ -67,7 +67,7 @@ exports.smsAbsent = onDocumentWritten('att/{id}', async e => {
   await notify(e.params.id, 'abs', a.sid, (nm, sign) => `${nm}학생 ${md(a.date)}일 결석입니다. 확인 부탁드립니다. ${sign}`);
 });
 
-// every minute: no attendance by class start + N minutes -> absent
+// every minute: no attendance by class start + N minutes -> absent (server side)
 exports.autoAbsent = onSchedule({schedule: 'every 1 minutes', timeZone: 'Asia/Seoul'}, async () => {
   const c = await cfg(), lim = +(c.abs ?? 15), now = kst();
   const [cls, studs] = await Promise.all([db.collection('classes').get(), db.collection('students').get()]);
