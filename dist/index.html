@@ -129,7 +129,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='c06146c-1797492601'</script><script src="app.js?v=c06146c-1797492601"></script>
+<script>window.APPV='c000ec4-1797499839'</script><script src="app.js?v=c000ec4-1797499839"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -622,7 +622,7 @@ function vSGr(){
 function vSHw(){
   const s=meS(),x=stats(s),rs=x.hws.map(h=>hwRes(h,s.id)).filter(Boolean),auto=rs.filter(r=>r.auto);
   return `<h2 style="margin-top:0">과제</h2>
-   <div class="kpis"><div class="kpi"><b>${rs.length}/${x.hws.length}</b><span>제출·검사한 과제</span></div><div class="kpi"><b>${pctTxt(x.hw)}</b><span>평균 완성도</span></div><div class="kpi"><b>${pctTxt(avg(auto.map(r=>r.rate)))}</b><span>평균 정답률</span></div><div class="kpi"><b>${topAch(x.achC)}</b><span>성취도</span></div></div>
+   <div class="kpis"><div class="kpi"><b>${rs.length}/${x.hws.length}</b><span>제출·검사한 과제</span></div><div class="kpi"><b>${pctTxt(x.hw)}</b><span>내 평균 완성도</span></div>${(()=>{const L=x.hws.filter(h=>h.cid),v=avg(L.flatMap(h=>studs().filter(q=>forS(h.cid,q)).map(q=>hwRes(h,q.id)).filter(Boolean).map(r=>+r.done||0)));return L.length?`<div class="kpi"><b>${pctTxt(v)}</b><span>반 평균 완성도</span></div>`:''})()}<div class="kpi"><b>${pctTxt(avg(auto.map(r=>r.rate)))}</b><span>평균 정답률</span></div><div class="kpi"><b>${topAch(x.achC)}</b><span>성취도</span></div></div>
    ${x.hws.length?`<div class="list">${x.hws.map(h=>hwRow(h,s,!parent())).join('')}</div>`:'<div class="empty">아직 과제가 없어요.</div>'}`;
 }
 let snbDate='';
@@ -750,7 +750,8 @@ function vSHome(){
   <div class="sec"><h2><span class="n">3</span>테스트 결과</h2>${testCards(s,x)}</div>
   </div>`;
 }
-const hwRow=(h,s,interactive)=>{const r=hwRes(h,s.id),it=hasItems(h);return `<div class="row"><div class="t"><b>${esc(h.title)}</b><small>${md(h.date)} ${esc(cName(h.cid)||'')}${it?' · '+h.items.length+'문항':''}${h.due?' · 마감 '+md(h.due):''}${h.desc?' · '+esc(h.desc):''}${r&&r.memo?' · 선생님 메모: '+esc(r.memo):''}</small>${r?`<div class="meter" style="margin-top:6px"><i style="width:${+r.done||0}%"></i></div>`:''}${r&&r.auto?`<small style="display:block;margin-top:4px">완성도 ${r.done}% · 정답률 ${r.rate}% <span class="note">(정답 ${r.nok} · 오답 ${r.nw} · <span style="color:#2b8fc7">미응답 ${r.nb}</span>)</span></small>`:''}</div>${r?`${hwFixTag(h,s.id)}<span class="tag">완성도 ${esc(r.done)}%</span><span class="tag ${r.ach==='상'?'ok':r.ach==='하'?'no':''}">성취도 ${esc(r.ach||'–')}</span>`:`<span class="tag">${it?'미제출':'검사 전'}</span>`}${it&&interactive?`<button class="btn sm" data-hwans="${h.id}">${r?'채점 결과·수정':'답안 입력'}</button>`:''}${it&&r&&!interactive?`<button class="btn ghost sm" data-hwwrong="${h.id}" data-sid="${s.id}">오답 보기</button>`:''}</div>`};
+const hwCAvg=h=>avg(studs().filter(x=>forS(h.cid,x)).map(x=>hwRes(h,x.id)).filter(Boolean).map(r=>+r.done||0));
+const hwRow=(h,s,interactive)=>{const r=hwRes(h,s.id),it=hasItems(h);return `<div class="row"><div class="t"><b>${esc(h.title)}</b><small>${md(h.date)} ${esc(cName(h.cid)||'')}${it?' · '+h.items.length+'문항':''}${h.due?' · 마감 '+md(h.due):''}${h.desc?' · '+esc(h.desc):''}${r&&r.memo?' · 선생님 메모: '+esc(r.memo):''}</small>${r?`<div class="meter" style="margin-top:6px"><i style="width:${+r.done||0}%"></i></div>`:''}${r&&r.auto?`<small style="display:block;margin-top:4px">완성도 ${r.done}% · 정답률 ${r.rate}% <span class="note">(정답 ${r.nok} · 오답 ${r.nw} · <span style="color:#2b8fc7">미응답 ${r.nb}</span>)</span></small>`:''}${h.cid?`<small style="display:block;margin-top:2px" class="note">${esc(cName(h.cid))} 평균 완성도 ${pctTxt(hwCAvg(h))}</small>`:''}</div>${r?`${hwFixTag(h,s.id)}<span class="tag">완성도 ${esc(r.done)}%</span><span class="tag ${r.ach==='상'?'ok':r.ach==='하'?'no':''}">성취도 ${esc(r.ach||'–')}</span>`:`<span class="tag">${it?'미제출':'검사 전'}</span>`}${it&&interactive?`<button class="btn sm" data-hwans="${h.id}">${r?'채점 결과·수정':'답안 입력'}</button>`:''}${it&&r&&!interactive?`<button class="btn ghost sm" data-hwwrong="${h.id}" data-sid="${s.id}">오답 보기</button>`:''}</div>`};
 function trendSvg(L){const W=320,H=150,l=30,r=14,t=16,b=26,pw=W-l-r,ph=H-t-b,n=L.length,X=i=>l+(n===1?pw/2:i*pw/(n-1)),Y=v=>t+ph*(1-v/100);
   const pts=L.map((o,i)=>[X(i),Y(o.p)]),lab=n<=6?L.map((_,i)=>i):[0,Math.floor((n-1)/2),n-1];
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="성적 변화 그래프" style="width:100%;height:auto;display:block;overflow:visible">
