@@ -1,0 +1,91 @@
+// Automatic attendance SMS (Solapi) and automatic absence.
+// Keys come from functions/.env, written by the GitHub workflow from repository secrets.
+const {onDocumentCreated, onDocumentWritten} = require('firebase-functions/v2/firestore');
+const {onSchedule} = require('firebase-functions/v2/scheduler');
+const {setGlobalOptions, logger} = require('firebase-functions/v2');
+const admin = require('firebase-admin');
+const crypto = require('crypto');
+admin.initializeApp();
+setGlobalOptions({region: 'asia-northeast3', maxInstances: 3});
+const db = admin.firestore();
+
+const KEY = process.env.SOLAPI_KEY || '', SECRET = process.env.SOLAPI_SECRET || '', FROM = (process.env.SMS_FROM || '').replace(/[^0-9]/g, '');
+const DAY = ['일', '월', '화', '수', '목', '금', '토'];
+const pad = n => String(n).padStart(2, '0');
+// Korean local time
+const kst = () => { const d = new Date(Date.now() + 9 * 3600e3); return {date: `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`, min: d.getUTCHours() * 60 + d.getUTCMinutes(), dow: DAY[d.getUTCDay()], hms: `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`}; };
+const md = s => { const [, m, d] = String(s).split('-'); return (+m) + '/' + (+d); };
+const kTime = t => { const [h, m, x] = String(t || '').split(':'); return `${+h}시 ${m}분 ${x || '00'}초`; };
+const mins = t => { const [h, m] = String(t).split(':').map(Number); return h * 60 + (m || 0); };
+const parseSched = t => String(t || '').split(/\n|,/).map(l => l.trim()).map(l => { const m = l.match(/^([일월화수목금토])\s*(\d{1,2}:\d{2})\s*[-~]\s*(\d{1,2}:\d{2})/); return m && {day: m[1], start: m[2].padStart(5, '0'), end: m[3].padStart(5, '0')}; }).filter(Boolean);
+
+async function cfg() { return (await db.doc('config/main').get()).data() || {}; }
+
+async function sendSms(to, text) {
+  to = String(to || '').replace(/[^0-9]/g, '');
+  if (!KEY || !SECRET || !FROM) { logger.warn('SMS keys are not set'); return false; }
+  if (!to) return false;
+  const date = new Date().toISOString(), salt = crypto.randomBytes(16).toString('hex');
+  const signature = crypto.createHmac('sha256', SECRET).update(date + salt).digest('hex');
+  const r = await fetch(process.env.SOLAPI_URL || 'https://api.solapi.com/messages/v4/send', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', Authorization: `HMAC-SHA256 apiKey=${KEY}, date=${date}, salt=${salt}, signature=${signature}`},
+    body: JSON.stringify({message: {to, from: FROM, text}})
+  });
+  if (!r.ok) { logger.error('SMS failed', r.status, await r.text()); return false; }
+  return true;
+}
+
+// send once per (day, class, student, kind)
+async function notify(key, kind, sid, makeText) {
+  const c = await cfg();
+  if (!c.smsAuto) return;
+  const log = db.doc('smslog/' + key + '_' + kind);
+  const ok = await db.runTransaction(async tx => { if ((await tx.get(log)).exists) return false; tx.set(log, {at: kst().date + 'T' + kst().hms, kind, sid}); return true; });
+  if (!ok) return;
+  const [st, pv] = await Promise.all([db.doc('students/' + sid).get(), db.doc('priv/' + sid).get()]);
+  const s = {...(st.data() || {}), ...(pv.data() || {})};
+  if (!s.name) return;
+  const sent = await sendSms(s.phone, makeText(s.name, (c.sign || '').trim()).trim());
+  if (sent) await db.doc('notes/sms_' + key).set({at: kst().date + 'T' + kst().hms, auto: 1, kind});
+  else await log.delete();
+}
+
+// student checked in with the code: 출석 / 지각
+exports.smsCheckin = onDocumentCreated('checkins/{id}', async e => {
+  const v = e.data?.data(); if (!v || !v.sid) return;
+  if (v.status !== '출석' && v.status !== '지각') return;
+  await notify(e.params.id, 'in', v.sid, (nm, sign) => `${nm}학생 ${md(v.date)}일 ${kTime(v.time)} ${v.status}입니다. ${sign}`);
+});
+
+// absence (set by the teacher or automatically)
+exports.smsAbsent = onDocumentWritten('att/{id}', async e => {
+  const a = e.data?.after?.data(), b = e.data?.before?.data();
+  if (!a || a.status !== '결석' || (b && b.status === '결석')) return;
+  if (a.date !== kst().date) return; // only for today, not when fixing past days
+  await notify(e.params.id, 'abs', a.sid, (nm, sign) => `${nm}학생 ${md(a.date)}일 결석입니다. 확인 부탁드립니다. ${sign}`);
+});
+
+// every minute: no attendance by class start + N minutes -> absent
+exports.autoAbsent = onSchedule({schedule: 'every 1 minutes', timeZone: 'Asia/Seoul'}, async () => {
+  const c = await cfg(), lim = +(c.abs ?? 15), now = kst();
+  const [cls, studs] = await Promise.all([db.collection('classes').get(), db.collection('students').get()]);
+  const C = {}; cls.forEach(d => C[d.id] = d.data());
+  const jobs = [];
+  for (const d of studs.docs) {
+    const s = d.data(), sid = d.id;
+    const ses = [];
+    (s.cids || []).forEach(cid => { if (C[cid]) parseSched(C[cid].sched).filter(x => x.day === now.dow).forEach(x => ses.push({sess: cid, ...x})); });
+    parseSched(s.clinic).filter(x => x.day === now.dow).forEach(x => ses.push({sess: 'clinic', ...x}));
+    for (const z of ses) {
+      if (now.min < mins(z.start) + lim || now.min >= mins(z.end)) continue;
+      const k = now.date + '_' + z.sess + '_' + sid;
+      jobs.push((async () => {
+        const [a, ck] = await Promise.all([db.doc('att/' + k).get(), db.doc('checkins/' + k).get()]);
+        if (a.exists || ck.exists) return;
+        await db.doc('att/' + k).set({sid, date: now.date, sess: z.sess, status: '결석', note: '', auto: 1});
+      })());
+    }
+  }
+  await Promise.all(jobs);
+});

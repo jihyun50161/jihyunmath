@@ -1,0 +1,36 @@
+name: Deploy SMS functions
+on:
+  push:
+    branches: [main]
+    paths: ['functions/**', '.github/workflows/functions.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check secrets
+        id: chk
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: if [ -n "$SA" ]; then echo "ok=1" >> "$GITHUB_OUTPUT"; else echo "FIREBASE_SERVICE_ACCOUNT secret is not set; skipping"; fi
+      - if: steps.chk.outputs.ok == '1'
+        name: Write keys
+        env:
+          SOLAPI_KEY: ${{ secrets.SOLAPI_KEY }}
+          SOLAPI_SECRET: ${{ secrets.SOLAPI_SECRET }}
+          SMS_FROM: ${{ secrets.SMS_FROM }}
+        run: |
+          printf 'SOLAPI_KEY=%s\nSOLAPI_SECRET=%s\nSMS_FROM=%s\n' "$SOLAPI_KEY" "$SOLAPI_SECRET" "$SMS_FROM" > functions/.env
+          cd functions && npm install --omit=dev
+      - if: steps.chk.outputs.ok == '1'
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      - if: steps.chk.outputs.ok == '1'
+        run: npx --yes firebase-tools@13 deploy --only functions --project jihyunmath --force --non-interactive
