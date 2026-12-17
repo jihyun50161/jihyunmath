@@ -129,7 +129,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='8d1d1c4-1797500012'</script><script src="app.js?v=8d1d1c4-1797500012"></script>
+<script>window.APPV='066c97d-1797500152'</script><script src="app.js?v=066c97d-1797500152"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -444,10 +444,15 @@ function vAtt(){
 function vAttDay(){
   const code=S.codes[attDate]?.code||'';
   const isToday=attDate===today();
-  const top=`<div class="sec"><h2>${md(attDate)} ${dow(attDate)}요일 출석 비밀번호</h2>
+  let top=`<div class="sec"><h2>${md(attDate)} ${dow(attDate)}요일 출석 비밀번호</h2>
    <div class="bar"><input id="codeIn" class="big" inputmode="numeric" maxlength="6" value="${esc(code)}" placeholder="----"><button class="btn" id="codeSave">저장</button><button class="btn ghost" id="codeRand">새로 만들기</button></div>
-   <p class="note" style="margin:0">학생이 앱에서 이 번호를 입력하면 등원 시각이 기록돼요. 수업 시작 ${lateMin()?lateMin()+'분 후':''}까지는 출석, 그 뒤는 지각이에요.</p></div>`;
+   <p class="note" style="margin:0">학생이 앱에서 이 번호를 입력하면 등원 시각이 기록돼요. 수업 시작 ${lateMin()?lateMin()+'분 후':''}까지는 출석, 그 뒤는 지각이에요. 학생별 번호가 있는 학생은 자기 번호로만 출석해요.</p></div>`;
   const ss=studs().filter(s=>cls==='clinic'?sessions(s,attDate).some(x=>x.sess==='clinic'):inC(s,cls));
+  const own=ss.filter(x=>S.codes['s_'+x.id]?.code).length;
+  const per=ss.length?`<details class="sec" ${own?'':''}><summary><b>학생별 출석 비밀번호</b> <span class="note">${own}/${ss.length}명 설정 · 비워 두면 위의 오늘 번호를 써요</span></summary>
+   <div class="list" style="margin-top:8px">${ss.map(x=>`<div class="row"><div class="t"><b>${esc(x.name)}</b></div><input data-scode="${x.id}" inputmode="numeric" maxlength="6" value="${esc(S.codes['s_'+x.id]?.code||'')}" placeholder="없음" style="width:110px"></div>`).join('')}</div>
+   <div class="bar" style="margin-top:8px"><button type="button" class="btn sm" id="scSave">학생별 번호 저장</button><button type="button" class="btn ghost sm" id="scRand">빈 칸 번호 자동 만들기</button><button type="button" class="btn ghost sm" id="scClear" style="color:var(--bad)">모두 지우기</button></div></details>`:'';
+  top+=per;
   if(!ss.length)return top+`<div class="empty">${cls==='clinic'?'이날 클리닉이 있는 학생이 없어요.':'이 반에 배정된 학생이 없어요.'}</div>`;
   const now=nowMin();
   const rows=ss.map(s=>{
@@ -1418,6 +1423,9 @@ document.addEventListener('click',async e=>{
   if(b.id==='impBtn'){openSheet(`<form class="f" id="impf"><h2 style="margin:0">예전 앱 데이터 가져오기</h2><p class="note" style="margin:0">예전 앱에서 받은 백업 파일(jhyunmath-backup.json)을 고르면 반, 학생, 출결, 테스트, 과제, 알림장 같은 기록을 이 사이트로 옮겨요. 같은 기록은 덮어써요.</p><label>백업 파일<input name="file" type="file" accept=".json,application/json" required></label><div class="bar"><button class="btn" id="impGo">가져오기</button><button type="button" class="btn ghost" data-close>취소</button></div></form>`);
     $('#impf').addEventListener('submit',async ev=>{ev.preventDefault();const fl=new FormData(ev.target).get('file'),bt=$('#impGo');if(!fl||!fl.size)return;bt.disabled=true;try{const data=JSON.parse(await fl.text());const n=await FB.importAll(data,(a,t)=>{bt.textContent=`옮기는 중… ${a}/${t}`});closeSheet();toast(n+'개 기록을 옮겼어요')}catch(err){toast('가져오지 못했어요: '+(err.message||err.code||err));bt.disabled=false;bt.textContent='가져오기'}});return}
   if(b.id==='cfgBtn'){const v={late:'0',miss:'10',...cfg()};form('학원 이름·문자·지각 기준',F.cfg,v,o=>(async()=>{if(o.tid&&!o.tpw){toast('아이디를 바꿀 때는 비밀번호도 함께 적어 주세요');return false}if(o.tpw){if(o.tpw.length<4){toast('비밀번호는 4자 이상으로 해 주세요');return false}try{await FB.changeTeacher(o.tid,o.tpw)}catch(e){toast('강사 계정을 바꾸지 못했어요: '+(e.code==='auth/requires-recent-login'?'다시 로그인한 뒤 해 주세요':(e.message||e.code)));return false}}return save('config/main',{aname:o.aname,sign:o.sign,link:/^https:\/\//.test(o.link||'')?o.link:'',late:+o.late||0,miss:+o.miss||10})})());return}
+  if(b.id==='scRand'){const used=new Set(Object.values(S.codes).map(c=>c.code));document.querySelectorAll('[data-scode]').forEach(i=>{if(!i.value.trim()){let c;do c=String(Math.floor(1000+Math.random()*9000));while(used.has(c));used.add(c);i.value=c}});toast('빈 칸에 번호를 넣었어요. 저장을 눌러 주세요');return}
+  if(b.id==='scClear'){document.querySelectorAll('[data-scode]').forEach(i=>i.value='');toast('칸을 비웠어요. 저장을 눌러 주세요');return}
+  if(b.id==='scSave'){const ws=[];document.querySelectorAll('[data-scode]').forEach(i=>{const sid=i.dataset.scode,v=i.value.trim(),k='codes/s_'+sid,old=S.codes['s_'+sid]?.code||'';if(v===old)return;ws.push([k,v?{code:v,sid}:null])});if(!ws.length){toast('바뀐 번호가 없어요');return}if(await saveMany(ws))toast(`${ws.length}명 번호를 저장했어요`);return}
   if(b.id==='codeSave'||b.id==='codeRand'){const c=b.id==='codeRand'?String(Math.floor(1000+Math.random()*9000)):$('#codeIn').value.trim();if(!c){toast('번호를 입력하세요');return}if(await save('codes/'+attDate,{code:c,date:attDate}))toast('출석 비밀번호 '+c+' 저장');return}
   if(d.attv){attV=d.attv;render();return}
   if(d.atts){attSid=d.atts;render();return}
@@ -1477,7 +1485,7 @@ document.addEventListener('submit',async e=>{
     const id=(cand.find(x=>pw===curPw(x.id,lgRole==='parent'))||{}).id;
     if(!id){m.textContent='비밀번호가 맞지 않아요. 선생님께 확인해 주세요.';return}
     if(id){me=id;role=lgRole;setLS('acad.me',id);setLS('acad.role',role);tab='shome';full()}else $('#lgMsg').textContent='이름이나 비밀번호가 맞지 않아요. 선생님께 확인해 주세요.';return}
-  if(f.id==='ckForm'){e.preventDefault();const s=meS(),td=today(),code=S.codes[td]?.code,inp=$('#ckCode').value.trim();
+  if(f.id==='ckForm'){e.preventDefault();const s=meS(),td=today(),code=S.codes['s_'+s.id]?.code||S.codes[td]?.code,inp=$('#ckCode').value.trim();
     if(!code){toast('오늘 출석 비밀번호가 아직 없어요. 선생님께 말씀드리세요');return}
     if(inp!==code){toast('출석 비밀번호가 맞지 않아요');return}
     const now=nowMin(),z=sessions(s,td).find(x=>!rec(td,x.sess,s.id)&&now<mins(x.end));if(!z)return;
