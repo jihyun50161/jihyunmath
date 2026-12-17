@@ -1,0 +1,25 @@
+name: Static IP for SMS
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  net:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Create network, static IP, NAT and connector
+        run: |
+          set -x
+          P=jihyunmath; R=asia-northeast3
+          gcloud config set project $P
+          gcloud services enable compute.googleapis.com vpcaccess.googleapis.com || true
+          gcloud compute networks describe jhm-net >/dev/null 2>&1 || gcloud compute networks create jhm-net --subnet-mode=custom
+          gcloud compute addresses describe sms-ip --region=$R >/dev/null 2>&1 || gcloud compute addresses create sms-ip --region=$R
+          gcloud compute routers describe sms-router --region=$R >/dev/null 2>&1 || gcloud compute routers create sms-router --network=jhm-net --region=$R
+          gcloud compute routers nats describe sms-nat --router=sms-router --region=$R >/dev/null 2>&1 || gcloud compute routers nats create sms-nat --router=sms-router --region=$R --nat-all-subnet-ip-ranges --nat-external-ip-pool=sms-ip
+          gcloud compute networks vpc-access connectors describe sms-conn --region=$R >/dev/null 2>&1 || gcloud compute networks vpc-access connectors create sms-conn --region=$R --network=jhm-net --range=10.8.0.0/28 --min-instances=2 --max-instances=3 --machine-type=e2-micro
+          echo "STATIC_IP=$(gcloud compute addresses describe sms-ip --region=$R --format='value(address)')"
