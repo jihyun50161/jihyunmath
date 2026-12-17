@@ -129,7 +129,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='e7035c3-1797492186'</script><script src="app.js?v=e7035c3-1797492186"></script>
+<script>window.APPV='6f793bd-1797492454'</script><script src="app.js?v=6f793bd-1797492454"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -965,13 +965,16 @@ function vPlan(ro){
 const pBooks=p=>(p&&Array.isArray(p.books)?p.books:[]).filter(x=>x&&(x.bid||x.rng));
 const pBookTxt=x=>`${esc(S.books[x.bid]?.name||x.name||'교재')}${x.rng?' · '+esc(x.rng):''}`;
 const bookRow=(x={})=>`<div class="bar plb" style="gap:6px;margin:0"><select name="pb" style="flex:1 1 160px"><option value="">교재 선택</option>${booksOf(['교재']).map(b=>`<option value="${b.id}" ${b.id===x.bid?'selected':''}>${esc(b.name)}</option>`).join('')}${x.bid&&!S.books[x.bid]?`<option value="${esc(x.bid)}" selected>${esc(x.name||'지운 교재')}</option>`:''}</select><input name="pr" value="${esc(x.rng||'')}" placeholder="예: 25-40번, p.12~15" style="flex:1 1 160px"></div>`;
+function dayHw(ds,cid){const hs=byDate(S.hw).filter(h=>h.date===ds&&(!h.cid||h.cid===cid));const st=!teacher()&&meS()?{...meS(),id:me,cids:meS().cids||[]}:null;
+  return `<div class="sec" style="margin-top:12px"><h2 style="margin:0 0 6px">오늘의 과제 <span class="note">${hs.length}개</span></h2>${hs.length?`<div class="list">${hs.map(h=>st?hwRow(h,st,true):`<div class="row"><div class="t"><b>${esc(h.title)}</b><small>${hasItems(h)?h.items.length+'문항':''}${h.due?' · 마감 '+md(h.due):''}${h.desc?' · '+esc(h.desc):''}</small></div>${hasItems(h)?`<button type="button" class="btn ghost sm" data-hwst="${h.id}">제출 현황</button>`:''}</div>`).join('')}</div>`:'<p class="note" style="margin:0">이 수업일에 낸 과제가 없어요.</p>'}</div>`}
 function planSheet(ds){const cid=planCid(),k=cid+'_'+ds,p=S.plan[k]||{};
-  if(!teacher()){openSheet(`<h2 style="margin:0 0 12px">${md(ds)} ${dow(ds)} · ${esc(cName(cid))} 진도</h2><div class="list">${[['exp','계획'],['done','수업'],['next','다음']].map(([f,l])=>`<div class="row" style="display:block"><small style="color:${PIC[f][1]};font-weight:700">${l}</small><p style="margin:4px 0 0;white-space:pre-wrap;color:${PIC[f][1]}">${esc(p[f]||'')||'<span class="note">아직 적힌 내용이 없어요</span>'}</p></div>`).join('')}${pBooks(p).length?`<div class="row" style="display:block"><small style="color:#7b3fbf;font-weight:700">사용 교재</small><p style="margin:4px 0 0;color:#7b3fbf">${pBooks(p).map(pBookTxt).join('<br>')}</p></div>`:''}</div><div class="bar" style="margin-top:12px"><button type="button" class="btn ghost" data-close>닫기</button></div>`);return}
+  if(!teacher()){openSheet(`<h2 style="margin:0 0 12px">${md(ds)} ${dow(ds)} · ${esc(cName(cid))} 진도</h2><div class="list">${[['exp','계획'],['done','수업'],['next','다음']].map(([f,l])=>`<div class="row" style="display:block"><small style="color:${PIC[f][1]};font-weight:700">${l}</small><p style="margin:4px 0 0;white-space:pre-wrap;color:${PIC[f][1]}">${esc(p[f]||'')||'<span class="note">아직 적힌 내용이 없어요</span>'}</p></div>`).join('')}${pBooks(p).length?`<div class="row" style="display:block"><small style="color:#7b3fbf;font-weight:700">사용 교재</small><p style="margin:4px 0 0;color:#7b3fbf">${pBooks(p).map(pBookTxt).join('<br>')}</p></div>`:''}</div>${dayHw(ds,cid)}<div class="bar" style="margin-top:12px"><button type="button" class="btn ghost" data-close>닫기</button></div>`);return}
   openSheet(`<form class="f" id="plf"><h2 style="margin:0">${md(ds)} ${dow(ds)} · ${esc(cName(cid))} 진도</h2>
    <label><span style="color:${PIC.exp[1]};font-weight:700">계획 (예상 진도)</span><textarea name="exp" rows="2" placeholder="예: 연립방정식 활용 (거리·속력)">${esc(p.exp||'')}</textarea></label>
    <label><span style="color:${PIC.done[1]};font-weight:700">수업 (수업 진도)</span><textarea name="done" rows="2" placeholder="실제로 나간 진도">${esc(p.done||'')}</textarea></label>
    <label><span style="color:${PIC.next[1]};font-weight:700">다음 (다음 진도)</span><textarea name="next" rows="2" placeholder="다음 수업에 나갈 진도">${esc(p.next||'')}</textarea></label>
    <div style="display:grid;gap:6px"><span style="color:#7b3fbf;font-weight:700">사용 교재 · 진도 나간 문항 번호 / 페이지</span><div id="plBooks" style="display:grid;gap:6px">${(pBooks(p).length?pBooks(p):[{}]).map(bookRow).join('')}</div><button type="button" class="btn ghost sm" id="plBookAdd" style="justify-self:start">+ 교재 추가</button></div>
+   ${dayHw(ds,cid)}
    <div class="bar"><button class="btn">저장</button><button type="button" class="btn ghost" data-close>취소</button>${S.plan[k]?'<button type="button" class="btn ghost" id="plDel" style="color:var(--bad);margin-left:auto">지우기</button>':''}</div></form>`);
   $('#plDel')?.addEventListener('click',async()=>{await del('plan/'+k);closeSheet();toast('지웠어요')});
   $('#plBookAdd').addEventListener('click',()=>{$('#plBooks').insertAdjacentHTML('beforeend',bookRow())});
