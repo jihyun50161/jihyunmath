@@ -129,7 +129,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='3dd90c3-1797501684'</script><script src="app.js?v=3dd90c3-1797501684"></script>
+<script>window.APPV='7024d0b-1797501847'</script><script src="app.js?v=7024d0b-1797501847"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -695,7 +695,7 @@ function noticeText(s,date,cid){
   const hwNew=cn.hw||hs.map(h=>h.title+(h.desc?' ('+h.desc+')':'')).join(' · ');
   return [`안녕하세요 ${cfg().aname||'다원수학'}입니다.`,`${cName(cid)} ${s.name}학생 ${ymdK(date)} 알림장입니다.`,'',
    `출결: ${a?a.status+(a.time?' (등원 '+kTime(a.time)+')':'')+(a.note?' · 사유: '+a.note:''):'기록 없음'}`,
-   `진도: ${cn.prog||''}`,`과제: ${hwNew}`,
+   `진도: ${cn.prog||planProg(cid,date)}`,`과제: ${hwNew}`,
    `과제완성도: ${hwL.join(' · ')||'오늘 검사한 과제 없음'}`,
    `복습테스트: ${tL.join(' · ')||'오늘 본 테스트 없음'}`,...(cm?['',cm]:[]),'',`학생 관리 페이지: ${cfg().link||APPURL}`,'','감사합니다.'].join('\n');
 }
@@ -706,9 +706,9 @@ function vNotice(){
   const saved=byDate(S.notices).filter(n=>n.date===attDate&&n.cid===cls&&S.students[n.sid]).sort((a,b)=>(S.students[a.sid].name||'').localeCompare(S.students[b.sid].name||''));
   const cn=S.notes[attDate+'_c_'+cls]||{},hwAuto=byDate(S.hw).filter(h=>h.date===attDate&&(!h.cid||h.cid===cls)).map(h=>h.title+(h.desc?' ('+h.desc+')':'')).join(' · ');
   return `<div class="sec"><h2>${esc(cName(cls))} ${md(attDate)} 수업 내용</h2><div class="f">
-   <label>진도<input data-cnote="prog" value="${esc(cn.prog||'')}" placeholder="예: 연립방정식의 활용 (거리·속력·시간)"></label>
-   <label>과제<input data-cnote="hw" value="${esc(cn.hw||'')}" placeholder="${esc(hwAuto||'예: 쎈 B단계 p.84~91')}"></label>
-   <p class="note" style="margin:0">반 학생 모두의 알림장에 들어가요. 과제 칸을 비우면 과제 탭에 이 날짜로 입력한 과제가 자동으로 들어가요.</p></div></div>
+   <label>진도<input id="cnProg" data-cnote="prog" value="${esc(cn.prog||planProg(cls,attDate))}" placeholder="예: 연립방정식의 활용 (거리·속력·시간)"></label>
+   <label>과제<input id="cnHw" data-cnote="hw" value="${esc(cn.hw||hwAuto)}" placeholder="예: 쎈 B단계 p.84~91"></label>
+   <div class="bar" style="margin:0"><button type="button" class="btn sm" id="cnSave">저장</button><span class="note">진도는 진도표의 수업 진도(없으면 계획)와 사용 교재, 과제는 이 날짜의 과제가 자동으로 들어가요. 고친 뒤 저장하면 반 학생 모두의 알림장에 들어가요.</span></div></div></div>
   <p class="note">보낼 학생을 체크하고, 이름을 누르면 개별 코멘트를 적을 수 있어요. 코멘트는 칸을 벗어나면 저장돼요.</p>
    <div class="bar"><button class="btn ghost sm" id="nAll">${all?'모두 해제':'모두 선택'}</button><span class="grow"></span><button class="btn" id="nSend">알림장 문자 만들기 (${ss.filter(s=>nSel[s.id]).length}명)</button></div>
    <div class="list">${ss.map(s=>{const cm=S.notes[attDate+'_'+s.id]?.comment||'';return `<div class="row"><input type="checkbox" data-nsel="${s.id}" ${nSel[s.id]?'checked':''} aria-label="${esc(s.name)} 선택" style="width:24px;min-height:24px;flex:none"><button class="t" data-nopen="${s.id}" style="text-align:left;background:none;border:0;color:inherit;font:inherit;cursor:pointer;padding:6px 0"><b>${esc(s.name)}</b><small>${cm?'코멘트: '+esc(cm.slice(0,40)):'눌러서 코멘트 입력'}</small></button>
@@ -1011,14 +1011,16 @@ function vPlan(ro){
   for(let d=1;d<=days;d++){const ds=planM+'-'+pad(d),p=P(ds),cl=days2.has(dow(ds)),w=new Date(Y,M-1,d).getDay();
     cells.push(`<button type="button" data-plan="${ds}" style="all:unset;box-sizing:border-box;cursor:pointer;min-height:84px;padding:4px;border:1px solid ${ds===td?'var(--blue2)':'var(--line)'};border-radius:8px;background:${cl?'var(--card)':'var(--bg)'};display:flex;flex-direction:column;gap:2px;overflow:hidden;min-width:0">
      <span style="font-size:12px;font-weight:700;color:${w===0?'var(--bad)':w===6?'var(--blue2)':'var(--ink)'}">${d}${cl?' <span style="color:var(--blue2);font-size:9px;vertical-align:2px" aria-label="수업일">●</span>':''}</span>
-     ${p?['exp','done','next'].filter(k=>p[k]).map(k=>`<span style="font-size:10.5px;line-height:1.3;color:${PIC[k][1]};display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-all">${pIcon(k,11)} ${esc(p[k])}</span>`).join('')+pBooks(p).map(x=>`<span style="font-size:10.5px;line-height:1.3;color:#7b3fbf;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">📖 ${pBookTxt(x)}</span>`).join(''):''}</button>`)}
+     ${p?['exp','done','next'].filter(k=>p[k]).map(k=>`<span style="font-size:10.5px;line-height:1.3;color:${PIC[k][1]};display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-all">${pIcon(k,11)} ${esc(p[k])}</span>`).join('')+pBooks(p).map(x=>`<span style="font-size:10.5px;line-height:1.3;color:#7b3fbf;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">${bookIco()} ${pBookTxt(x)}</span>`).join(''):''}</button>`)}
   const L=Object.values(S.plan).filter(p=>p.cid===cid&&(p.date||'').startsWith(planM)).sort((a,b)=>a.date.localeCompare(b.date));
   const mv=n=>{const d=new Date(Y,M-1+n,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
   return `${ro?`<h2 style="margin:0 0 8px">진도표</h2>${my.length>1?`<div class="pills">${my.map(c=>`<button type="button" class="pill ${c===cid?'on':''}" data-spcls="${c}">${esc(cName(c))}</button>`).join('')}</div>`:''}`:''}<div class="sec"><div class="bar" style="margin-bottom:8px"><button type="button" class="btn ghost sm" data-planm="${mv(-1)}" aria-label="이전 달">‹</button><h2 class="grow" style="margin:0;text-align:center">${Y}년 ${M}월 · ${esc(c.name)}</h2><button type="button" class="btn ghost sm" data-planm="${mv(1)}" aria-label="다음 달">›</button>${planM!==td.slice(0,7)?`<button type="button" class="btn ghost sm" data-planm="${td.slice(0,7)}">오늘</button>`:''}<input type="date" data-pjump="1" aria-label="날짜로 이동" title="날짜로 이동" value="" style="width:auto;min-height:36px"></div>
    <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px">${DAY.map((x,i)=>`<div style="text-align:center;font-size:12px;font-weight:700;color:${i===0?'var(--bad)':i===6?'var(--blue2)':'var(--mute)'}">${x}</div>`).join('')}${cells.join('')}</div>
-   <p class="note" style="margin:8px 0 0">${ro?'날짜를 누르면 그날의 진도를 자세히 볼 수 있어요.':'날짜를 누르면 예상 진도, 수업 진도, 다음 진도를 적을 수 있어요.'} ${pIcon('exp')} 예상 진도 · ${pIcon('done')} 수업 진도 · ${pIcon('next')} 다음 진도 · <span style="color:#7b3fbf">📖 사용 교재</span>. 파란 점(●)이 있는 날은 시간표상 수업일이에요.</p></div>
+   <p class="note" style="margin:8px 0 0">${ro?'날짜를 누르면 그날의 진도를 자세히 볼 수 있어요.':'날짜를 누르면 예상 진도, 수업 진도, 다음 진도를 적을 수 있어요.'} ${pIcon('exp')} 예상 진도 · ${pIcon('done')} 수업 진도 · ${pIcon('next')} 다음 진도 · <span style="color:#7b3fbf">${bookIco()} 사용 교재</span>. 파란 점(●)이 있는 날은 시간표상 수업일이에요.</p></div>
    <div class="sec"><h2>${M}월 진도 목록 <span class="note">${L.length}일</span></h2>${L.length?`<div class="list">${L.map(p=>`<button type="button" class="row" data-plan="${p.date}" style="width:100%;text-align:left;cursor:pointer;font:inherit;color:inherit;border:0;display:block"><b>${md(p.date)} ${dow(p.date)}</b>${['exp','done','next'].filter(f=>p[f]).map(f=>`<br><small style="color:${PIC[f][1]}"><b>${{exp:'계획',done:'수업',next:'다음'}[f]}</b> ${esc(p[f])}</small>`).join('')}${pBooks(p).map(x=>`<br><small style="color:#7b3fbf"><b>교재</b> ${pBookTxt(x)}</small>`).join('')}</button>`).join('')}</div>`:'<p class="note">이번 달에 적은 진도가 없어요.</p>'}</div>`;
 }
+const bookIco=(sz=12)=>`<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="#7b3fbf" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-1px;flex:none"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg>`;
+const planProg=(cid,d)=>{const p=S.plan[cid+'_'+d];if(!p)return '';return [p.done||p.exp||'',...pBooks(p).map(x=>(S.books[x.bid]?.name||x.name||'교재')+(x.rng?' '+x.rng:''))].filter(Boolean).join(' / ')};
 const pBooks=p=>(p&&Array.isArray(p.books)?p.books:[]).filter(x=>x&&(x.bid||x.rng));
 const pBookTxt=x=>`${esc(S.books[x.bid]?.name||x.name||'교재')}${x.rng?' · '+esc(x.rng):''}`;
 const bookRow=(x={})=>`<div class="bar plb" style="gap:6px;margin:0"><select name="pb" style="flex:1 1 160px"><option value="">교재 선택</option>${booksOf(['교재']).map(b=>`<option value="${b.id}" ${b.id===x.bid?'selected':''}>${esc(b.name)}</option>`).join('')}${x.bid&&!S.books[x.bid]?`<option value="${esc(x.bid)}" selected>${esc(x.name||'지운 교재')}</option>`:''}</select><input name="pr" value="${esc(x.rng||'')}" placeholder="예: 25-40번, p.12~15" style="flex:1 1 160px"></div>`;
@@ -1447,6 +1449,7 @@ document.addEventListener('click',async e=>{
   if(b.id==='scRand'){const used=new Set([...Object.values(S.codes).map(c=>c.code),...Object.entries(S.priv).filter(([k])=>k.startsWith('sc_')).map(([,v])=>v.code)]);document.querySelectorAll('[data-scode]').forEach(i=>{if(!i.value.trim()){let c;do c=String(Math.floor(1000+Math.random()*9000));while(used.has(c));used.add(c);i.value=c}});toast('빈 칸에 번호를 넣었어요. 저장을 눌러 주세요');return}
   if(b.id==='scClear'){document.querySelectorAll('[data-scode]').forEach(i=>i.value='');toast('칸을 비웠어요. 저장을 눌러 주세요');return}
   if(b.id==='scSave'){const ws=[];for(const i of document.querySelectorAll('[data-scode]')){const sid=i.dataset.scode,v=i.value.trim(),old=S.priv['sc_'+sid]?.code||'';if(v===old)continue;ws.push(['priv/sc_'+sid,v?{code:v,sid}:null],['codes/s_'+sid,v?{h:await scHash(sid,v),sid}:null])}if(!ws.length){toast('바뀐 번호가 없어요');return}if(await saveMany(ws))toast(`${ws.length/2}명 번호를 저장했어요`);return}
+  if(b.id==='cnSave'){const k=attDate+'_c_'+cls;if(await save('notes/'+k,{...(S.notes[k]||{}),cid:cls,date:attDate,prog:$('#cnProg').value.trim(),hw:$('#cnHw').value.trim()})){toast('저장했어요');if(nOut)setTimeout(()=>{nOut=nOut.map(o=>({...o,text:noticeText({id:o.id,...S.students[o.id],cids:S.students[o.id].cids||[]},attDate,cls)}));render()},400)}return}
   if(b.id==='codeSave'||b.id==='codeRand'){const c=b.id==='codeRand'?String(Math.floor(1000+Math.random()*9000)):$('#codeIn').value.trim();if(!c){toast('번호를 입력하세요');return}if(await save('codes/'+attDate,{code:c,date:attDate}))toast('출석 비밀번호 '+c+' 저장');return}
   if(d.rsave){const i=document.querySelector(`[data-reason="${d.rsave}"]`),k=aKey(attDate,cls,d.rsave);if(i&&S.att[k]){i.blur();if(await save('att/'+k,{...S.att[k],note:i.value.trim()}))toast('결석 사유를 저장했어요')}return}
   if(d.hwview){hwView(d.hwview,d.sid);return}
