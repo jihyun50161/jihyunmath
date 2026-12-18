@@ -32,12 +32,19 @@ service cloud.firestore {
         && request.resource.data.sid == resource.data.sid && request.resource.data.tid == resource.data.tid;
     }
 
+    // Student check-ins: a student may record one check-in; only teachers correct or erase it.
+    match /checkins/{id} {
+      allow read: if signed();
+      allow create: if signed() && !exists(/databases/$(database)/documents/checkins/$(id));
+      allow update, delete: if admin();
+    }
+
     // App data: everyone who opens the site can read; teachers change everything;
     // students and parents may only write their own kinds of records.
     match /{col}/{id} {
       allow read: if signed() && !(col in ['admins', 'meta', 'priv', 'cons']);
       allow write: if !(col in ['admins', 'meta', 'priv', 'cons']) && (admin() ||
-        (signed() && col in ['checks', 'checkins', 'pw', 'hwsub', 'qna', 'vreq', 'watch']));
+        (signed() && col in ['checks', 'pw', 'hwsub', 'qna', 'vreq', 'watch']));
     }
   }
 }
