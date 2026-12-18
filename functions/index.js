@@ -65,14 +65,16 @@ exports.smsAbsent = onDocumentWritten('att/{id}', async e => {
   if (!a || a.status !== '결석' || (b && b.status === '결석')) return;
   if (!a.auto) return; // absences set by the teacher are sent only when the teacher chooses to
   if (a.date !== kst().date) return; // only for today, not when fixing past days
+  if ((await db.doc('plan/' + a.sess + '_' + a.date).get()).data()?.off) return; // 휴강
   await notify(e.params.id, 'abs', a.sid, (nm, sign) => `${nm}학생 ${md(a.date)}일 결석입니다. 확인 부탁드립니다. ${sign}`);
 });
 
 // every minute: no attendance by class start + N minutes -> absent (server side)
 exports.autoAbsent = onSchedule({schedule: 'every 1 minutes', timeZone: 'Asia/Seoul'}, async () => {
   const c = await cfg(), lim = +(c.abs ?? 15), now = kst();
-  const [cls, studs] = await Promise.all([db.collection('classes').get(), db.collection('students').get()]);
+  const [cls, studs, plans] = await Promise.all([db.collection('classes').get(), db.collection('students').get(), db.collection('plan').where('date', '==', now.date).get()]);
   const C = {}; cls.forEach(d => C[d.id] = d.data());
+  plans.forEach(d => { const p = d.data(); if (p.off && C[p.cid]) delete C[p.cid]; }); // 휴강: no session today
   const jobs = [];
   for (const d of studs.docs) {
     const s = d.data(), sid = d.id;
