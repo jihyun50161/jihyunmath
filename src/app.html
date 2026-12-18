@@ -123,7 +123,13 @@ const canSeeM=(m,s)=>m.lec?((m.cids||[]).some(c=>s.cids.includes(c))||(m.sids||[
 /* ---------- grading ---------- */
 const plain=v=>String(v??'').replace(/[❶-❿]/g,c=>String(c.charCodeAt(0)-0x2775)).replace(/[➀-➉]/g,c=>String(c.charCodeAt(0)-0x277F)).normalize('NFKC').replace(/[～〜]/g,'~');
 const plainAns=v=>{const t=plain(v).trim();return t.split('|').map(x=>{x=x.trim();return /^[-+]?\d+(\.\d+)?$/.test(x)?String(+x):x}).join('|')};
-const norm=v=>{const t=plain(v).replace(/\s+/g,'').toLowerCase();return /^[-+]?\d+(\.\d+)?$/.test(t)?String(+t):t};
+// one answer: numbers as numbers, fractions written as 10/3 (also \frac{10}{3}, {10}over{3}, 3분의10) as a/b
+const canon1=t=>{t=t.replace(/^\\d?frac\{([^{}]*)\}\{([^{}]*)\}$/,'$1/$2').replace(/^\{?([^{}]+?)\}?over\{?([^{}]+?)\}?$/,'$1/$2').replace(/^\(([^()]+)\)\/\(([^()]+)\)$/,'$1/$2').replace(/^(\d+)분의(\d+)$/,'$2/$1');
+  if(/^[-+]?\d+(\.\d+)?$/.test(t))return String(+t);const m=t.match(/^([-+]?)(\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)$/);return m?(m[1]==='-'?'-':'')+(+m[2])+'/'+(+m[3]):t};
+// several answers in one box are separated by commas; their order does not matter
+const norm=v=>{const t=plain(v).replace(/\s+/g,'').toLowerCase();return t.includes(',')?t.split(',').map(canon1).filter(Boolean).sort().join(','):canon1(t)};
+// shows a/b as a stacked fraction under the answer box
+const fracHtml=v=>{const t=String(v??'').trim();if(!t.includes('/'))return '';return t.split(',').map(x=>{const m=x.trim().match(/^([-+]?)([^/]+)\/(.+)$/);return m?`${m[1]==='-'?'−':''}<span style="display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1.15;margin:0 2px"><span>${esc(m[2].trim())}</span><span style="border-top:1.5px solid currentColor;padding:0 2px">${esc(m[3].trim())}</span></span>`:esc(x.trim())}).join('<span style="margin:0 3px">,</span>')};
 const PLN=/[①-⑳❶-❿➀-➉０-９]/;
 const isOk=(it,a)=>norm(a)!==''&&String(it.ans??'').split('|').some(x=>norm(x)!==''&&norm(x)===norm(a));
 function grade(items,answers){
@@ -506,10 +512,10 @@ function ansForm(box,h,init,o){let cur=init?[...init]:null,edit=!cur,arm=0;
    box.innerHTML=`<form class="f" id="gaf"><h2 style="margin:0">${esc(h.title)} ${edit?'답안 입력':'채점 결과'}</h2>
     ${!edit&&g?`<div class="sec" style="margin:0;padding:10px 12px">${o.sum(g)}</div>`:`<p class="note" style="margin:0">${o.note}</p>`}
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px">${h.items.map((it,i)=>{const v=cur?String(cur[i]??''):'',f1=o.first?.(),st=!edit&&cur?(norm(v)===''?2:isOk(it,v)?(f1&&!isOk(it,f1[i])?3:1):-1):0,c=st===3?'#111':st===2?'#2b8fc7':st>0?'var(--ok)':st<0?'var(--acc)':'';
-     return `<label style="display:grid;gap:2px;font-size:13px;color:${c||'var(--mute)'}"><span style="display:flex;justify-content:space-between">${esc(it.no||i+1)}번${st===2?'<b style="font-size:12px">미응답</b>':st===3?'<b style="font-size:15px" title="오답 수정 완료">▲</b>':st?`<b style="font-size:15px">${st>0?'○':'✕'}</b>`:''}</span><input name="q${i}" value="${esc(v)}" autocomplete="off" ${edit||o.canEdit?'':'disabled'} data-gst="${st}" style="${st===2||!v?SKY:st===3?'border:2px solid #111;background:#f1f3f4;color:#111;font-weight:700;opacity:1':st?`border:2px solid ${c};background:${st>0?'#e8f5ec':'#fdecea'};color:${c};font-weight:700;opacity:1`:''}"></label>`}).join('')}</div>
+     return `<label style="display:grid;gap:2px;font-size:13px;color:${c||'var(--mute)'}"><span style="display:flex;justify-content:space-between">${esc(it.no||i+1)}번${st===2?'<b style="font-size:12px">미응답</b>':st===3?'<b style="font-size:15px" title="오답 수정 완료">▲</b>':st?`<b style="font-size:15px">${st>0?'○':'✕'}</b>`:''}</span><input name="q${i}" value="${esc(v)}" autocomplete="off" ${edit||o.canEdit?'':'disabled'} data-gst="${st}" style="${st===2||!v?SKY:st===3?'border:2px solid #111;background:#f1f3f4;color:#111;font-weight:700;opacity:1':st?`border:2px solid ${c};background:${st>0?'#e8f5ec':'#fdecea'};color:${c};font-weight:700;opacity:1`:''}"><span data-fx style="min-height:0;font-size:14px;color:var(--ink);text-align:center">${fracHtml(v)}</span></label>`}).join('')}</div>
     <div class="bar">${edit?`<button class="btn" id="gaBtn">제출하고 채점하기</button>`:o.canEdit?`<button class="btn" id="gaBtn">수정</button>`:''}<button type="button" class="btn ghost" data-close>닫기</button></div></form>`;
    const f=box.querySelector('#gaf');
-   f.addEventListener('input',e=>{const x=e.target;if(!x.dataset.gst)return;const b=x.closest('label').querySelector('b');
+   f.addEventListener('input',e=>{const x=e.target;if(!x.dataset.gst)return;const fx=x.closest('label').querySelector('[data-fx]');if(fx)fx.innerHTML=fracHtml(x.value);const b=x.closest('label').querySelector('b');
      if(!x.value.trim()){x.style.cssText=SKY;if(b)b.textContent=x.dataset.gst==='0'?'':'미응답';return}
      if(x.dataset.gst!=='0'){x.style.cssText='border:2px solid var(--blue);color:var(--ink)';if(b)b.textContent='✎'}else x.style.cssText=''});
    f.addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(f),answers=h.items.map((_,i)=>plainAns(fd.get('q'+i)||''));
@@ -519,14 +525,14 @@ function ansForm(box,h,init,o){let cur=init?[...init]:null,edit=!cur,arm=0;
 function tAnswer(id){const t=S.tests[id]&&{...S.tests[id],id};if(!t||!hasItems(t)||!me)return;const sub=S.tsub?.[id+'_'+me],first=tAns(t,me);
   if(!first&&t.due&&nowDT()>t.due){toast('제출 기한이 지났어요');return}
   openSheet('<div id="gaBox"></div>');let fixed=!!sub?.fix,fa=first;
-  ansForm($('#gaBox'),t,sub?.fix||first,{first:()=>fa,note:`${t.items.length}문항${t.due?' · 기한 '+kDT(t.due):''} · 제출하면 바로 채점돼요. 맞은 답은 초록색, 틀린 답은 빨간색으로 보여요.`,warnBlank:1,canEdit:true,
+  ansForm($('#gaBox'),t,sub?.fix||first,{first:()=>fa,note:`${t.items.length}문항${t.due?' · 기한 '+kDT(t.due):''} · 제출하면 바로 채점돼요. 맞은 답은 초록색, 틀린 답은 빨간색으로 보여요. 분수는 10/3처럼, 답이 여러 개면 2,5처럼 쉼표로 적어요.`,warnBlank:1,canEdit:true,
    sum:g=>{const f=grade(t.items,fa||[]);return `<b>점수 ${f.sc}/${f.mx}점</b> ${pfTag(t,f)} <span class="note">· 처음 제출 ${f.ok}/${f.n}문항 정답</span>${g.wrong.length===0&&fa&&grade(t.items,fa).wrong.length?'<div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--ok);color:#fff;font-weight:800;font-size:16px">✓ 오답 완료 · 틀린 문항을 모두 고쳤어요</div>':''}${fixed?`<br><span class="note">수정한 답 기준 ${g.ok}/${g.n}문항 정답 · 점수는 처음 제출한 결과로 남아요</span>`:g.wrong.length?'<br><span class="note">틀린 답을 칸에서 바로 고치고 아래 "수정"을 누르면 저장돼요. 점수는 처음 제출한 결과로 남아요.</span>':''}`},
    save:async(answers,isFirst)=>{if(isFirst){if(t.due&&nowDT()>t.due){toast('제출 기한이 지났어요');return false}const ok=await save('tsub/'+id+'_'+me,{tid:id,sid:me,answers,at:today()+'T'+nowHMS()});if(ok)fa=answers;return ok}
      const cur=S.tsub?.[id+'_'+me]||(fa&&{tid:id,sid:me,answers:fa});if(!cur)return false;const ok=await save('tsub/'+id+'_'+me,{...cur,fix:answers,fixAt:today()+'T'+nowHMS()});if(ok)fixed=true;return ok},
    toast:(g,isFirst)=>isFirst?`채점 완료 · ${g.sc}/${g.mx}점${pfTxt(t,g)}`:g.wrong.length?`다시 채점했어요 · ${g.ok}/${g.n}문항 정답`:'오답 완료! 틀린 문항을 모두 고쳤어요'})}
 function hwAnswer(id){const h=S.hw[id]&&{...S.hw[id],id};if(!h||!me)return;const sub=S.hwsub[id+'_'+me];let f0=sub?(sub.first||sub.answers):null;
   openSheet('<div id="gaBox"></div>');
-  ansForm($('#gaBox'),h,sub?.answers||null,{first:()=>f0,note:`${h.items.length}문항 · 모르는 문항은 비워 두세요. 제출하면 바로 채점돼요. 맞은 답은 초록색, 틀린 답은 빨간색으로 보여요.`,canEdit:true,
+  ansForm($('#gaBox'),h,sub?.answers||null,{first:()=>f0,note:`${h.items.length}문항 · 모르는 문항은 비워 두세요. 제출하면 바로 채점돼요. 맞은 답은 초록색, 틀린 답은 빨간색으로 보여요. 분수는 10/3처럼, 답이 여러 개면 2,5처럼 쉼표로 적어요.`,canEdit:true,
    sum:g=>(!g.wrong.length&&f0&&grade(h.items,f0).wrong.length?'<div style="margin-bottom:8px;padding:8px 10px;border-radius:10px;background:var(--ok);color:#fff;font-weight:800;font-size:16px">✓ 오답 완료 · 틀린 문항을 모두 고쳤어요</div>':'')+`<b>완성도 ${g.n?Math.round(g.ans/g.n*100):0}%</b> · <b>정답률 ${g.n?Math.round(g.ok/g.n*100):0}%</b> <span class="note">· 정답 ${g.ok} · 오답 ${g.wrong.length-(g.n-g.ans)} · <span style="color:#2b8fc7">미응답 ${g.n-g.ans}</span>${g.wrong.length?' · 틀린 답을 칸에서 바로 고치고 아래 "수정"을 누르면 저장돼요':''}</span>`,
    save:async answers=>{const ok=await save('hwsub/'+id+'_'+me,{hid:id,sid:me,answers,blank:blankNos(h.items,answers),first:f0||answers,at:today()+'T'+nowHMS()});if(ok&&!f0)f0=answers;return ok},
    toast:g=>!g.wrong.length&&f0&&grade(h.items,f0).wrong.length?'오답 완료! 틀린 문항을 모두 고쳤어요':`채점 완료 · ${g.ok}/${g.n}문항 정답`})}
