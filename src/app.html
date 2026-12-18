@@ -721,7 +721,7 @@ function vSHome(){
   // 2 오늘의 과제
   const hwT=x.hws.filter(h=>h.date===td),todo=x.hws.filter(h=>h.date!==td&&hasItems(h)&&!S.hwsub[h.id+'_'+s.id]).slice(0,5),hwShow=hwT.length||todo.length?[...hwT,...todo]:x.hws.slice(0,2);
   return `${parent()?'':`<div class="chk"><h2>오늘 출석 체크</h2>
-   ${open?`<p class="note" style="margin:0 0 10px">${esc(open.name)} ${hm(open.start)} 시작 · 선생님이 알려준 출석 비밀번호를 입력하세요</p><form class="bar" id="ckForm" style="margin:0"><input id="ckCode" class="big" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="----"><button class="btn">출석하기</button></form>`:`<p class="note" style="margin:0">${se.length?'오늘 체크할 수업이 더 없어요.':'오늘은 수업이 없어요.'}</p>`}
+   ${open?`<p class="note" style="margin:0 0 10px">${esc(open.name)} ${hm(open.start)} 시작 · 선생님이 알려준 출석 비밀번호를 입력하세요</p><form class="bar" id="ckForm" style="margin:0"><input id="ckCode" class="big" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="----"><button class="btn">출석하기</button></form>`:`<p class="note" style="margin:0">${se.length?'오늘 체크할 수업이 더 없어요.':(s.cids||[]).some(c=>isOff(c,td))?`오늘 ${esc((s.cids||[]).filter(c=>isOff(c,td)).map(cName).join(', '))} 수업은 휴강이에요.`:'오늘은 수업이 없어요.'}</p>`}
    ${done.map(({z,r})=>`<p style="margin:8px 0 0">${esc(z.name)} · <b>${esc(r.status)}</b>${r.time?' · 등원 '+esc(kTime(r.time)):''}</p>`).join('')}</div>`}<div class="cols">
   <div class="sec"><h2><span class="n">1</span>시간표</h2><div class="sched">${sched.map(c=>`<div><b>${esc(c.name)}</b><span>${c.list.map(z=>z.day+' '+hm(z.start)+'–'+hm(z.end)).join(' / ')||'미정'}</span></div>`).join('')||'<p class="note">시간표가 아직 없어요.</p>'}</div></div>
   <div class="sec"><h2><span class="n">2</span>${hwT.length?'오늘의 과제':'최근 과제'}</h2>${hwShow.length?`<div class="list">${hwShow.map(h=>hwRow(h,s,!parent())).join('')}</div>`:'<p class="note">오늘 과제가 아직 없어요. 수업이 끝나면 선생님이 올려요.</p>'}${x.hws.filter(h=>!hwShow.includes(h)).length?`<details style="margin-top:10px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">지난 과제 모두 보기 (${x.hws.filter(h=>!hwShow.includes(h)).length})</summary><div class="list">${x.hws.filter(h=>!hwShow.includes(h)).map(h=>hwRow(h,s,!parent())).join('')}</div></details>`:''}</div>
@@ -1549,7 +1549,7 @@ document.addEventListener('submit',async e=>{
   if(f.id==='ckForm'){e.preventDefault();const s=meS(),td=today(),sc=S.codes['s_'+s.id],code=sc?.h||S.codes[td]?.code,inp=$('#ckCode').value.trim();
     if(!code){toast('오늘 출석 비밀번호가 아직 없어요. 선생님께 말씀드리세요');return}
     if(sc?.h?(await scHash(s.id,inp))!==sc.h:inp!==code){toast('출석 비밀번호가 맞지 않아요');return}
-    const now=nowMin(),z=sessions(s,td).find(x=>!rec(td,x.sess,s.id)&&now<mins(x.end));if(!z)return;
+    const now=nowMin(),ses=sessions(s,td),z=ses.find(x=>!rec(td,x.sess,s.id)&&now<mins(x.end));if(!z){const off=(s.cids||[]).filter(c=>isOff(c,td)).map(cName);toast(off.length&&!ses.length?`오늘 ${off.join(', ')} 수업은 휴강이에요`:ses.length&&ses.every(x=>rec(td,x.sess,s.id))?'오늘 수업은 이미 출결 처리됐어요':'지금 출석할 수 있는 수업이 없어요');return}
     const t=nowHMS(),st=now<=mins(z.start)+lateMin()?'출석':'지각';
     if(await save('checkins/'+aKey(td,z.sess,s.id),{sid:s.id,date:td,sess:z.sess,time:t,status:st})){toast(st+' 처리됐어요 · '+kTime(t));$('#ckCode')?.blur();setTimeout(render,80)}return}
   if(f.id==='pwForm'){e.preventDefault();const m=$('#pwMsg'),a=$('#pw0').value.trim(),b1=$('#pw1').value.trim(),b2=$('#pw2').value.trim();
@@ -1561,7 +1561,7 @@ document.addEventListener('submit',async e=>{
 setInterval(()=>{if(teacher()&&tab==='att')render()},60000);
 // auto absence: no check-in by class start + absMin minutes (runs while a teacher screen is open)
 // records of a deleted class, and automatic absences of a student who has left that class, are removed
-async function attClean(){const ws=[];for(const c of ['att','checkins'])for(const [k,v] of Object.entries(S[c]||{})){if(!v||!v.sess||v.sess==='clinic')continue;const st=S.students[v.sid];
+async function attClean(){const ws=[];for(const c of ['att','checkins'])for(const [k,v] of Object.entries(S[c]||{})){if(c==='checkins'&&v&&!v.sess&&!v.sid){ws.push([c+'/'+k,null]);continue}if(!v||!v.sess||v.sess==='clinic')continue;const st=S.students[v.sid];
   if(!S.classes[v.sess]||(c==='att'&&v.auto&&v.status==='결석'&&st&&!(st.cids||[]).includes(v.sess)))ws.push([c+'/'+k,null])}
   if(ws.length)await saveMany(ws)}
 let absRun=false;async function autoAbs(){if(absRun||!teacher())return;absRun=true;try{if(Object.keys(S.classes).length)await attClean();const td=today(),now=nowMin(),lim=absMin(),ws=[];
