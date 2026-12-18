@@ -1605,7 +1605,9 @@ document.addEventListener('change',e=>{if(e.target.dataset?.rcp==='bk')bulkCount
 document.addEventListener('click',async e=>{const b=e.target.closest('#bulkSms,[data-bkc],[data-bkall],#bkGo');if(!b||!teacher())return;e.stopPropagation();
   if(b.id==='bulkSms'){bulkC=cls&&cls!=='clinic'?[cls]:[];bulkSheet();return}
   if(b.dataset.bkc){const c=b.dataset.bkc;bulkC=bulkC.includes(c)?bulkC.filter(x=>x!==c):[...bulkC,c];bulkSheet(1);return}
-  if(b.dataset.bkall!=null){const t=b.dataset.bkall;document.querySelectorAll('[data-rcp="bk"]').forEach(i=>{if(!i.disabled)i.checked=!!t&&i.dataset.to===t});bulkCount();return}
+  if(b.dataset.bkall!=null){const t=b.dataset.bkall,L=[...document.querySelectorAll('[data-rcp="bk"]')].filter(i=>!i.disabled);
+    // 학부모 모두 / 학생 모두 each turn their own group on (or off when it is already all on), so both can be picked together
+    if(!t)L.forEach(i=>i.checked=false);else{const G=L.filter(i=>i.dataset.to===t),on=!G.every(i=>i.checked);G.forEach(i=>i.checked=on)}bulkCount();return}
   const P=rcpPicked('bk'),t=($('#bkTxt')?.value||'').trim();if(!P.length){toast('받는 사람을 골라 주세요');return}if(!t){toast('보낼 내용을 적어 주세요');return}
   if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent=`${P.length}건을 정말 보낼까요? 한 번 더 누르면 보내요`;return}
   b.disabled=true;const at=today()+'T'+nowHMS();if(await saveMany(P.map(([sid,to])=>['smsq/'+uid(),{sid,to,text:t,at,kind:'bulk'}]))){closeSheet();toast(P.length+'건 단체 문자를 보냈어요')}else b.disabled=false},true);
