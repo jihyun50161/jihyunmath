@@ -79,7 +79,7 @@ exports.autoAbsent = onSchedule({schedule: 'every 1 minutes', timeZone: 'Asia/Se
   for (const d of studs.docs) {
     const s = d.data(), sid = d.id;
     const ses = [];
-    (s.cids || []).forEach(cid => { if (C[cid]) parseSched(C[cid].sched).filter(x => x.day === now.dow).forEach(x => ses.push({sess: cid, ...x})); });
+    (s.cids || []).forEach(cid => { if (C[cid] && !(s.start?.[cid] && now.date < s.start[cid])) parseSched(C[cid].sched).filter(x => x.day === now.dow).forEach(x => ses.push({sess: cid, ...x})); });
     parseSched(s.clinic).filter(x => x.day === now.dow).forEach(x => ses.push({sess: 'clinic', ...x}));
     for (const z of ses) {
       if (now.min < mins(z.start) + lim || now.min >= mins(z.end)) continue;

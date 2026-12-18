@@ -93,9 +93,10 @@ const pctTxt=v=>v==null?'–':v+'%';
 function parseSched(t){return String(t||'').split(/\n|,/).map(l=>l.trim()).map(l=>{const m=l.match(/^([일월화수목금토])\s*(\d{1,2}:\d{2})\s*[-~]\s*(\d{1,2}:\d{2})/);return m&&{day:m[1],start:m[2].padStart(5,'0'),end:m[3].padStart(5,'0')}}).filter(Boolean)}
 // a class day marked 휴강 in the 진도표 has no session (no attendance, no absence text)
 const isOff=(cid,date)=>!!S.plan[cid+'_'+date]?.off;
+// s.start[cid]: first day the student attends that class; no attendance is kept before it
 function sessions(s,date){
   const d=dow(date),out=[];
-  s.cids.forEach(cid=>{const c=S.classes[cid];if(c&&!isOff(cid,date))parseSched(c.sched).filter(x=>x.day===d).forEach(x=>out.push({sess:cid,name:c.name,...x}))});
+  s.cids.forEach(cid=>{const c=S.classes[cid];if(c&&!isOff(cid,date)&&!(s.start?.[cid]&&date<s.start[cid]))parseSched(c.sched).filter(x=>x.day===d).forEach(x=>out.push({sess:cid,name:c.name,...x}))});
   parseSched(s.clinic).filter(x=>x.day===d).forEach(x=>out.push({sess:'clinic',name:'클리닉',...x}));
   return out.sort((a,b)=>a.start.localeCompare(b.start));
 }
@@ -375,7 +376,7 @@ function vAttDay(){
   let top=`<div class="sec"><h2>${md(attDate)} ${dow(attDate)}요일 출석 비밀번호</h2>
    <div class="bar"><input id="codeIn" class="big" inputmode="numeric" maxlength="6" value="${esc(code)}" placeholder="----"><button class="btn" id="codeSave">저장</button><button class="btn ghost" id="codeRand">새로 만들기</button></div>
    <p class="note" style="margin:0">학생이 앱에서 이 번호를 입력하면 등원 시각이 기록돼요. 수업 시작 ${lateMin()?lateMin()+'분 후':''}까지는 출석, 그 뒤는 지각이에요. 학생별 번호가 있는 학생은 자기 번호와 오늘의 전체 번호 둘 다로 출석할 수 있어요.</p></div>`;
-  let ss=studs().filter(s=>cls==='clinic'?sessions(s,attDate).some(x=>x.sess==='clinic'):inC(s,cls));if(cls==='clinic')ss=byClsName(ss);
+  let ss=studs().filter(s=>cls==='clinic'?sessions(s,attDate).some(x=>x.sess==='clinic'):inC(s,cls)&&!(s.start?.[cls]&&attDate<s.start[cls]));if(cls==='clinic')ss=byClsName(ss);
   const own=ss.filter(x=>S.codes['s_'+x.id]).length;
   const per=ss.length?`<details class="sec" ${own?'':''}><summary><b>학생별 출석 비밀번호</b> <span class="note">${own}/${ss.length}명 설정 · 비워 두면 위의 오늘 번호를 써요</span></summary>
    <div class="list" style="margin-top:8px">${ss.map(x=>`<div class="row"><div class="t"><b>${esc(x.name)}</b></div><input data-scode="${x.id}" inputmode="numeric" maxlength="6" value="${esc(S.priv['sc_'+x.id]?.code||'')}" placeholder="없음" style="width:110px"></div>`).join('')}</div>
@@ -886,8 +887,8 @@ function clsSheet(cid){
    <input id="clQ" type="search" placeholder="학생 이름 검색" autocomplete="off">
    <div id="clL"></div>
    <div class="bar"><button class="btn" id="clBtn">저장</button><button type="button" class="btn ghost" data-close>취소</button>${cid?'<button type="button" class="btn ghost" id="clDel" style="color:var(--bad);margin-left:auto">반 삭제</button>':''}</div></form>`);
-  const sel=new Set(cid?ss.filter(st=>inC(st,cid)).map(st=>st.id):[]);let grp='';
-  const ck=st=>`<label style="cursor:pointer;display:flex;flex-direction:row;align-items:center;gap:12px;padding:10px 12px;border:1px solid ${sel.has(st.id)?'var(--blue2)':'var(--line)'};border-radius:12px;margin-bottom:6px;color:var(--ink)"><input type="checkbox" data-csid="${esc(st.id)}" ${sel.has(st.id)?'checked':''} style="width:22px;min-height:22px;flex:none"><span><b>${esc(st.name)}</b>${st.school||st.grade?` <span class="note">${esc([st.school,st.grade].filter(Boolean).join(' '))}</span>`:''}<br><small style="color:var(--mute)">${esc(st.cids.map(cName).filter(Boolean).join(', ')||'반 미배정')}</small></span></label>`;
+  const sel=new Set(cid?ss.filter(st=>inC(st,cid)).map(st=>st.id):[]);let grp='';const stD={};ss.forEach(st=>{if(cid&&st.start?.[cid])stD[st.id]=st.start[cid]});
+  const ck=st=>`<label style="cursor:pointer;display:flex;flex-direction:row;align-items:center;gap:12px;padding:10px 12px;border:1px solid ${sel.has(st.id)?'var(--blue2)':'var(--line)'};border-radius:12px;margin-bottom:6px;color:var(--ink)"><input type="checkbox" data-csid="${esc(st.id)}" ${sel.has(st.id)?'checked':''} style="width:22px;min-height:22px;flex:none"><span><b>${esc(st.name)}</b>${st.school||st.grade?` <span class="note">${esc([st.school,st.grade].filter(Boolean).join(' '))}</span>`:''}<br><small style="color:var(--mute)">${esc(st.cids.map(cName).filter(Boolean).join(', ')||'반 미배정')}</small></span>${sel.has(st.id)?`<span style="margin-left:auto;display:grid;gap:2px;font-size:12px;color:var(--mute)">첫 등원일<input type="date" data-cstart="${esc(st.id)}" value="${esc(stD[st.id]||'')}" style="width:auto;min-height:34px"></span>`:''}</label>`;
   const groups=()=>{const G=clsList().filter(c=>c.id!==cid).map(c=>({k:c.id,l:c.name+(c.type==='특강'?' (특강)':''),L:ss.filter(st=>inC(st,c.id))}));G.push({k:'none',l:'반 미배정',L:ss.filter(st=>!st.cids.some(c=>S.classes[c]))});return G.filter(g=>g.L.length)};
   const draw=()=>{const q=$('#clQ').value.replace(/\s+/g,''),box=$('#clL');$('#clN').textContent=sel.size+'명 선택';
     const mine=ss.filter(st=>sel.has(st.id));
@@ -897,7 +898,7 @@ function clsSheet(cid){
     box.innerHTML=`<p class="note" style="margin:4px 0 6px">이 반에 넣을 학생 ${mine.length}명</p>${mine.map(ck).join('')||'<p class="note" style="margin:0 0 8px">아직 고른 학생이 없어요.</p>'}
      <p class="note" style="margin:12px 0 6px">다른 반에서 학생 고르기 (반을 누르면 학생 목록이 나와요)</p>${groups().map(g=>`<button type="button" class="row" data-cgrp="${g.k}" style="width:100%;text-align:left;cursor:pointer;font:inherit;color:inherit;border:0;margin-bottom:6px"><div class="t"><b>${esc(g.l)}</b><small>${g.L.length}명 · 고른 학생 ${g.L.filter(st=>sel.has(st.id)).length}명</small></div><b style="flex:none">›</b></button>`).join('')||'<p class="note">다른 반 학생이 없어요.</p>'}`};
   $('#clQ').addEventListener('input',draw);$('#clQ').addEventListener('keydown',e=>{if(e.key==='Enter')e.preventDefault()});
-  $('#clL').addEventListener('change',e=>{const t=e.target;if(t.dataset.csid){t.checked?sel.add(t.dataset.csid):sel.delete(t.dataset.csid);draw()}});
+  $('#clL').addEventListener('change',e=>{const t=e.target;if(t.dataset.cstart){stD[t.dataset.cstart]=t.value;return}if(t.dataset.csid){if(t.checked&&!(t.dataset.csid in stD))stD[t.dataset.csid]=today();t.checked?sel.add(t.dataset.csid):sel.delete(t.dataset.csid);draw()}});
   $('#clL').addEventListener('click',e=>{const b=e.target.closest('[data-cgrp],[data-cgback],[data-cgall]');if(!b)return;e.preventDefault();e.stopPropagation();
     if(b.dataset.cgrp){grp=b.dataset.cgrp}else if(b.hasAttribute('data-cgback')){grp=''}else{const g=groups().find(x=>x.k===grp);const all=g.L.every(st=>sel.has(st.id));g.L.forEach(st=>all?sel.delete(st.id):sel.add(st.id))}draw()});
   draw();
@@ -905,7 +906,7 @@ function clsSheet(cid){
     const ws=[['classes/'+cid,null],...wipeSet([cid]).ws];ss.forEach(st=>{if(inC(st,cid)){const{id,...o}=st;o.cids=st.cids.filter(x=>x!==cid);ws.push(['students/'+id,o])}});if(await saveMany(ws)){closeSheet();if(stF===cid)stF='all';toast('반을 삭제했어요')}});
   $('#clf').addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(e.target),id=cid||uid(),on=sel;$('#clBtn').disabled=true;
     const o={...(cid?S.classes[cid]:{}),name:String(fd.get('name')||'').trim(),type:fd.get('type')||'정규',sched:String(fd.get('sched')||'').trim(),order:+fd.get('order')||99};
-    const ws=[['classes/'+id,o]];ss.forEach(st=>{const has=inC(st,id),want=on.has(st.id);if(has===want)return;const{id:sid,...x}=st;x.cids=want?[...st.cids,id]:st.cids.filter(q=>q!==id);ws.push(['students/'+sid,x])});
+    const ws=[['classes/'+id,o]];ss.forEach(st=>{const has=inC(st,id),want=on.has(st.id),d0=st.start?.[id]||'',d1=want?(stD[st.id]||''):'';if(has===want&&d0===d1)return;const{id:sid,...x}=st;x.cids=want?(has?st.cids:[...st.cids,id]):st.cids.filter(q=>q!==id);const sd={...(st.start||{})};if(d1)sd[id]=d1;else delete sd[id];x.start=sd;ws.push(['students/'+sid,x])});
     if(await saveMany(ws)){closeSheet();toast(cid?'반을 저장했어요':'반을 만들었어요')}else $('#clBtn').disabled=false});
 }
 const nmBtn=s=>`<button type="button" data-stinfo="${s.id}" style="all:unset;cursor:pointer;font-weight:700;color:var(--blue2);text-decoration:underline;text-underline-offset:3px">${esc(s.name)}</button>`;
@@ -1563,7 +1564,7 @@ setInterval(()=>{if(teacher()&&tab==='att')render()},60000);
 // auto absence: no check-in by class start + absMin minutes (runs while a teacher screen is open)
 // records of a deleted class, and automatic absences of a student who has left that class, are removed
 async function attClean(){const ws=[];for(const c of ['att','checkins'])for(const [k,v] of Object.entries(S[c]||{})){if(c==='checkins'&&v&&!v.sess&&!v.sid){ws.push([c+'/'+k,null]);continue}if(!v||!v.sess||v.sess==='clinic')continue;const st=S.students[v.sid];
-  if(!S.classes[v.sess]||(c==='att'&&v.auto&&v.status==='결석'&&st&&!(st.cids||[]).includes(v.sess)))ws.push([c+'/'+k,null])}
+  if(!S.classes[v.sess]||(st?.start?.[v.sess]&&v.date<st.start[v.sess])||(c==='att'&&v.auto&&v.status==='결석'&&st&&!(st.cids||[]).includes(v.sess)))ws.push([c+'/'+k,null])}
   if(ws.length)await saveMany(ws)}
 let absRun=false;async function autoAbs(){if(absRun||!teacher())return;absRun=true;try{if(Object.keys(S.classes).length)await attClean();const td=today(),now=nowMin(),lim=absMin(),ws=[];
   for(const s of studs())for(const z of sessions(s,td)){if(now<mins(z.start)+lim||now>=mins(z.end))continue;const k=aKey(td,z.sess,s.id);if(S.att[k]||rec(td,z.sess,s.id))continue;ws.push(['att/'+k,{sid:s.id,date:td,sess:z.sess,status:'결석',note:'',auto:1}])}
