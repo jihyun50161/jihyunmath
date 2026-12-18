@@ -40,7 +40,7 @@ async function sendSms(to, text) {
 // send once per (day, class, student, kind)
 async function notify(key, kind, sid, makeText) {
   const c = await cfg();
-  if (!c.smsAuto) return;
+  if (String(c.smsAuto ?? '1') === '0') return; // on unless the teacher turned it off
   const log = db.doc('smslog/' + key + '_' + kind);
   const ok = await db.runTransaction(async tx => { if ((await tx.get(log)).exists) return false; tx.set(log, {at: kst().date + 'T' + kst().hms, kind, sid}); return true; });
   if (!ok) return;
