@@ -92,7 +92,43 @@ exports.autoAbsent = onSchedule({schedule: 'every 1 minutes', timeZone: 'Asia/Se
     }
   }
   await Promise.all(jobs);
+  await hwRemind(c, now).catch(err => logger.error('hwRemind', err.message));
 });
+
+// one hour before the homework deadline: completion under 50% -> text to parent and student (once per student per day)
+const ampm = t => { const [h, m] = String(t).split(':').map(Number); return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}시${m ? ' ' + m + '분' : ''}`; };
+async function hwRemind(c, now) {
+  if (String(c.hwRemind ?? '1') === '0') return;
+  const due = /^\d{1,2}:\d{2}$/.test(String(c.hwTime || '')) ? String(c.hwTime).padStart(5, '0') : '18:00';
+  if (now.min < mins(due) - 60 || now.min >= mins(due)) return;
+  const hs = await db.collection('hw').where('due', '==', now.date).get();
+  if (hs.empty) return;
+  const studs = await db.collection('students').get(), low = new Set();
+  for (const d of hs.docs) {
+    const h = d.data(), items = Array.isArray(h.items) ? h.items : [];
+    const who = studs.docs.filter(x => { const s = x.data(); return (h.sids && h.sids.length) ? h.sids.includes(x.id) : (h.cid && (s.cids || []).includes(h.cid) && !(s.start?.[h.cid] && h.date < s.start[h.cid])); });
+    for (const x of who) {
+      let done;
+      if (items.length) { const sb = (await db.doc('hwsub/' + d.id + '_' + x.id).get()).data(); const a = sb?.answers || []; done = items.filter((_, i) => String(a[i] ?? '').trim() !== '').length / items.length * 100; }
+      else { const r = h.records?.[x.id]; if (!r) continue; done = +r.done || 0; } // homework checked by hand: only when the teacher entered it
+      if (done < 50) low.add(x.id);
+    }
+  }
+  const sign = (c.sign || '').trim();
+  await Promise.all([...low].map(async sid => {
+    const log = db.doc('smslog/hw_' + now.date + '_' + sid);
+    const ok = await db.runTransaction(async tx => { if ((await tx.get(log)).exists) return false; tx.set(log, {at: now.date + 'T' + now.hms, kind: 'hw', sid}); return true; });
+    if (!ok) return;
+    const [st, pv] = await Promise.all([db.doc('students/' + sid).get(), db.doc('priv/' + sid).get()]);
+    const s = {...(st.data() || {}), ...(pv.data() || {})};
+    if (!s.name) return;
+    const [, m, dd] = now.date.split('-');
+    const text = `${s.name} 학생 과제 완성도 50% 미만입니다.\n제출 마감일은 ${+m}월 ${+dd}일 ${ampm(due)}까지입니다.\n${sign}`.trim();
+    const to = [...new Set([s.phone, s.sphone].map(p => String(p || '').replace(/[^0-9]/g, '')).filter(Boolean))];
+    const res = await Promise.all(to.map(p => sendSms(p, text)));
+    if (!res.some(Boolean)) await log.delete();
+  }));
+}
 
 // teacher pressed "문자 보내기" (after a confirm dialog)
 exports.smsQueue = onDocumentCreated('smsq/{id}', async e => {
