@@ -216,13 +216,25 @@ function pickHtml(s){
    ${box(SL.filter(o=>o.t!=='T'),'기간 안의 교재·과제')||'<p class="note" style="margin:0">이 기간에 틀린 문항이 있는 교재가 없어요.</p>'}<div class="bar" style="margin-top:6px"><button type="button" class="btn ghost sm" data-pksall="${s.id}">전체 선택</button><button type="button" class="btn ghost sm" data-pksnone="${s.id}">선택 해제</button></div></details>`:'';
   if(!log.length)return '<p class="note">문항이 설정된 테스트나 과제를 풀면 틀린 문항으로 오답노트를 만들 수 있어요.</p>';
   return `<p class="note" style="margin:0 0 8px">지금까지 틀린 문항 ${wrong.length}개 중에서 범위·단원·유형을 골라 랜덤으로 뽑아요.</p>${srcHtml}
-   ${chipBox(s.id,'pku','단원',weak(inW,'unit'),F.us)}${chipBox(s.id,'pkt','유형',weak(inW,'type'),F.ts)}
+   ${unitTree(s.id,inW,F.us,F.ts)}
    ${dfs.length?`<details ${F.dn&&Object.values(F.dn).some(v=>v>0)?'open':''} style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0"><summary><b>난이도별 문항 수</b> <span class="note">칸을 채우면 위의 문항 수 대신 난이도별로 뽑아요</span></summary><div class="bar" style="margin-top:6px;gap:10px">${dfs.map(o=>`<label style="display:flex;align-items:center;gap:4px;font-size:13px">${esc(o.k)} <span class="note">(${o.n})</span><input type="number" min="0" inputmode="numeric" data-pkdf="${s.id}" data-v="${esc(o.k)}" value="${F.dn?.[o.k]||''}" placeholder="0" style="width:64px;min-height:34px"></label>`).join('')}</div></details>`:''}
    <div class="bar"><label style="display:flex;align-items:center;gap:6px;font-size:14px">문항 수<input id="pkN_${s.id}" type="number" min="1" inputmode="numeric" value="${F.n&&isFinite(F.n)?F.n:Math.min(30,inW.length)||30}" style="width:84px"></label><label style="display:flex;align-items:center;gap:6px;font-size:14px"><input type="checkbox" id="pkA_${s.id}" ${F.all?'checked':''} style="width:18px;min-height:18px">범위 안 전부 (${inW.length}문항)</label><button class="btn sm" data-pick="${s.id}">개별 오답자료 랜덤 뽑기</button>${sample.length?`<button class="btn ghost sm" data-copypick="${s.id}">목록 복사</button>`:''}${sample.some(x=>x.bid&&S.books[x.bid])?`<button class="btn sm" data-hwpx="${s.id}">파일로 저장</button>`:''}</div>
    ${pickF[s.id]&&!sample.length?'<p class="note">고른 조건에 맞는 오답 문항이 없어요.</p>':''}
    ${sample.length?`<p class="note">${sample.length}문항을 뽑았어요.${pickF[s.id]?.short?' 조건에 맞는 오답이 모자라 있는 만큼 넣었어요.':''}</p><ol style="margin:0;padding-left:1.6em;display:grid;gap:4px">${sample.map(x=>`<li><b>${esc(x.src)} ${x.no}번</b> <span class="note">${esc(x.kind)} · ${esc(x.unit||'-')} · ${esc(x.type||'-')} · 난이도 ${esc(x.diff||'-')}</span></li>`).join('')}</ol>`:''}`;
 }
 let pickF={};
+// units with their types folded underneath: click a unit name to open or close its types
+const TSEP='\u241F',pkOpen={};
+function unitTree(sid,inW,us,ts){const U=weak(inW,'unit');if(!U.length)return '';const op=pkOpen[sid]||(pkOpen[sid]=new Set());
+  return `<div style="margin:6px 0"><b style="font-size:13px">단원 · 유형</b> <span class="note">단원 이름을 누르면 유형이 펼쳐져요</span> <button type="button" class="btn ghost sm" data-pktall="${sid}">전체 선택</button> <button type="button" class="btn ghost sm" data-pktnone="${sid}">선택 해제</button>
+   <div style="display:grid;gap:6px;margin-top:6px">${U.map(o=>{const T={};inW.filter(x=>x.unit===o.k).forEach(x=>{const t=x.type||'';T[t]=(T[t]||0)+1});const tl=Object.entries(T).sort((a,b)=>b[1]-a[1]),isO=op.has(o.k);
+    return `<div style="border:1px solid var(--line);border-radius:10px;padding:6px 8px"><div style="display:flex;align-items:center;gap:8px"><input type="checkbox" data-pku="${sid}" value="${esc(o.k)}" ${!us||us.includes(o.k)?'checked':''} style="width:18px;min-height:18px;flex:none"><button type="button" data-pkut="${sid}" data-u="${esc(o.k)}" style="all:unset;cursor:pointer;flex:1;font-size:14px;font-weight:700;display:flex;gap:6px;align-items:center">${esc(o.k)} <span class="note" style="font-weight:400">오답 ${o.n} · 유형 ${tl.length}</span><span style="margin-left:auto;color:var(--mute)">${isO?'▴':'▾'}</span></button></div>
+     <div data-pkub style="display:${isO?'flex':'none'};flex-wrap:wrap;gap:6px;margin:6px 0 2px 26px">${tl.map(([t,n])=>`<label style="display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:3px 8px;font-size:13px"><input type="checkbox" data-pkt="${sid}" value="${esc(o.k+TSEP+t)}" ${!ts||ts.includes(o.k+TSEP+t)?'checked':''} style="width:16px;min-height:16px">${t?esc(t):'<span class="note">유형 미입력</span>'} <span class="note">${n}</span></label>`).join('')}</div></div>`}).join('')}</div></div>`}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-pkut],[data-pktall],[data-pktnone]');if(!b)return;e.stopPropagation();e.preventDefault();
+  if(b.dataset.pkut){const sid=b.dataset.pkut,u=b.dataset.u,op=pkOpen[sid]||(pkOpen[sid]=new Set()),box=b.closest('div').nextElementSibling,isO=box.style.display!=='none';box.style.display=isO?'none':'flex';isO?op.delete(u):op.add(u);b.lastElementChild.textContent=isO?'▾':'▴';return}
+  const sid=b.dataset.pktall||b.dataset.pktnone,on=!!b.dataset.pktall;(b.closest('#box')||document).querySelectorAll(`[data-pku="${sid}"],[data-pkt="${sid}"]`).forEach(c=>c.checked=on)},true);
+// a unit checkbox turns all its types on or off
+document.addEventListener('change',e=>{const x=e.target;if(!x.dataset?.pku)return;x.closest('div').nextElementSibling?.querySelectorAll('[data-pkt]').forEach(c=>c.checked=x.checked)},true);
 const chipBox=(sid,g,h,L,sel)=>L.length?`<div style="margin:6px 0"><b style="font-size:13px">${h}</b> <button type="button" class="btn ghost sm" data-pkgall="${g}|${sid}">전체 선택</button> <button type="button" class="btn ghost sm" data-pkgnone="${g}|${sid}">선택 해제</button><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">${L.map(o=>`<label style="display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-size:13px"><input type="checkbox" data-${g}="${sid}" value="${esc(o.k)}" ${!sel||sel.includes(o.k)?'checked':''} style="width:18px;min-height:18px">${esc(o.k)} <span class="note">${o.n}</span></label>`).join('')}</div></div>`:'';
 function pickRe(id,el){const st={id,...S.students[id],cids:S.students[id].cids||[]};if($('#box').contains(el))reportSheet(id);else render()}
 document.addEventListener('change',e=>{const x=e.target;if(!x.dataset||!x.dataset.pks)return;const id=x.dataset.pks;readPick({id});x.blur();pickRe(id,x)},true);
@@ -236,7 +248,7 @@ function readPick(s){
 }
 function makePick(s){
   readPick(s);const {n,all,ex,us,ts,dn}=pickF[s.id];
-  const log=itemLog(s),wrong=log.filter(x=>!x.ok&&(!us||us.includes(x.unit))&&(!ts||ts.includes(x.type))&&!ex.includes(x.sk)&&inScope(x,pickF[s.id]));
+  const log=itemLog(s),wrong=log.filter(x=>!x.ok&&(!us||us.includes(x.unit))&&(!ts||ts.includes((x.unit||'')+TSEP+(x.type||'')))&&!ex.includes(x.sk)&&inScope(x,pickF[s.id]));
   const wu=new Map(weak(log,'unit').map((o,i)=>[o.k,i]));
   const rk=L=>L.map(x=>({x,r:Math.random()+(wu.get(x.unit)??9)*0.15})).sort((a,b)=>a.r-b.r).map(o=>o.x);
   let sh,short=false;
@@ -269,7 +281,7 @@ const absMin=()=>+(cfg().abs??15);
 const teacher=()=>canEdit&&role==='teacher';
 const parent=()=>role==='parent';
 const meS=()=>!teacher()&&(role==='student'||role==='parent')&&me&&S.students[me]?{id:me,...S.students[me],cids:S.students[me].cids||[]}:null;
-function tabsFor(){return teacher()?['home','att','tests','hw','plan','notice','files','media','qna','cons','students']:(meS()?(parent()?['shome','satt','sgr','shw','splan','lec','snb','me']:['shome','satt','sgr','shw','splan','lec','lib','snb','qna','me']):[])}
+function tabsFor(){return teacher()?['home','att','tests','hw','plan','notice','files','media','qna','cons','students']:(meS()?(parent()?['shome','satt','sgr','shw','splan','lec','lib','snb','me']:['shome','satt','sgr','shw','splan','lec','lib','snb','qna','me']):[])}
 function drawChrome(){
   const s=meS();
   $('#ttl').textContent=teacher()?'jhyunmath':(s?s.name+(parent()?' 학생 학부모님':' 학생'):'jhyunmath');
