@@ -129,7 +129,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='aa973ef-1797593879'</script><script src="app.js?v=aa973ef-1797593879"></script>
+<script>window.APPV='a46c34e-1797594480'</script><script src="app.js?v=a46c34e-1797594480"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -568,7 +568,7 @@ function itemSheet(col,id){
   const o=S[col][id],KEY=col==='books'?'probs':'items';let rows=(o[KEY]||[]).map(x=>({...x,ans:plainAns(x.ans)}));
   const allIt=[...Object.values(S.tests),...Object.values(S.hw)].flatMap(x=>x.items||[]).concat(Object.values(S.books).flatMap(b=>b.probs||[]));
   const units=[...new Set(allIt.map(i=>i.unit).filter(Boolean))],types=[...new Set(allIt.map(i=>i.type).filter(Boolean))];
-  const draw=()=>{$('#itRows').innerHTML=rows.map((r,i)=>`<tr><td>${esc(r.no||i+1)}${r.pv?`<div class="note" style="max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.pv)}</div>`:''}</td><td><input data-i="${i}" data-f="ans" value="${esc(r.ans)}" style="width:70px"></td><td><input data-i="${i}" data-f="unit" list="uList" value="${esc(r.unit)}" style="width:140px"></td><td><input data-i="${i}" data-f="type" list="tList" value="${esc(r.type)}" style="width:130px"></td><td><select data-i="${i}" data-f="diff" style="width:80px">${['','상','중','하'].map(d=>`<option ${r.diff===d?'selected':''}>${d}</option>`).join('')}</select></td><td><input data-i="${i}" data-f="pts" type="number" step="any" value="${esc(r.pts??'')}" style="width:70px" placeholder="1"></td></tr>`).join('')};
+  const draw=()=>{$('#itRows').innerHTML=rows.map((r,i)=>`<tr><td>${esc(r.no||i+1)}${r.pv?`<div class="note" style="max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.pv)}</div>`:''}</td><td><input data-i="${i}" data-f="ans" value="${esc(r.ans)}" style="width:60px"></td><td><select data-i="${i}" data-f="diff" style="width:64px;padding-left:6px;padding-right:2px">${['','상','중','하'].map(d=>`<option value="${d}" ${r.diff===d?'selected':''}>${d||'-'}</option>`).join('')}</select></td><td><input data-i="${i}" data-f="unit" list="uList" value="${esc(r.unit)}" style="width:130px"></td><td><input data-i="${i}" data-f="type" list="tList" value="${esc(r.type)}" style="width:120px"></td><td><input data-i="${i}" data-f="pts" type="number" step="any" value="${esc(r.pts??'')}" style="width:70px" placeholder="1"></td></tr>`).join('')};
   openSheet(`<form class="f" id="itf"><h2 style="margin:0">${esc(o.title||o.name)} 문항 ${col==='books'?'정보':'설정'}</h2>${col==='tests'&&booksOf(['복습테스트','주간테스트']).length?`<div class="bar"><select id="itBook" style="width:auto">${booksOf(['복습테스트','주간테스트']).map(b=>`<option value="${b.id}">${esc(b.kind)} · ${esc(b.name)} (${(b.probs||[]).length}문항)</option>`).join('')}</select><button type="button" class="btn ghost sm" id="itImport">올린 시험지에서 문항 가져오기</button></div>`:''}
    ${col==='books'&&o.asset?'<div class="bar"><button type="button" class="btn ghost sm" id="itRe">원본 파일로 다시 나누기</button><span class="note" id="itReMsg">문제 나누기·미리보기·미주 정답을 원본에서 다시 읽어요. 단원·유형·난이도는 그대로 둬요.</span></div>':''}
    <div class="bar"><label style="flex:0 0 auto">문항 수<input id="itN" type="number" min="0" value="${rows.length}" style="width:100px"></label><button type="button" class="btn ghost sm" id="itApply" style="align-self:end">적용</button></div>
@@ -578,7 +578,7 @@ function itemSheet(col,id){
      <label style="flex:1 1 140px">단원<input id="bkU" list="uList" placeholder="비우면 그대로"></label><label style="flex:1 1 130px">유형<input id="bkT" list="tList" placeholder="비우면 그대로"></label>
      <label style="flex:0 0 auto">난이도<select id="bkD" style="width:90px"><option value="">그대로</option><option>상</option><option>중</option><option>하</option></select></label><button type="button" class="btn ghost sm" id="bkGo2">적용</button></div><p class="note" id="bkMsg" style="margin:6px 0 0"></p></details>
    <details><summary>엑셀에서 붙여넣기</summary><p class="note">한 줄에 한 문항, 정답 · 단원 · 유형 · 난이도 · 배점 순서로 칸을 나눠 붙여넣으세요. 복수 정답은 2|4처럼 적어요.</p><textarea id="itPaste" rows="5"></textarea><button type="button" class="btn ghost sm" id="itPasteGo">붙여넣은 내용으로 채우기</button></details>
-   <div class="scroll"><table><thead><tr><th>번호</th><th>정답</th><th>단원</th><th>유형</th><th>난이도</th><th>배점</th></tr></thead><tbody id="itRows"></tbody></table></div>
+   <div class="scroll"><table><thead><tr><th>번호</th><th>정답</th><th>난이도</th><th>단원</th><th>유형</th><th>배점</th></tr></thead><tbody id="itRows"></tbody></table></div>
    <datalist id="uList">${units.map(u=>`<option value="${esc(u)}">`).join('')}</datalist><datalist id="tList">${types.map(u=>`<option value="${esc(u)}">`).join('')}</datalist>
    <div class="bar"><button class="btn">저장</button><button type="button" class="btn ghost" data-close>취소</button></div></form>`);
   draw();
