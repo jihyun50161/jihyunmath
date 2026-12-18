@@ -619,6 +619,12 @@ function vNbox(){
    ${L.filter(n=>n.date===snbDate).map(n=>`<div class="sec"><p class="note" style="margin:0">${esc(cName(n.cid))}</p><pre style="white-space:pre-wrap;font:inherit;font-size:15px;margin:8px 0 0">${esc(n.text)}</pre></div>`).join('')}`;
 }
 const ymdK=d=>{const[y,m,dd]=d.split('-');return y.slice(2)+'년'+m+'월'+dd+'일'};
+// homework line for the notice: title, item numbers (e.g. 1-20, 25번), description
+const rngTxt=ns=>{ns=[...new Set(ns.filter(n=>n>0))].sort((a,b)=>a-b);const out=[];for(let i=0;i<ns.length;i++){let j=i;while(j+1<ns.length&&ns[j+1]===ns[j]+1)j++;out.push(j>i?ns[i]+'-'+ns[j]:String(ns[i]));i=j}return out.join(', ')};
+const hwLine=h=>{const by=new Map();if(hasItems(h))h.items.forEach((x,i)=>{const k=x.bid||h.bid||'';if(!by.has(k))by.set(k,[]);by.get(k).push(+(x.no||i+1))});
+  if(!by.size&&(h.bid||h.nums))by.set(h.bid||'',[]);
+  const parts=[...by].map(([bid,ns])=>{const bn=S.books[bid]?.name||'',r=ns.length?rngTxt(ns):String(h.nums||'').trim();return [bn,r?r+'번':''].filter(Boolean).join(' ')}).filter(Boolean);
+  return h.title+(parts.length?' - '+parts.join(', '):'')+(h.desc?' ('+h.desc+')':'')};
 function noticeText(s,date,cid){
   const a=rec(date,cid,s.id)||sessions(s,date).map(z=>rec(date,z.sess,s.id)).find(Boolean);
   const hs=byDate(S.hw).filter(h=>h.date===date&&(!h.cid||h.cid===cid));
@@ -630,7 +636,7 @@ function noticeText(s,date,cid){
     if(!r||!o)return ['',`복습테스트${ts.length>1?' ('+t.title+')':''}`,'미응시'];
     return ['',`복습테스트${ts.length>1?' ('+t.title+')':''}`,`점수 : ${r.sc}점${pfTxt(t,r)}`,`석차 : ${o.rank}/${tb.n}`,`반평균 : ${tb.avgSc}점`,...(r.auto?[fx?(fx.done?'오답 완료':`오답 미완료 (${fx.left}문항 남음)`):'오답 없음']:[])]});
   const cm=S.notes[date+'_'+s.id]?.comment||'',cn=S.notes[date+'_c_'+cid]||{};
-  const hwNew=cn.hw||hs.map(h=>h.title+(h.desc?' ('+h.desc+')':'')).join(' · ');
+  const hwNew=cn.hw||hs.map(hwLine).join(' · ');
   return [`안녕하세요 ${cfg().aname||'다원수학'}입니다.`,`${cName(cid)} ${s.name}학생 ${ymdK(date)} 알림장입니다.`,'',
    ...sec('출결',[a?a.status+(a.time?' (등원 '+kTime(a.time)+')':'')+(a.note?' · 사유: '+a.note:''):'기록 없음']),
    ...sec('진도',[cn.prog||planProg(cid,date)||'입력 없음']),...sec('과제',hwNew?hwNew.split(' · '):['오늘 과제 없음']),
@@ -642,7 +648,7 @@ function vNotice(){
   if(!ss.length)return '<div class="empty">이 반에 배정된 학생이 없어요.</div>';
   const all=ss.every(s=>nSel[s.id]);
   const saved=byDate(S.notices).filter(n=>n.date===attDate&&n.cid===cls&&S.students[n.sid]).sort((a,b)=>(S.students[a.sid].name||'').localeCompare(S.students[b.sid].name||''));
-  const cn=S.notes[attDate+'_c_'+cls]||{},hwAuto=byDate(S.hw).filter(h=>h.date===attDate&&(!h.cid||h.cid===cls)).map(h=>h.title+(h.desc?' ('+h.desc+')':'')).join(' · ');
+  const cn=S.notes[attDate+'_c_'+cls]||{},hwAuto=byDate(S.hw).filter(h=>h.date===attDate&&(!h.cid||h.cid===cls)).map(hwLine).join(' · ');
   return `<div class="sec"><h2>${esc(cName(cls))} ${md(attDate)} 수업 내용</h2><div class="f">
    <label>진도<input id="cnProg" data-cnote="prog" value="${esc(cn.prog||planProg(cls,attDate))}" placeholder="예: 연립방정식의 활용 (거리·속력·시간)"></label>
    <label>과제<input id="cnHw" data-cnote="hw" value="${esc(cn.hw||hwAuto)}" placeholder="예: 쎈 B단계 p.84~91"></label>
