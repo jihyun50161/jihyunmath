@@ -176,8 +176,8 @@ function hwRes(h,sid){
 }
 function itemLog(s){
   const out=[];
-  byDate(S.tests).forEach(t=>{if(hasItems(t)&&tAns(t,s.id))t.items.forEach((it,i)=>out.push({src:t.title,kind:t.kind||'테스트',date:t.date,cid:t.cid||'',sk:'T:'+t.id,no:i+1,...it,ok:isOk(it,tAns(t,s.id)[i])}))});
-  byDate(S.hw).forEach(h=>{const sub=S.hwsub[h.id+'_'+s.id];if(hasItems(h)&&sub)h.items.forEach((it,i)=>out.push({src:h.title,kind:'과제',date:h.date,cid:h.cid||'',sk:it.bid&&S.books[it.bid]?'B:'+it.bid:'H:'+h.id,no:i+1,...it,ok:isOk(it,sub.answers[i])}))});
+  byDate(S.tests).forEach(t=>{if(hasItems(t)&&tAns(t,s.id))t.items.forEach((it,i)=>out.push({src:t.title,kind:t.kind||'테스트',date:t.date,cid:t.cid||'',sk:'T:'+t.id,no:i+1,...it,gs:t.gs||S.books[t.bid]?.gs||S.books[it.bid]?.gs||'',ok:isOk(it,tAns(t,s.id)[i])}))});
+  byDate(S.hw).forEach(h=>{const sub=S.hwsub[h.id+'_'+s.id];if(hasItems(h)&&sub)h.items.forEach((it,i)=>out.push({src:h.title,kind:'과제',date:h.date,cid:h.cid||'',sk:it.bid&&S.books[it.bid]?'B:'+it.bid:'H:'+h.id,no:i+1,...it,gs:h.gs||S.books[it.bid]?.gs||S.books[h.bid]?.gs||'',ok:isOk(it,sub.answers[i])}))});
   return out;
 }
 function weak(log,key){
@@ -191,7 +191,15 @@ function weakHtml(s,interactive,showPick=true){
   const bar=(arr)=>arr.length?`<div class="bars">${arr.slice(0,5).map(o=>`<div class="r"><span>${esc(o.k)}</span><div class="tr"><i style="width:${o.rate}%;background:${o.rate<50?'var(--acc)':'var(--blue2)'}"></i></div><b>${o.rate}%</b></div>`).join('')}</div>`:'<p class="note">자료 없음</p>';
   const wrong=log.filter(x=>!x.ok);
   const sample=pick30[s.id]||[];
-  return `<div class="grid2"><div><h3 style="margin:4px 0 8px">단원별 정답률</h3>${bar(weak(log,'unit'))}</div><div><h3 style="margin:4px 0 8px">유형별 정답률</h3>${bar(weak(log,'type'))}</div></div>
+  // per subject: unit rates; click a unit to see its type rates, highest wrong rate first
+  const row=(o,c)=>`<div class="r"><span>${esc(o.k)}</span><div class="tr"><i style="width:${o.rate}%;background:${o.rate<50?'var(--acc)':c||'var(--blue2)'}"></i></div><b>${o.rate}%</b></div>`;
+  const G=[...new Set(log.map(x=>x.gs||''))].sort((a,b)=>(a?0:1)-(b?0:1)||a.localeCompare(b,'ko'))
+  ;const G1=G.filter(g=>log.some(x=>(x.gs||'')===g&&x.unit));if(G1.length)G.splice(0,G.length,...G1);
+  const subj=g=>{const L=log.filter(x=>(x.gs||'')===g),U=weak(L,'unit');
+    return `<div style="margin-bottom:12px">${G.length>1||g?`<h3 style="margin:4px 0 8px;display:flex;align-items:center;gap:6px">${g?gsTag(g):'<span class="tag">과목 미지정</span>'}<span class="note" style="font-weight:400">${L.length}문항 · 오답 ${L.filter(x=>!x.ok).length}</span></h3>`:''}
+     <h4 style="margin:0 0 6px;font-size:14px">단원별 정답률 <span class="note" style="font-weight:400">단원을 누르면 유형별 정답률이 나와요</span></h4>
+     ${U.length?`<div class="bars">${U.map(u=>{const T=weak(L.filter(x=>x.unit===u.k),'type');return `<details><summary style="list-style:none;cursor:pointer">${row(u)}</summary>${T.length?`<div class="bars" style="margin:6px 0 8px 1em;padding-left:8px;border-left:3px solid var(--line)">${T.map(t=>row({...t,k:t.k+' ('+(t.n-t.ok)+'/'+t.n+' 오답)'},'#7cc4ee')).join('')}</div>`:'<p class="note" style="margin:6px 0 8px 1em">이 단원 문항에 유형이 입력되지 않았어요.</p>'}</details>`}).join('')}</div>`:'<p class="note">단원이 입력된 문항이 없어요.</p>'}</div>`};
+  return `${G.map(subj).join('')}
    <p class="note">정답률이 낮은 순서예요. 지금까지 푼 ${log.length}문항 중 ${wrong.length}문항을 틀렸어요.</p>
    ${showPick?pickHtml(s):''}`;
 }
@@ -1487,6 +1495,11 @@ document.addEventListener('click',async e=>{const b=e.target.closest('#rndTest,[
     try{const Z=await jszip(),data=await mergeWrong(Z,list,RT.pick.map(x=>x.bid+':'+x.no),info);await dl.save({filename:`${title}.hwpx`.replace(/[\\/:*?"<>|]/g,'_'),data:new Blob([data],{type:'application/hwp+zip'})});toast('시험지를 저장했어요')}catch(er){if(er&&er.code==='declined')return;toast('만들지 못했어요: '+(er.message||er.code||er))}return}
 },true);
 /* ---------- events ---------- */
+// phones (iPhone especially) fill an empty date box as soon as its picker opens, which re-drew the page and closed the picker:
+// on touch screens a date box that started empty applies its value when the picker closes
+window.addEventListener('focusin',e=>{const x=e.target;if(/^(date|month)$/.test(x.type))x._empty=!x.value},true);
+window.addEventListener('change',e=>{const x=e.target;if(x._rel||!/^(date|month)$/.test(x.type)||!x._empty||!matchMedia('(pointer:coarse)').matches||document.activeElement!==x)return;e.stopImmediatePropagation();x._pend=1},true);
+window.addEventListener('focusout',e=>{const x=e.target;if(!x._pend)return;x._pend=0;x._empty=0;x._rel=1;x.dispatchEvent(new Event('change',{bubbles:true}));x._rel=0},true);
 document.addEventListener('click',e=>{const b=e.target.closest('[data-snbd]');if(!b)return;e.stopPropagation();snbDate=b.dataset.snbd;render()},true);
 document.addEventListener('input',e=>{if(e.target.id==='bkTxt')bulkCount()},true);
 document.addEventListener('change',e=>{if(e.target.dataset?.rcp==='bk')bulkCount()},true);
