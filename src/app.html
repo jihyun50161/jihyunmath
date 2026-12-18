@@ -374,7 +374,7 @@ function vAttDay(){
   const isToday=attDate===today();
   let top=`<div class="sec"><h2>${md(attDate)} ${dow(attDate)}요일 출석 비밀번호</h2>
    <div class="bar"><input id="codeIn" class="big" inputmode="numeric" maxlength="6" value="${esc(code)}" placeholder="----"><button class="btn" id="codeSave">저장</button><button class="btn ghost" id="codeRand">새로 만들기</button></div>
-   <p class="note" style="margin:0">학생이 앱에서 이 번호를 입력하면 등원 시각이 기록돼요. 수업 시작 ${lateMin()?lateMin()+'분 후':''}까지는 출석, 그 뒤는 지각이에요. 학생별 번호가 있는 학생은 자기 번호로만 출석해요.</p></div>`;
+   <p class="note" style="margin:0">학생이 앱에서 이 번호를 입력하면 등원 시각이 기록돼요. 수업 시작 ${lateMin()?lateMin()+'분 후':''}까지는 출석, 그 뒤는 지각이에요. 학생별 번호가 있는 학생은 자기 번호와 오늘의 전체 번호 둘 다로 출석할 수 있어요.</p></div>`;
   let ss=studs().filter(s=>cls==='clinic'?sessions(s,attDate).some(x=>x.sess==='clinic'):inC(s,cls));if(cls==='clinic')ss=byClsName(ss);
   const own=ss.filter(x=>S.codes['s_'+x.id]).length;
   const per=ss.length?`<details class="sec" ${own?'':''}><summary><b>학생별 출석 비밀번호</b> <span class="note">${own}/${ss.length}명 설정 · 비워 두면 위의 오늘 번호를 써요</span></summary>
@@ -1546,9 +1546,10 @@ document.addEventListener('submit',async e=>{
     const id=(cand.find(x=>pw===curPw(x.id,lgRole==='parent'))||{}).id;
     if(!id){m.textContent='비밀번호가 맞지 않아요. 선생님께 확인해 주세요.';return}
     if(id){me=id;role=lgRole;setLS('acad.me',id);setLS('acad.role',role);tab='shome';full()}else $('#lgMsg').textContent='이름이나 비밀번호가 맞지 않아요. 선생님께 확인해 주세요.';return}
-  if(f.id==='ckForm'){e.preventDefault();const s=meS(),td=today(),sc=S.codes['s_'+s.id],code=sc?.h||S.codes[td]?.code,inp=$('#ckCode').value.trim();
+  if(f.id==='ckForm'){e.preventDefault();const s=meS(),td=today(),sc=S.codes['s_'+s.id],all=String(S.codes[td]?.code??'').trim(),code=sc?.h||all,inp=$('#ckCode').value.trim();
     if(!code){toast('오늘 출석 비밀번호가 아직 없어요. 선생님께 말씀드리세요');return}
-    if(sc?.h?(await scHash(s.id,inp))!==sc.h:inp!==code){toast('출석 비밀번호가 맞지 않아요');return}
+    // either the student's own number or today's number for everyone is accepted
+    if(!(all&&inp===all)&&!(sc?.h&&(await scHash(s.id,inp))===sc.h)){toast('출석 비밀번호가 맞지 않아요');return}
     const now=nowMin(),ses=sessions(s,td),z=ses.find(x=>!rec(td,x.sess,s.id)&&now<mins(x.end));if(!z){const off=(s.cids||[]).filter(c=>isOff(c,td)).map(cName);toast(off.length&&!ses.length?`오늘 ${off.join(', ')} 수업은 휴강이에요`:ses.length&&ses.every(x=>rec(td,x.sess,s.id))?'오늘 수업은 이미 출결 처리됐어요':'지금 출석할 수 있는 수업이 없어요');return}
     const t=nowHMS(),st=now<=mins(z.start)+lateMin()?'출석':'지각';
     if(await save('checkins/'+aKey(td,z.sess,s.id),{sid:s.id,date:td,sess:z.sess,time:t,status:st})){toast(st+' 처리됐어요 · '+kTime(t));$('#ckCode')?.blur();setTimeout(render,80)}return}
