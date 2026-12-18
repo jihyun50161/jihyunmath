@@ -631,7 +631,8 @@ const prevClass=(cid,date)=>{const c=S.classes[cid];if(!c)return '';const days=n
 function noticeText(s,date,cid){
   const a=rec(date,cid,s.id)||sessions(s,date).map(z=>rec(date,z.sess,s.id)).find(Boolean);
   const hs=byDate(S.hw).filter(h=>h.date===date&&(!h.cid||h.cid===cid)&&forHw(h,s));
-  const ts=byDate(S.tests).filter(t=>t.date===date&&(t.kind||'복습테스트')==='복습테스트'&&(!t.cid||t.cid===cid));
+  // only tests given to this student: the chosen students if any, otherwise this class
+  const ts=byDate(S.tests).filter(t=>t.date===date&&(t.kind||'복습테스트')==='복습테스트'&&((t.sids||[]).length?t.sids.includes(s.id):t.cid===cid));
   const sec=(h,L)=>[h,...L.map(x=>'-'+x),''];
   // completion and accuracy are for the homework given in the class just before this one
   const pd=prevClass(cid,date),ph=pd?byDate(S.hw).filter(h=>h.date===pd&&h.cid===cid&&forHw(h,s)):[];
