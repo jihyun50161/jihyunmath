@@ -208,7 +208,7 @@ function pickHtml(s){
   const inW=wrong.filter(x=>inScope(x,F)&&(!sel||sel.includes(x.sk))),DO=['최상','상','중상','중','중하','하','최하'],inT=inW.filter(x=>(!F.us||F.us.includes(x.unit))&&(!F.ts||F.ts.includes((x.unit||'')+TSEP+(x.type||'')))),dfs=weak(inT,'diff').sort((a,b)=>{const i=DO.indexOf(a.k),j=DO.indexOf(b.k);return i>=0&&j>=0?i-j:i>=0?-1:j>=0?1:String(a.k).localeCompare(String(b.k),'ko',{numeric:true})});
   const hasType=clsList().some(c=>(c.type||'정규')==='특강');
   const open=sel||F.tf||F.tt||F.bf||F.bt||(F.ty&&F.ty!=='전체');
-  const srcHtml=wrong.some(x=>x.sk)?`<details ${open||F.op?'open':''} data-pkdet="${s.id}" style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px"><summary><b>추출할 범위</b> <span class="note">${sel?sel.length+'/'+SL.length+'개 선택':'전체 '+SL.length+'개'}${F.ty&&F.ty!=='전체'?' · '+F.ty+'만':''}</span></summary>
+  const srcHtml=wrong.some(x=>x.sk)?`<details ${(F.op!=null?F.op:open)?'open':''} data-pkdet="${s.id}" style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px"><summary><b>추출할 범위</b> <span class="note">${sel?sel.length+'/'+SL.length+'개 선택':'전체 '+SL.length+'개'}${F.ty&&F.ty!=='전체'?' · '+F.ty+'만':''}</span></summary>
    ${hasType?`<div class="bar" style="margin:6px 0;gap:6px"><b style="font-size:13px">반 형태</b>${['전체','정규','특강'].map(t=>`<button type="button" class="pill ${(F.ty||'전체')===t?'on':''}" data-pkty="${s.id}" data-v="${t}">${t==='전체'?'정규+특강':t}</button>`).join('')}</div>`:''}
    <div class="bar" style="margin:6px 0;gap:6px"><b style="font-size:13px">테스트 응시 기간</b>${dIn('tf',F.tf,'')}~${dIn('tt',F.tt,'')}</div>
    ${box(SL.filter(o=>o.t==='T'),'기간 안의 테스트')||'<p class="note" style="margin:0">이 기간에 틀린 문항이 있는 테스트가 없어요.</p>'}
@@ -218,8 +218,8 @@ function pickHtml(s){
   return `<p class="note" style="margin:0 0 8px">지금까지 틀린 문항 ${wrong.length}개 중에서 범위·단원·유형을 골라 랜덤으로 뽑아요.</p>${srcHtml}
    ${unitTree(s.id,inW,F.us,F.ts)}
    ${dfs.length?`<details ${F.dn&&Object.values(F.dn).some(v=>v>0)?'open':''} style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0"><summary><b>난이도별 문항 수</b> <span class="note">고른 단원·유형 ${inT.length}문항 기준이에요. 칸을 채우면 아래 문항 수 대신 난이도별로 뽑아요</span></summary><div class="bar" style="margin-top:6px;gap:10px">${dfs.map(o=>`<label style="display:flex;align-items:center;gap:4px;font-size:13px">${esc(o.k)} <span class="note">(${o.n})</span><input type="number" min="0" inputmode="numeric" data-pkdf="${s.id}" data-v="${esc(o.k)}" value="${F.dn?.[o.k]||''}" placeholder="0" max="${o.n}" style="width:64px;min-height:34px"></label>`).join('')}</div></details>`:''}
-   <div class="bar"><label style="display:flex;align-items:center;gap:6px;font-size:14px">문항 수<input id="pkN_${s.id}" type="number" min="1" inputmode="numeric" value="${F.n&&isFinite(F.n)?F.n:Math.min(30,inT.length)||30}" style="width:84px"></label><label style="display:flex;align-items:center;gap:6px;font-size:14px"><input type="checkbox" id="pkA_${s.id}" ${F.all?'checked':''} style="width:18px;min-height:18px">범위 안 전부 (${inT.length}문항)</label><button class="btn sm" data-pick="${s.id}">개별 오답자료 랜덤 뽑기</button>${sample.length?`<button class="btn ghost sm" data-copypick="${s.id}">목록 복사</button>`:''}${sample.some(x=>x.bid&&S.books[x.bid])?`<button class="btn sm" data-hwpx="${s.id}">파일로 저장</button>`:''}</div>
-   ${pickF[s.id]&&!sample.length?'<p class="note">고른 조건에 맞는 오답 문항이 없어요.</p>':''}
+   <div class="bar"><label style="display:flex;align-items:center;gap:6px;font-size:14px">문항 수<input id="pkN_${s.id}" type="number" min="0" inputmode="numeric" value="${F.n&&isFinite(F.n)?F.n:0}" style="width:84px"></label><label style="display:flex;align-items:center;gap:6px;font-size:14px"><input type="checkbox" id="pkA_${s.id}" ${F.all?'checked':''} style="width:18px;min-height:18px">범위 안 전부 (${inT.length}문항)</label><button class="btn sm" data-pick="${s.id}">개별 오답자료 랜덤 뽑기</button>${sample.length?`<button class="btn ghost sm" data-copypick="${s.id}">목록 복사</button>`:''}${sample.some(x=>x.bid&&S.books[x.bid])?`<button class="btn sm" data-hwpx="${s.id}">파일로 저장</button>`:''}</div>
+   ${F.tried&&!sample.length&&!F.need?'<p class="note">고른 조건에 맞는 오답 문항이 없어요.</p>':''}
    ${sample.length?`<p class="note">${sample.length}문항을 뽑았어요.${pickF[s.id]?.short?' 조건에 맞는 오답이 모자라 있는 만큼 넣었어요.':''}</p><ol style="margin:0;padding-left:1.6em;display:grid;gap:4px">${sample.map(x=>`<li><b>${esc(x.src)} ${x.no}번</b> <span class="note">${esc(x.kind)} · ${esc(x.unit||'-')} · ${esc(x.type||'-')} · 난이도 ${esc(x.diff||'-')}</span></li>`).join('')}</ol>`:''}`;
 }
 let pickF={};
@@ -244,12 +244,13 @@ document.addEventListener('change',e=>{const x=e.target;if(!x.dataset||!x.datase
 function readPick(s){
   const rt=$('#box').querySelector(`[data-pkdet="${s.id}"],[data-pku="${s.id}"],#pkN_${s.id}`)?$('#box'):document,q=sel=>[...rt.querySelectorAll(sel)];
   const chk=g=>{const c=q(`[data-${g}="${s.id}"]`);return c.length&&c.some(x=>!x.checked)?c.filter(x=>x.checked).map(x=>x.value):null};
-  const n=Math.max(1,parseInt(rt.querySelector('#pkN_'+s.id)?.value)||30),all=!!rt.querySelector('#pkA_'+s.id)?.checked,ex=q(`[data-pks="${s.id}"]`).filter(x=>!x.checked).map(x=>x.value),exOld=(pickF[s.id]?.ex||[]).filter(k=>!q(`[data-pks="${s.id}"]`).some(x=>x.value===k)),us=chk('pku'),ts=chk('pkt');
+  const n=Math.max(0,parseInt(rt.querySelector('#pkN_'+s.id)?.value)||0),all=!!rt.querySelector('#pkA_'+s.id)?.checked,ex=q(`[data-pks="${s.id}"]`).filter(x=>!x.checked).map(x=>x.value),exOld=(pickF[s.id]?.ex||[]).filter(k=>!q(`[data-pks="${s.id}"]`).some(x=>x.value===k)),us=chk('pku'),ts=chk('pkt');
   const dn={};q(`[data-pkdf="${s.id}"]`).forEach(x=>{const v=parseInt(x.value);if(v>0)dn[x.dataset.v]=v});
-  pickF[s.id]={...(pickF[s.id]||{}),n,all,ex:[...exOld,...ex],src:null,us,ts,dn,u:'',t:'',op:1};
+  pickF[s.id]={...(pickF[s.id]||{}),n,all,ex:[...exOld,...ex],src:null,us,ts,dn,u:'',t:'',op:(d=>d?(d.open?1:0):pickF[s.id]?.op)(rt.querySelector(`[data-pkdet="${s.id}"]`))};
 }
 function makePick(s){
-  readPick(s);const {n,all,ex,us,ts,dn}=pickF[s.id];
+  readPick(s);const {n,all,ex,us,ts,dn}=pickF[s.id];pickF[s.id].tried=1;
+  if(!all&&!n&&!Object.keys(dn).length){toast('문항 수를 적거나 난이도별 문항 수를 채워 주세요');pickF[s.id].need=1;return}pickF[s.id].need=0;
   const log=itemLog(s),wrong=log.filter(x=>!x.ok&&(!us||us.includes(x.unit))&&(!ts||ts.includes((x.unit||'')+TSEP+(x.type||'')))&&!ex.includes(x.sk)&&inScope(x,pickF[s.id]));
   const wu=new Map(weak(log,'unit').map((o,i)=>[o.k,i]));
   const rk=L=>L.map(x=>({x,r:Math.random()+(wu.get(x.unit)??9)*0.15})).sort((a,b)=>a.r-b.r).map(o=>o.x);
