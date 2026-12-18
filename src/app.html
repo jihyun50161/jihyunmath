@@ -625,13 +625,18 @@ const hwLine=h=>{const by=new Map();if(hasItems(h))h.items.forEach((x,i)=>{const
   if(!by.size&&(h.bid||h.nums))by.set(h.bid||'',[]);
   const parts=[...by].map(([bid,ns])=>{const bn=S.books[bid]?.name||'',r=ns.length?rngTxt(ns):String(h.nums||'').trim();return [bn,r?r+'번':''].filter(Boolean).join(' ')}).filter(Boolean);
   return h.title+(parts.length?' - '+parts.join(', '):'')+(h.desc?' ('+h.desc+')':'')};
+// the class day before date, by the class timetable, skipping 휴강 days (looks back up to 60 days)
+const prevClass=(cid,date)=>{const c=S.classes[cid];if(!c)return '';const days=new Set(parseSched(c.sched).map(x=>x.day));if(!days.size)return '';const d=new Date(date+'T12:00:00');
+  for(let i=1;i<=60;i++){d.setDate(d.getDate()-1);const ds=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());if(days.has(dow(ds))&&!isOff(cid,ds))return ds}return ''};
 function noticeText(s,date,cid){
   const a=rec(date,cid,s.id)||sessions(s,date).map(z=>rec(date,z.sess,s.id)).find(Boolean);
-  const hs=byDate(S.hw).filter(h=>h.date===date&&(!h.cid||h.cid===cid));
+  const hs=byDate(S.hw).filter(h=>h.date===date&&(!h.cid||h.cid===cid)&&forHw(h,s));
   const ts=byDate(S.tests).filter(t=>t.date===date&&(t.kind||'복습테스트')==='복습테스트'&&(!t.cid||t.cid===cid));
   const sec=(h,L)=>[h,...L.map(x=>'-'+x),''];
-  const many=hs.length>1,hwD=hs.map(h=>{const r=hwRes(h,s.id);return (many?h.title+' ':'')+(r?r.done+'%':'미제출')});
-  const hwR=hs.filter(hasItems).map(h=>{const r=hwRes(h,s.id),hx=r&&r.auto?hwFix(h,s.id):null;return (many?h.title+' ':'')+(r?r.rate+'%'+(r.nb?' (미응답 '+r.nb+'문항)':'')+(hx?(hx.done?' / 오답 완료':` / 오답 미완료(${leftTxt(hx)})`):''):'미제출')});
+  // completion and accuracy are for the homework given in the class just before this one
+  const pd=prevClass(cid,date),ph=pd?byDate(S.hw).filter(h=>h.date===pd&&h.cid===cid&&forHw(h,s)):[];
+  const many=ph.length>1,hwD=ph.map(h=>{const r=hwRes(h,s.id);return (many?h.title+' ':'')+(r?r.done+'%':'미제출')});
+  const hwR=ph.filter(hasItems).map(h=>{const r=hwRes(h,s.id),hx=r&&r.auto?hwFix(h,s.id):null;return (many?h.title+' ':'')+(r?r.rate+'%'+(r.nb?' (미응답 '+r.nb+'문항)':'')+(hx?(hx.done?' / 오답 완료':` / 오답 미완료(${leftTxt(hx)})`):''):'미제출')});
   const tL=ts.flatMap(t=>{const r=testRes(t,s.id),tb=testTable(t),o=tb.rs.find(q=>q.id===s.id);const fx=r&&r.auto?fixSt(t,s.id):null;
     if(!r||!o)return ['',`복습테스트${ts.length>1?' ('+t.title+')':''}`,'미응시'];
     return ['',`복습테스트${ts.length>1?' ('+t.title+')':''}`,`점수 : ${r.sc}점${pfTxt(t,r)}`,`석차 : ${o.rank}/${tb.n}`,`반평균 : ${tb.avgSc}점`,...(r.auto?[fx?(fx.done?'오답 완료':`오답 미완료 (${fx.left}문항 남음)`):'오답 없음']:[])]});
@@ -640,7 +645,7 @@ function noticeText(s,date,cid){
   return [`안녕하세요 ${cfg().aname||'다원수학'}입니다.`,`${cName(cid)} ${s.name}학생 ${ymdK(date)} 알림장입니다.`,'',
    ...sec('출결',[a?a.status+(a.time?' (등원 '+kTime(a.time)+')':'')+(a.note?' · 사유: '+a.note:''):'기록 없음']),
    ...sec('진도',[cn.prog||planProg(cid,date)||'입력 없음']),...sec('과제',hwNew?hwNew.split(' · '):['오늘 과제 없음']),
-   ...sec('과제 완성도',hwD.length?hwD:['오늘 검사한 과제 없음']),...(hwR.length?sec('과제 정답률',hwR):[]),
+   ...(hwD.length?sec(`과제 완성도 (${md(pd)} 과제)`,hwD):[]),...(hwR.length?sec('과제 정답률',hwR):[]),
    ...(tL.length?tL.slice(1):['복습테스트','-오늘 본 테스트 없음']),...(cm?['',cm]:[]),'',`학생 관리 페이지: ${cfg().link||APPURL}`,'','감사합니다.'].join('\n');
 }
 function vNotice(){
