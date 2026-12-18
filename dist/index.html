@@ -129,7 +129,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='5a2165a-1797583155'</script><script src="app.js?v=5a2165a-1797583155"></script>
+<script>window.APPV='e9533e2-1797584167'</script><script src="app.js?v=e9533e2-1797584167"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -1001,7 +1001,7 @@ function clsSheet(cid){
     if(b.dataset.cgrp){grp=b.dataset.cgrp}else if(b.hasAttribute('data-cgback')){grp=''}else{const g=groups().find(x=>x.k===grp);const all=g.L.every(st=>sel.has(st.id));g.L.forEach(st=>all?sel.delete(st.id):sel.add(st.id))}draw()});
   draw();
   let delArm=0;$('#clDel')?.addEventListener('click',async()=>{if(!delArm){delArm=1;$('#clDel').textContent='정말 반 삭제';toast('한 번 더 누르면 반이 삭제돼요. 학생은 남고 이 반 배정만 빠져요');return}
-    const ws=[['classes/'+cid,null]];ss.forEach(st=>{if(inC(st,cid)){const{id,...o}=st;o.cids=st.cids.filter(x=>x!==cid);ws.push(['students/'+id,o])}});if(await saveMany(ws)){closeSheet();if(stF===cid)stF='all';toast('반을 삭제했어요')}});
+    const ws=[['classes/'+cid,null],...wipeSet([cid]).ws];ss.forEach(st=>{if(inC(st,cid)){const{id,...o}=st;o.cids=st.cids.filter(x=>x!==cid);ws.push(['students/'+id,o])}});if(await saveMany(ws)){closeSheet();if(stF===cid)stF='all';toast('반을 삭제했어요')}});
   $('#clf').addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(e.target),id=cid||uid(),on=sel;$('#clBtn').disabled=true;
     const o={...(cid?S.classes[cid]:{}),name:String(fd.get('name')||'').trim(),type:fd.get('type')||'정규',sched:String(fd.get('sched')||'').trim(),order:+fd.get('order')||99};
     const ws=[['classes/'+id,o]];ss.forEach(st=>{const has=inC(st,id),want=on.has(st.id);if(has===want)return;const{id:sid,...x}=st;x.cids=want?[...st.cids,id]:st.cids.filter(q=>q!==id);ws.push(['students/'+sid,x])});
@@ -1659,7 +1659,11 @@ document.addEventListener('submit',async e=>{
 });
 setInterval(()=>{if(teacher()&&tab==='att')render()},60000);
 // auto absence: no check-in by class start + absMin minutes (runs while a teacher screen is open)
-let absRun=false;async function autoAbs(){if(absRun||!teacher())return;absRun=true;try{const td=today(),now=nowMin(),lim=absMin(),ws=[];
+// records of a deleted class, and automatic absences of a student who has left that class, are removed
+async function attClean(){const ws=[];for(const c of ['att','checkins'])for(const [k,v] of Object.entries(S[c]||{})){if(!v||!v.sess||v.sess==='clinic')continue;const st=S.students[v.sid];
+  if(!S.classes[v.sess]||(c==='att'&&v.auto&&v.status==='결석'&&st&&!(st.cids||[]).includes(v.sess)))ws.push([c+'/'+k,null])}
+  if(ws.length)await saveMany(ws)}
+let absRun=false;async function autoAbs(){if(absRun||!teacher())return;absRun=true;try{if(Object.keys(S.classes).length)await attClean();const td=today(),now=nowMin(),lim=absMin(),ws=[];
   for(const s of studs())for(const z of sessions(s,td)){if(now<mins(z.start)+lim||now>=mins(z.end))continue;const k=aKey(td,z.sess,s.id);if(S.att[k]||rec(td,z.sess,s.id))continue;ws.push(['att/'+k,{sid:s.id,date:td,sess:z.sess,status:'결석',note:'',auto:1}])}
   if(ws.length){await saveMany(ws);toast(`${ws.length}명을 자동 결석 처리했어요`)}}finally{absRun=false}}
 setInterval(autoAbs,60000);setTimeout(autoAbs,8000);
