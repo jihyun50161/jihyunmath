@@ -129,7 +129,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='575e6f5-1797595772'</script><script src="app.js?v=575e6f5-1797595772"></script>
+<script>window.APPV='e2285ea-1797596214'</script><script src="app.js?v=e2285ea-1797596214"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -385,7 +385,7 @@ function drawTools(){
   const T=$('#tools');
   if(!teacher()){T.innerHTML='';return}
   const add={tests:'+ 테스트 추가',hw:'+ 과제 입력',media:'+ 강의 영상 추가',students:'+ 신규생 등록'}[tab];
-  T.innerHTML=`<div class="bar"><h2 class="grow" style="margin:0">${TT[tab]}</h2>${tab==='att'||tab==='notice'?`<input type="date" id="attDate" value="${attDate}" style="width:auto">`:''}${tab==='media'?'<button class="btn ghost" id="addFolder">+ 자료실 폴더</button><button class="btn ghost" id="addFile">+ 자료 올리기</button>':''}${tab==='hw'?'<button class="btn ghost" id="addBook">+ 교재 올리기</button>':''}${tab==='notice'?'<button class="btn ghost" id="bulkSms">단체 문자</button>':''}${tab==='students'?`<button class="btn ghost" id="cfgBtn">학원 설정</button><button class="btn ghost" id="clsWipe" style="color:var(--bad)">반 기록 지우기</button><button class="btn ghost" id="addCls">+ 반 추가</button><button class="btn ${stView==='status'?'':'ghost'}" id="stStatus">${stView==='status'?'← 반 목록':'학생 현황'}</button>`:''}${add?`<button class="btn" id="add">${add}</button>`:''}</div>${tab!=='students'&&tab!=='media'&&tab!=='files'&&tab!=='cons'?clsPills(tab!=='att'&&tab!=='notice'&&tab!=='plan'):''}`;
+  T.innerHTML=`<div class="bar"><h2 class="grow" style="margin:0">${TT[tab]}</h2>${tab==='att'||tab==='notice'?`<input type="date" id="attDate" value="${attDate}" style="width:auto">`:''}${tab==='media'?'<button class="btn ghost" id="addFolder">+ 자료실 폴더</button><button class="btn ghost" id="addFile">+ 자료 올리기</button>':''}${tab==='hw'?'<button class="btn ghost" id="addBook">+ 교재 올리기</button>':''}${tab==='notice'?'<button class="btn ghost" id="bulkSms">단체 문자</button>':''}${tab==='tests'?'<button class="btn ghost" id="rndTest">교재에서 랜덤 복습테스트</button>':''}${tab==='students'?`<button class="btn ghost" id="cfgBtn">학원 설정</button><button class="btn ghost" id="clsWipe" style="color:var(--bad)">반 기록 지우기</button><button class="btn ghost" id="addCls">+ 반 추가</button><button class="btn ${stView==='status'?'':'ghost'}" id="stStatus">${stView==='status'?'← 반 목록':'학생 현황'}</button>`:''}${add?`<button class="btn" id="add">${add}</button>`:''}</div>${tab!=='students'&&tab!=='media'&&tab!=='files'&&tab!=='cons'?clsPills(tab!=='att'&&tab!=='notice'&&tab!=='plan'):''}`;
 }
 function render(){
   if(mode!=='ready')return;
@@ -1488,6 +1488,42 @@ async function exportWrong(sid){
 }
 const scHash=(sid,c)=>sha('jhm-att:'+sid+':'+String(c).trim());
 async function sha(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+/* ---------- random review test from textbooks ---------- */
+let RT=null;
+function rtPool(){const r=RT;return r.bids.flatMap(bid=>(S.books[bid]?.probs||[]).map((p,i)=>({bid,no:+(p.no||i+1),ans:p.ans,unit:p.unit||'',type:p.type||'',diff:p.diff||'',pv:p.pv||''})))
+  .filter(x=>x.ans&&(!r.a||x.no>=r.a)&&(!r.b||x.no<=r.b)&&(!r.us.length||r.us.includes(x.unit))&&(!r.ds.length||r.ds.includes(x.diff)))}
+function rtSheet(){const r=RT,bks=booksOf(['교재']),pool=rtPool(),units=[...new Set(r.bids.flatMap(b=>(S.books[b]?.probs||[]).map(p=>p.unit).filter(Boolean)))];
+  openSheet(`<h2 style="margin:0 0 8px">교재에서 랜덤 복습테스트</h2>
+   <div class="f"><div class="bar" style="gap:8px;margin:0"><label style="flex:1 1 140px">반<select id="rtC">${clsList().map(c=>`<option value="${c.id}" ${c.id===r.cid?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label><label style="flex:0 0 auto">날짜<input type="date" id="rtD" value="${esc(r.date)}"></label><label style="flex:0 0 auto">문항 수<input type="number" id="rtN" min="1" value="${r.n}" style="width:80px"></label></div>
+   <label>테스트 이름<input id="rtT" value="${esc(r.title)}"></label>
+   <p class="note" style="margin:4px 0 0">교재 고르기 (여러 권 가능 · 정답이 있는 문항만 뽑아요)</p><div class="pills">${bks.map(b=>`<button type="button" class="pill ${r.bids.includes(b.id)?'on':''}" data-rtb="${b.id}">${gsTag(b.gs)}${esc(b.name)} <span class="note">${(b.probs||[]).length}</span></button>`).join('')||'<span class="note">올린 교재가 없어요</span>'}</div>
+   <div class="bar" style="gap:8px;margin:0;align-items:end"><label style="flex:0 0 auto">문항 번호 범위<span style="display:flex;gap:4px;align-items:center"><input type="number" id="rtA" min="1" value="${r.a||''}" placeholder="처음" style="width:80px">~<input type="number" id="rtB" min="1" value="${r.b||''}" placeholder="끝" style="width:80px"></span></label>
+    <span style="display:flex;gap:6px;align-items:center">난이도 ${['상','중','하'].map(d=>`<label style="display:inline-flex;gap:3px;align-items:center"><input type="checkbox" data-rtd="${d}" ${r.ds.includes(d)?'checked':''} style="width:auto">${d}</label>`).join('')}</span></div>
+   ${units.length?`<p class="note" style="margin:4px 0 0">단원 (고르지 않으면 전체)</p><div class="pills">${units.map(u=>`<button type="button" class="pill ${r.us.includes(u)?'on':''}" data-rtu="${esc(u)}">${esc(u)}</button>`).join('')}</div>`:''}
+   <p style="margin:6px 0 0"><b>뽑을 수 있는 문항 ${pool.length}개</b>${pool.length<r.n?` <span class="tag no">${r.n}문항보다 적어요</span>`:''}</p>
+   <div class="bar" style="margin:0"><button type="button" class="btn ghost" id="rtPick">${r.pick?'다시 뽑기':'뽑기'}</button></div>
+   ${r.pick?`<div class="scroll"><table><thead><tr><th>번호</th><th>교재</th><th>교재 번호</th><th>단원</th><th>난이도</th><th>정답</th></tr></thead><tbody>${r.pick.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(S.books[x.bid]?.name||'')}</td><td>${x.no}번</td><td>${esc(x.unit)}</td><td>${esc(x.diff)}</td><td>${esc(x.ans)}</td></tr>`).join('')}</tbody></table></div>
+   <div class="bar" style="margin:0"><button type="button" class="btn" id="rtSave">이 문항으로 테스트 만들기</button>${r.pick.every(x=>S.books[x.bid]?.asset)?'<button type="button" class="btn ghost" id="rtFile">시험지 한글 파일 받기</button>':''}</div>`:''}
+   <div class="bar" style="margin:0"><button type="button" class="btn ghost" data-close>닫기</button></div></div>`)}
+function rtRead(){const r=RT;r.cid=$('#rtC')?.value||r.cid;r.date=$('#rtD')?.value||r.date;r.n=Math.max(1,+($('#rtN')?.value)||10);r.title=$('#rtT')?.value??r.title;r.a=+($('#rtA')?.value)||0;r.b=+($('#rtB')?.value)||0;r.ds=[...document.querySelectorAll('[data-rtd]:checked')].map(i=>i.dataset.rtd)}
+const rtTitle=r=>`${(r.date||today()).replace(/-/g,'').slice(2)} ${cName(r.cid)} 복습테스트`;
+document.addEventListener('change',e=>{if(!RT||!e.target.closest?.('#box'))return;const id=e.target.id;if(['rtC','rtD','rtN','rtA','rtB'].includes(id)||e.target.dataset.rtd){const auto=RT.title===rtTitle(RT);rtRead();if(auto)RT.title=rtTitle(RT);if(id!=='rtN'&&id!=='rtC'&&id!=='rtD')RT.pick=null;rtSheet()}},true);
+document.addEventListener('click',async e=>{const b=e.target.closest('#rndTest,[data-rtb],[data-rtu],#rtPick,#rtSave,#rtFile');if(!b||!teacher())return;e.stopPropagation();
+  if(b.id==='rndTest'){const c0=cls&&S.classes[cls]?cls:clsList()[0]?.id||'';RT={cid:c0,date:today(),n:10,bids:[],us:[],ds:[],a:0,b:0,pick:null};RT.title=rtTitle(RT);rtSheet();return}
+  rtRead();
+  if(b.dataset.rtb){const k=b.dataset.rtb;RT.bids=RT.bids.includes(k)?RT.bids.filter(x=>x!==k):[...RT.bids,k];RT.us=[];RT.pick=null;rtSheet();return}
+  if(b.dataset.rtu!=null){const u=b.dataset.rtu;RT.us=RT.us.includes(u)?RT.us.filter(x=>x!==u):[...RT.us,u];RT.pick=null;rtSheet();return}
+  if(b.id==='rtPick'){const pool=rtPool();if(!pool.length){toast('뽑을 문항이 없어요. 교재와 범위를 확인해 주세요');return}
+    for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}
+    RT.pick=pool.slice(0,RT.n).sort((x,y)=>RT.bids.indexOf(x.bid)-RT.bids.indexOf(y.bid)||x.no-y.no);rtSheet();return}
+  if(b.id==='rtSave'){if(!RT.cid){toast('반을 골라 주세요');return}const t={kind:'복습테스트',title:(RT.title||rtTitle(RT)).trim(),date:RT.date,cid:RT.cid,gs:S.books[RT.pick[0].bid]?.gs||'',rnd:1,items:RT.pick.map(x=>({ans:plainAns(x.ans),pts:1,bid:x.bid,no:x.no,unit:x.unit,type:x.type,diff:x.diff}))};
+    b.disabled=true;if(await save('tests/'+uid(),t)){toast(`${t.items.length}문항 복습테스트를 만들었어요`);b.textContent='만들었어요 ✓'}else b.disabled=false;return}
+  if(b.id==='rtFile'){const dl=await claude.use('downloads');if(!dl){toast('이 화면에서는 파일을 받을 수 없어요');return}toast('시험지를 만드는 중이에요…');
+    const by=new Map();RT.pick.forEach(x=>{if(!by.has(x.bid))by.set(x.bid,new Set());by.get(x.bid).add(x.no)});const list=[...by].map(([bid,keep])=>({bk:{...S.books[bid],__id:bid},keep}));
+    const title=(RT.title||rtTitle(RT)).trim(),units=[...new Set(RT.pick.map(x=>x.unit).filter(Boolean))];
+    const info={title,lines:[['수업일',(RT.date||'').replace(/-/g,'.')],['해당 단원',units.join(', ')||'-'],['교재',[...by.keys()].map(k=>S.books[k]?.name).join(', ')],['문항 수',RT.pick.length+'문항']],list:RT.pick.map(x=>`${S.books[x.bid]?.name||''} ${x.no}번`)};
+    try{const Z=await jszip(),data=await mergeWrong(Z,list,RT.pick.map(x=>x.bid+':'+x.no),info);await dl.save({filename:`${title}.hwpx`.replace(/[\\/:*?"<>|]/g,'_'),data:new Blob([data],{type:'application/hwp+zip'})});toast('시험지를 저장했어요')}catch(er){if(er&&er.code==='declined')return;toast('만들지 못했어요: '+(er.message||er.code||er))}return}
+},true);
 /* ---------- events ---------- */
 document.addEventListener('input',e=>{if(e.target.id==='bkTxt')bulkCount()},true);
 document.addEventListener('change',e=>{if(e.target.dataset?.rcp==='bk')bulkCount()},true);
