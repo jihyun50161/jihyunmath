@@ -131,7 +131,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='0a60265-1797630560'</script><script src="app.js?v=0a60265-1797630560"></script>
+<script>window.APPV='2742f0b-1797630735'</script><script src="app.js?v=2742f0b-1797630735"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -746,14 +746,24 @@ function vSHw(){
    <div class="kpis"><div class="kpi"><b>${rs.length}/${x.hws.length}</b><span>제출·검사한 과제</span></div><div class="kpi"><b>${pctTxt(x.hw)}</b><span>내 평균 완성도</span></div>${(()=>{const L=x.hws.filter(h=>h.cid),v=avg(L.flatMap(hwDones));return L.length?`<div class="kpi"><b>${pctTxt(v)}</b><span>반 평균 완성도</span></div>`:''})()}<div class="kpi"><b>${pctTxt(avg(auto.map(r=>r.rate)))}</b><span>평균 정답률</span></div><div class="kpi"><b>${topAch(x.achC)}</b><span>성취도</span></div></div>
    ${x.hws.length?`<div class="list">${x.hws.map(h=>hwRow(h,s,!parent())).join('')}</div>`:'<div class="empty">아직 과제가 없어요.</div>'}`;
 }
-let snbDate='';
+let snbDate='',snbMon='',snbCal=false;
+// month calendar for the notice tab: days with a notice are marked, tap a day to read it
+function nbCal(dates){const has=new Set(dates);if(!snbMon)snbMon=(snbDate||today()).slice(0,7);const [y,m]=snbMon.split('-').map(Number),first=new Date(y,m-1,1),n=new Date(y,m,0).getDate(),pad=first.getDay(),td=today();
+  const mv=k=>{const d=new Date(y,m-1+k,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')},cnt=dates.filter(d=>d.startsWith(snbMon)).length;
+  const cells=[...Array(pad).fill(''),...Array.from({length:n},(_,i)=>snbMon+'-'+String(i+1).padStart(2,'0'))];
+  return `<div class="sec" style="padding:10px 12px"><div class="bar" style="margin:0 0 8px;justify-content:space-between"><button type="button" class="btn ghost sm" data-snbm="${mv(-1)}" aria-label="이전 달">‹</button><b>${y}년 ${m}월 <span class="note" style="font-weight:400">알림장 ${cnt}개</span></b><button type="button" class="btn ghost sm" data-snbm="${mv(1)}" aria-label="다음 달">›</button></div>
+   <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:13px">${['일','월','화','수','목','금','토'].map((w,i)=>`<span class="note" style="color:${i===0?'var(--acc)':i===6?'var(--blue2)':''}">${w}</span>`).join('')}
+   ${cells.map(d=>{if(!d)return '<span></span>';const h=has.has(d),on=d===snbDate;return `<button type="button" ${h?`data-snbd="${d}"`:'disabled'} style="all:unset;box-sizing:border-box;cursor:${h?'pointer':'default'};height:38px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:${h?700:400};color:${h?'var(--ink)':'var(--mute)'};background:${on?'var(--blue2)':h?'#e6f4fd':'transparent'};${on?'color:#fff;':''}${d===td&&!on?'outline:1.5px solid var(--blue2);':''}">${+d.slice(8)}${h?`<i style="width:5px;height:5px;border-radius:50%;background:${on?'#fff':'var(--blue2)'};margin-top:2px"></i>`:''}</button>`}).join('')}</div>
+   <p class="note" style="margin:8px 0 0">파란 점이 있는 날이 알림장을 받은 날이에요. 날짜를 누르면 그날 알림장이 보여요.</p></div>`}
 function vNbox(){
   const s=meS(),L=byDate(S.notices,'date').filter(n=>n.sid===s.id);
   if(!L.length)return '<h2 style="margin-top:0">알림장</h2><div class="empty">아직 받은 알림장이 없어요.</div>';
   const dates=[...new Set(L.map(n=>n.date))];if(!snbDate)snbDate=dates[0];const has=dates.includes(snbDate);
-  return `<div class="bar"><h2 class="grow" style="margin:0">알림장</h2><input type="date" id="snbDate" value="${snbDate}" style="width:auto" aria-label="날짜"></div>
-   <div class="bar" style="gap:6px;margin:4px 0 8px"><span class="note">받은 날</span>${dates.slice(0,6).map(d=>`<button type="button" class="pill ${d===snbDate?'on':''}" data-snbd="${d}">${md(d)} ${dow(d)}</button>`).join('')}</div>
-   ${has?'':`<div class="empty">${md(snbDate)} ${dow(snbDate)}요일에는 받은 알림장이 없어요.</div>`}
+  return `<h2 style="margin:0 0 8px">알림장</h2>
+   <div class="bar" style="gap:6px;margin:0 0 8px"><span class="note">받은 날</span>${dates.slice(0,5).map(d=>`<button type="button" class="pill ${d===snbDate?'on':''}" data-snbd="${d}">${md(d)} ${dow(d)}</button>`).join('')}<button type="button" class="btn ghost sm" data-snbc="1" aria-expanded="${snbCal}">${snbCal?'달력 닫기':'날짜 선택'}</button></div>
+   ${snbCal?nbCal(dates):''}
+   <h3 style="margin:10px 0 6px">${md(snbDate)} ${dow(snbDate)}요일 알림장</h3>
+   ${has?'':`<div class="empty">이 날에는 받은 알림장이 없어요.</div>`}
    ${L.filter(n=>n.date===snbDate).map(n=>`<div class="sec"><p class="note" style="margin:0">${esc(cName(n.cid))}</p><pre style="white-space:pre-wrap;font:inherit;font-size:15px;margin:8px 0 0">${esc(n.text)}</pre></div>`).join('')}`;
 }
 const ymdK=d=>{const[y,m,dd]=d.split('-');return y.slice(2)+'년'+m+'월'+dd+'일'};
@@ -1601,7 +1611,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('#rndTest,[
 window.addEventListener('focusin',e=>{const x=e.target;if(/^(date|month)$/.test(x.type))x._empty=!x.value},true);
 window.addEventListener('change',e=>{const x=e.target;if(x._rel||!/^(date|month)$/.test(x.type)||!x._empty||!matchMedia('(pointer:coarse)').matches||document.activeElement!==x)return;e.stopImmediatePropagation();x._pend=1},true);
 window.addEventListener('focusout',e=>{const x=e.target;if(!x._pend)return;x._pend=0;x._empty=0;x._rel=1;x.dispatchEvent(new Event('change',{bubbles:true}));x._rel=0},true);
-document.addEventListener('click',e=>{const b=e.target.closest('[data-snbd]');if(!b)return;e.stopPropagation();snbDate=b.dataset.snbd;render()},true);
+document.addEventListener('click',e=>{const b=e.target.closest('[data-snbd],[data-snbm],[data-snbc]');if(!b)return;e.stopPropagation();if(b.dataset.snbc){snbCal=!snbCal;snbMon=(snbDate||today()).slice(0,7)}else if(b.dataset.snbm)snbMon=b.dataset.snbm;else{snbDate=b.dataset.snbd;snbCal=false}render()},true);
 document.addEventListener('input',e=>{if(e.target.id==='bkTxt')bulkCount()},true);
 document.addEventListener('change',e=>{if(e.target.dataset?.rcp==='bk')bulkCount()},true);
 document.addEventListener('click',async e=>{const b=e.target.closest('#bulkSms,[data-bkc],[data-bkall],#bkGo');if(!b||!teacher())return;e.stopPropagation();
