@@ -131,7 +131,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='1397ed0-1797630334'</script><script src="app.js?v=1397ed0-1797630334"></script>
+<script>window.APPV='0a60265-1797630560'</script><script src="app.js?v=0a60265-1797630560"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -648,7 +648,7 @@ function wrongTable(h,answers,isTest,fix){
 }
 const nowDT=()=>today()+'T'+nowHMS().slice(0,5);
 const asgOf=s=>byDate(S.tests).filter(t=>(t.sids||[]).includes(s.id)&&hasItems(t));
-function myTests(s){const L=asgOf(s);if(!L.length)return '';const P=parent();
+function myTests(s){const L=asgOf(s).filter(t=>!t.due||nowDT()<=t.due);if(!L.length)return '';const P=parent();
   const open=L.filter(t=>!tAns(t,s.id));
   return `<div class="sec" ${open.length&&!P?'style="border:2px solid var(--blue2)"':''}><h2>배정된 테스트 <span class="note">${open.length?'미응시 '+open.length+'개':'모두 응시했어요'}</span></h2><div class="list">${L.map(t=>{const r=testRes(t,s.id),late=t.due&&nowDT()>t.due;
    return `<div class="row"><div class="t"><span style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:2px"><span class="tag" style="margin:0">${esc(t.kind||'테스트')}</span>${gsTag(t.gs||S.books[t.bid]?.gs)}</span><b>${esc(t.title)}</b><small>${t.items.length}문항${t.due?' · 기한 '+kDT(t.due):''}${r?' · 제출함':late?' · 기한 지남':''}</small></div>${r?`<b style="font-size:18px">${r.sc}<span class="note">/${r.mx}</span></b>${pfTag(t,r)}${fixTag(t,s.id)}<button class="btn ghost sm" ${P?`data-twrong="${t.id}" data-sid="${s.id}"`:`data-tans="${t.id}"`}>${P?'채점 결과':'채점 결과·수정'}</button>${P?'':`<button class="btn ghost sm" data-twrong="${t.id}" data-sid="${s.id}">오답 확인</button>`}`:P?'<span class="tag no">미응시</span>':late?'<span class="tag no">기한 지남</span>':`<button class="btn sm" data-tans="${t.id}">답안 입력</button>`}</div>`}).join('')}</div></div>`}
@@ -921,7 +921,7 @@ function testCards(s,x){
    const mw=!r.auto&&t.wrongs&&t.wrongs[s.id]?String(t.wrongs[s.id]):null;const wr=r.wrong&&hasItems(t)?r.wrong.map(i=>`${t.items[i].no||i+1}번`).join(', '):mw?parseNums(mw).map(n=>n+'번').join(', '):'';
    return `<div class="row"><div class="t"><span style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:2px"><span class="tag" style="margin:0">${esc(t.kind||'테스트')}</span>${gsTag(t.gs||S.books[t.bid]?.gs)}</span><b>${esc(t.title)}</b><small>${md(t.date)} · 반평균 ${tb.avgSc??'–'}점 · 석차 ${o?o.rank+'/'+tb.n:'–'}${g?` · <b>예상 ${g.g}등급</b>`:''}</small>
     <div class="meter" style="margin-top:6px"><i style="width:${Math.round(r.sc/(r.mx||100)*100)}%"></i></div>
-    </div><span style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none"><b style="font-size:20px">${r.sc}<span class="note">/${r.mx}</span></b>${pfTag(t,r)}</span><button class="btn sm" data-twrong="${t.id}" data-sid="${s.id}">오답 확인</button>${hasItems(t)?`<button class="btn ghost sm" data-tdetail="${t.id}" data-sid="${s.id}">문항별 분석</button>`:''}${okUrl(t.url)?`<a class="btn ghost sm" href="${esc(t.url)}" target="_blank" rel="noopener" style="text-decoration:none">시험지</a>`:''}</div>`};
+    </div><span style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none"><b style="font-size:20px">${r.sc}<span class="note">/${r.mx}</span></b>${pfTag(t,r)}</span><div style="flex:1 1 100%;display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" data-twrong="${t.id}" data-sid="${s.id}">채점 결과</button>${hasItems(t)?`<button class="btn ghost sm" data-tdetail="${t.id}" data-sid="${s.id}">문항별 분석</button>`:''}${okUrl(t.url)?`<a class="btn ghost sm" href="${esc(t.url)}" target="_blank" rel="noopener" style="text-decoration:none">시험지</a>`:''}</div></div>`};
   const rest=all.slice(3);
   return `${trendHtml(x)}<div class="list">${all.slice(0,3).map(card).join('')}</div>${rest.length?`<details style="margin-top:10px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">지난 테스트 결과 모두 보기 (${rest.length})</summary><div class="list">${rest.map(card).join('')}</div></details>`:''}`;
 }
