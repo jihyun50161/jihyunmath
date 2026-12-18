@@ -12,4 +12,4 @@ jobs:
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
       - uses: google-github-actions/setup-gcloud@v2
-      - run: gcloud logging read 'resource.labels.service_name="smsqueue" AND severity>=WARNING' --project jihyunmath --limit 10 --format='value(timestamp,textPayload,jsonPayload.message)' --freshness=2h | sed -E 's/(apiKey=)[^,]*/\1***/g'
+      - run: gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name=~"^(smsqueue|smscheckin|smsabsent|autoabsent)$" AND severity>=WARNING' --project jihyunmath --limit 30 --format='value(timestamp,resource.labels.service_name,textPayload,jsonPayload.message)' --freshness=12h | sed -E 's/(apiKey=)[^,]*/\1***/g'
