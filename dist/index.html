@@ -131,7 +131,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='836e529-1797632530'</script><script src="app.js?v=836e529-1797632530"></script>
+<script>window.APPV='2a85e84-1797632708'</script><script src="app.js?v=2a85e84-1797632708"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -271,14 +271,14 @@ function estGrade(t,sid,tb){
   const pct=o.rank/tb.n*100;return{g:CUM.findIndex(c=>pct<=c)+1,by:'석차 비율'}
 }
 function hwRes(h,sid){
-  if(hasItems(h)){const sub=S.hwsub[h.id+'_'+sid];if(!sub)return null;const g=grade(h.items,sub.answers);const rate=g.n?g.ok/g.n*100:0;
-    const nb=g.n-g.ans;return{done:Math.round(g.ans/g.n*100),rate:Math.round(rate),nb,nw:g.wrong.length-nb,nok:g.ok,blank:blankNos(h.items,sub.answers),wno:g.wrong.filter(i=>norm(sub.answers[i]??'')!=='').map(i=>h.items[i].no||i+1),ach:rate>=80?'상':rate>=50?'중':'하',memo:h.records?.[sid]?.memo||'',auto:true,g,at:sub.at}}
+  if(hasItems(h)){const sub=S.hwsub[h.id+'_'+sid];if(!sub)return null;const fa=sub.first||sub.answers,g=grade(h.items,fa);/* the first graded answers count; later fixes do not */const rate=g.n?g.ok/g.n*100:0;
+    const nb=g.n-g.ans;return{done:Math.round(g.ans/g.n*100),rate:Math.round(rate),nb,nw:g.wrong.length-nb,nok:g.ok,blank:blankNos(h.items,fa),wno:g.wrong.filter(i=>norm(fa[i]??'')!=='').map(i=>h.items[i].no||i+1),ach:rate>=80?'상':rate>=50?'중':'하',memo:h.records?.[sid]?.memo||'',auto:true,g,at:sub.at}}
   return h.records&&h.records[sid]||null;
 }
 function itemLog(s){
   const out=[];
   byDate(S.tests).forEach(t=>{if(hasItems(t)&&tAns(t,s.id))t.items.forEach((it,i)=>out.push({src:t.title,kind:t.kind||'테스트',date:t.date,cid:t.cid||'',sk:'T:'+t.id,no:i+1,...it,gs:t.gs||S.books[t.bid]?.gs||S.books[it.bid]?.gs||'',ok:isOk(it,tAns(t,s.id)[i])}))});
-  byDate(S.hw).forEach(h=>{const sub=S.hwsub[h.id+'_'+s.id];if(hasItems(h)&&sub)h.items.forEach((it,i)=>out.push({src:h.title,kind:'과제',date:h.date,cid:h.cid||'',sk:it.bid&&S.books[it.bid]?'B:'+it.bid:'H:'+h.id,no:i+1,...it,gs:h.gs||S.books[it.bid]?.gs||S.books[h.bid]?.gs||'',ok:isOk(it,sub.answers[i])}))});
+  byDate(S.hw).forEach(h=>{const sub=S.hwsub[h.id+'_'+s.id];if(hasItems(h)&&sub)h.items.forEach((it,i)=>out.push({src:h.title,kind:'과제',date:h.date,cid:h.cid||'',sk:it.bid&&S.books[it.bid]?'B:'+it.bid:'H:'+h.id,no:i+1,...it,gs:h.gs||S.books[it.bid]?.gs||S.books[h.bid]?.gs||'',ok:isOk(it,(sub.first||sub.answers)[i])}))});
   return out;
 }
 function weak(log,key){
@@ -570,7 +570,7 @@ function hwView(id,sid){const h={...S.hw[id],id},sb=S.hwsub[id+'_'+sid],st=S.stu
 // a student's own item analysis for one homework: unit, type, difficulty, class rate and their own mark
 function hwMine(id,sid){const h={...S.hw[id],id},sb=S.hwsub[id+'_'+sid];if(!sb)return;const first=sb.first||sb.answers,cur=sb.answers;
   const others=Object.values(S.hwsub||{}).filter(x=>x.hid===id&&x.answers),many=others.length>1;
-  const qs=h.items.map((it,i)=>{const ok=others.filter(x=>isOk(it,x.answers[i])).length;return{i,it,rate:many?Math.round(ok/others.length*100):null}});
+  const qs=h.items.map((it,i)=>{const ok=others.filter(x=>isOk(it,(x.first||x.answers)[i])).length;return{i,it,rate:many?Math.round(ok/others.length*100):null}});
   const mk=(it,i)=>{const f=first?.[i]??'',c=cur?.[i]??'';if(isOk(it,f))return '<b style="color:var(--ok)">○</b> '+esc(f);if(norm(c)!==''&&isOk(it,c))return '<b style="color:#e0a100">△</b> '+esc(c);if(norm(c)==='')return '<b style="color:#2b8fc7">미응답</b>';return '<b style="color:var(--acc)">✕</b> '+esc(c)};
   const g=grade(h.items,first);
   openSheet(`<h2>${esc(h.title)} 문항 분석</h2><p class="note">${md(h.date)} · ${h.items.length}문항 · 처음 제출 정답 ${g.ok}/${g.n}문항${many?' · 정답률은 제출한 반 학생 기준이에요':''}</p>
@@ -581,7 +581,7 @@ function hwStatus(id){
   const h={...S.hw[id],id},ss=studs().filter(s=>forHw(h,s));
   const subs=ss.map(s=>({s,r:hwRes(h,s.id)}));
   const done=subs.filter(o=>o.r);
-  const qs=h.items.map((it,i)=>{const A=done.map(o=>S.hwsub[id+'_'+o.s.id].answers[i]),ok=A.filter(a=>isOk(it,a)).length,nb=A.filter(a=>norm(a??'')==='').length;return{i,it,ok,nb,nw:A.length-ok-nb,rate:done.length?Math.round(ok/done.length*100):null}});
+  const qs=h.items.map((it,i)=>{const A=done.map(o=>{const x=S.hwsub[id+'_'+o.s.id];return (x.first||x.answers)[i]}),ok=A.filter(a=>isOk(it,a)).length,nb=A.filter(a=>norm(a??'')==='').length;return{i,it,ok,nb,nw:A.length-ok-nb,rate:done.length?Math.round(ok/done.length*100):null}});
   openSheet(`<h2>${esc(h.title)} 제출 현황</h2><p class="note"><b>${esc(cName(h.cid)||'전체')} 평균 완성도 ${pctTxt(hwCAvg(h))} · 평균 정답률 ${pctTxt(avg(done.map(o=>o.r.rate)))}</b> · 제출 ${done.length}/${ss.length}명 · 완성도는 답을 적은 문항 비율, 정답률은 맞힌 문항 비율 · 정답률 80% 이상 상, 50% 이상 중, 그 아래 하</p>
    <table class="stack"><thead><tr><th>학생</th><th>제출</th><th>완성도</th><th>정답률</th><th>정답</th><th>오답</th><th>미응답</th><th>성취도</th><th>오답 완료</th><th>문항 분석</th></tr></thead><tbody>${subs.map(({s,r})=>`<tr><td><b>${esc(s.name)}</b></td><td>${r?esc(md(r.at?.slice(0,10))+' '+(r.at?.slice(11,16)||'')):'<span class="tag no">미제출</span>'}</td><td>${r?'<b>'+r.done+'%</b>':''}</td><td>${r?'<b>'+r.rate+'%</b>':''}</td><td style="color:var(--ok)">${r?r.nok:''}</td><td style="color:var(--acc)">${r?r.nw:''}</td><td style="color:#2b8fc7">${r?r.nb:''}</td><td>${r?r.ach:''}</td><td>${r?hwFixTag({...h,id},s.id)||'<span class="note">오답 없음</span>':''}</td><td>${r?`<button type="button" class="btn ghost sm" data-hwview="${id}" data-sid="${s.id}">문항 분석</button>`:''}</td></tr>`).join('')}</tbody></table>
    <h3 style="margin:18px 0 6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">문항별 정답률 <span class="note" style="font-weight:400">오답률 높은 순</span>${teacher()?`<button type="button" class="btn ghost sm" data-items="hw" data-id="${id}">단원·유형·난이도 입력</button>`:''}</h3><div class="scroll"><table><thead><tr><th>번호</th><th>단원</th><th>유형</th><th>난이도</th><th>정답</th><th>오답</th><th>미응답</th><th>정답률</th></tr></thead><tbody>${[...qs].sort((a,b)=>(a.rate??101)-(b.rate??101)||a.i-b.i).map(q=>`<tr><td>${q.it.no||q.i+1}</td><td>${esc(q.it.unit)}</td><td>${esc(q.it.type)}</td><td>${esc(q.it.diff)}</td><td style="color:var(--ok)">${q.ok}</td><td style="color:var(--acc)">${q.nw}</td><td style="color:#2b8fc7">${q.nb}</td><td style="${q.rate!=null&&q.rate<50?'color:var(--acc);font-weight:700':''}">${q.rate??'–'}%</td></tr>`).join('')}</tbody></table></div>
