@@ -176,10 +176,19 @@ function hwRes(h,sid){
 }
 function itemLog(s){
   const out=[];
-  byDate(S.tests).forEach(t=>{if(hasItems(t)&&tAns(t,s.id))t.items.forEach((it,i)=>out.push({src:t.title,kind:t.kind||'테스트',date:t.date,cid:t.cid||'',sk:'T:'+t.id,no:i+1,...it,gs:t.gs||S.books[t.bid]?.gs||S.books[it.bid]?.gs||'',ok:isOk(it,tAns(t,s.id)[i])}))});
-  byDate(S.hw).forEach(h=>{const sub=S.hwsub[h.id+'_'+s.id];if(hasItems(h)&&sub)h.items.forEach((it,i)=>out.push({src:h.title,kind:'과제',date:h.date,cid:h.cid||'',sk:it.bid&&S.books[it.bid]?'B:'+it.bid:'H:'+h.id,no:i+1,...it,gs:h.gs||S.books[it.bid]?.gs||S.books[h.bid]?.gs||'',ok:isOk(it,(sub.first||sub.answers)[i])}))});
+  byDate(S.tests).forEach(t=>{if(hasItems(t)&&tAns(t,s.id))t.items.forEach((it,i)=>out.push({src:t.title,kind:t.kind||'테스트',date:t.date,cid:t.cid||'',sk:'T:'+t.id,no:i+1,...it,rk:it.bid&&it.no?'B:'+it.bid+':'+it.no:'T:'+t.id+':'+i,gs:t.gs||S.books[t.bid]?.gs||S.books[it.bid]?.gs||'',ok:isOk(it,tAns(t,s.id)[i])}))});
+  byDate(S.hw).forEach(h=>{const sub=S.hwsub[h.id+'_'+s.id];if(hasItems(h)&&sub)h.items.forEach((it,i)=>out.push({src:h.title,kind:'과제',date:h.date,cid:h.cid||'',sk:it.bid&&S.books[it.bid]?'B:'+it.bid:'H:'+h.id,no:i+1,...it,rk:it.bid&&it.no?'B:'+it.bid+':'+it.no:'H:'+h.id+':'+i,gs:h.gs||S.books[it.bid]?.gs||S.books[h.bid]?.gs||'',ok:isOk(it,(sub.first||sub.answers)[i])}))});
   return out;
 }
+// problems a student got wrong two or more times: first answer and fix both wrong, or the same book problem missed again later
+function repWrong(s){const M=new Map();
+  const add=(it,i,src,date,tries)=>{const k=it.bid&&it.no?'B:'+it.bid+':'+it.no:src.k+':'+i,o=M.get(k)||{k,it,label:it.bid&&S.books[it.bid]?`${S.books[it.bid].name} ${it.no}번`:`${src.title} ${it.no||i+1}번`,n:0,where:[],last:''};
+    tries.forEach(a=>{if(norm(a??'')!==''&&!isOk(it,a)||norm(a??'')===''&&a===tries[0]){o.n++;o.last=String(a??'')}});if(tries.some(a=>!isOk(it,a)))o.where.push(md(date)+' '+src.title);o.date=date;M.set(k,o)};
+  byDate(S.tests).slice().reverse().forEach(t=>{const a=hasItems(t)&&tAns(t,s.id);if(!a)return;const f=S.tsub?.[t.id+'_'+s.id]?.fix;t.items.forEach((it,i)=>{const tr=[a[i]];if(f&&String(f[i]??'')!==String(a[i]??''))tr.push(f[i]);add(it,i,{k:'T:'+t.id,title:t.title},t.date,tr)})});
+  byDate(S.hw).slice().reverse().forEach(h=>{const sb=S.hwsub[h.id+'_'+s.id];if(!hasItems(h)||!sb)return;const fa=sb.first||sb.answers;h.items.forEach((it,i)=>{const tr=[fa[i]];if(sb.first&&String(sb.answers[i]??'')!==String(fa[i]??''))tr.push(sb.answers[i]);add(it,i,{k:'H:'+h.id,title:h.title},h.date,tr)})});
+  return [...M.values()].filter(o=>o.n>=2).sort((a,b)=>b.n-a.n||(b.date||'').localeCompare(a.date||''))}
+function repHtml(s){const L=repWrong(s);return `<details style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:10px 0"><summary style="cursor:pointer"><b>2번 이상 틀린 문항</b> <span class="note">${L.length}개</span></summary>
+  ${L.length?`<p class="note" style="margin:6px 0">처음 답과 고친 답이 모두 틀렸거나, 같은 교재 문항을 다른 과제·테스트에서 또 틀린 문항이에요.</p><div class="scroll"><table><thead><tr><th>문항</th><th>틀린 횟수</th><th>단원</th><th>유형</th><th>난이도</th><th>정답</th><th>최근 답</th></tr></thead><tbody>${L.map(o=>`<tr><td><b>${esc(o.label)}</b><br><small class="note">${esc(o.where.join(', '))}</small></td><td style="color:var(--acc);font-weight:700">${o.n}번</td><td>${esc(o.it.unit||'-')}</td><td>${esc(o.it.type||'-')}</td><td>${esc(o.it.diff||'-')}</td><td>${esc(o.it.ans)}</td><td>${o.last?esc(o.last):'<span class="note">미응답</span>'}</td></tr>`).join('')}</tbody></table></div>`:'<p class="note" style="margin:6px 0 0">아직 2번 이상 틀린 문항이 없어요.</p>'}</details>`}
 function weak(log,key){
   const m={};log.forEach(x=>{const k=x[key];if(!k)return;m[k]=m[k]||{k,ok:0,n:0};m[k].n++;if(x.ok)m[k].ok++});
   return Object.values(m).map(o=>({...o,rate:Math.round(o.ok/o.n*100)})).sort((a,b)=>a.rate-b.rate||b.n-a.n);
@@ -200,7 +209,7 @@ function weakHtml(s,interactive,showPick=true){
      <h4 style="margin:0 0 6px;font-size:14px">단원별 정답률 <span class="note" style="font-weight:400">단원을 누르면 유형별 정답률이 나와요</span></h4>
      ${U.length?`<div class="bars">${U.map(u=>{const T=weak(L.filter(x=>x.unit===u.k),'type');return `<details><summary style="list-style:none;cursor:pointer">${row(u)}</summary>${T.length?`<div class="bars" style="margin:6px 0 8px 1em;padding-left:8px;border-left:3px solid var(--line)">${T.map(t=>row({...t,k:t.k+' ('+(t.n-t.ok)+'/'+t.n+' 오답)'},'#7cc4ee')).join('')}</div>`:'<p class="note" style="margin:6px 0 8px 1em">이 단원 문항에 유형이 입력되지 않았어요.</p>'}</details>`}).join('')}</div>`:'<p class="note">단원이 입력된 문항이 없어요.</p>'}</div>`};
   return `${G.map(subj).join('')}
-   <p class="note">정답률이 낮은 순서예요. 지금까지 푼 ${log.length}문항 중 ${wrong.length}문항을 틀렸어요.</p>
+   <p class="note">정답률이 낮은 순서예요. 지금까지 푼 ${log.length}문항 중 ${wrong.length}문항을 틀렸어요.</p>${repHtml(s)}
    ${showPick?pickHtml(s):''}`;
 }
 const clsType=cid=>cid&&S.classes[cid]?(S.classes[cid].type||'정규'):'';
@@ -226,7 +235,7 @@ function pickHtml(s){
   return `<p class="note" style="margin:0 0 8px">지금까지 틀린 문항 ${wrong.length}개 중에서 범위·단원·유형을 골라 랜덤으로 뽑아요.</p>${srcHtml}
    ${unitTree(s.id,inW,F.us,F.ts)}
    ${dfs.length?`<details ${F.dn&&Object.values(F.dn).some(v=>v>0)?'open':''} style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0"><summary><b>난이도별 문항 수</b> <span class="note">고른 단원·유형 ${inT.length}문항 기준이에요. 칸을 채우면 아래 문항 수 대신 난이도별로 뽑아요</span></summary><div class="bar" style="margin-top:6px;gap:10px">${dfs.map(o=>`<label style="display:flex;align-items:center;gap:4px;font-size:13px">${esc(o.k)} <span class="note">(${o.n})</span><input type="number" min="0" inputmode="numeric" data-pkdf="${s.id}" data-v="${esc(o.k)}" value="${F.dn?.[o.k]||''}" placeholder="0" max="${o.n}" style="width:64px;min-height:34px"></label>`).join('')}</div></details>`:''}
-   <div class="bar"><label style="display:flex;align-items:center;gap:6px;font-size:14px">문항 수<input id="pkN_${s.id}" type="number" min="0" inputmode="numeric" value="${F.n&&isFinite(F.n)?F.n:0}" style="width:84px"></label><label style="display:flex;align-items:center;gap:6px;font-size:14px"><input type="checkbox" id="pkA_${s.id}" ${F.all?'checked':''} style="width:18px;min-height:18px">범위 안 전부 (${inT.length}문항)</label><button class="btn sm" data-pick="${s.id}">개별 오답자료 랜덤 뽑기</button>${sample.length?`<button class="btn ghost sm" data-copypick="${s.id}">목록 복사</button>`:''}${sample.some(x=>x.bid&&S.books[x.bid])?`<button class="btn sm" data-hwpx="${s.id}">파일로 저장</button>`:''}</div>
+   <div class="bar"><label style="display:flex;align-items:center;gap:6px;font-size:14px">문항 수<input id="pkN_${s.id}" type="number" min="0" inputmode="numeric" value="${F.n&&isFinite(F.n)?F.n:0}" style="width:84px"></label>${(()=>{const n=repWrong(s).length;return n?`<label style="display:flex;align-items:center;gap:6px;font-size:14px"><input type="checkbox" id="pkR_${s.id}" ${F.rep?'checked':''} style="width:18px;min-height:18px">2번 이상 틀린 문항만 (${n}개)</label>`:''})()}<label style="display:flex;align-items:center;gap:6px;font-size:14px"><input type="checkbox" id="pkA_${s.id}" ${F.all?'checked':''} style="width:18px;min-height:18px">범위 안 전부 (${inT.length}문항)</label><button class="btn sm" data-pick="${s.id}">개별 오답자료 랜덤 뽑기</button>${sample.length?`<button class="btn ghost sm" data-copypick="${s.id}">목록 복사</button>`:''}${sample.some(x=>x.bid&&S.books[x.bid])?`<button class="btn sm" data-hwpx="${s.id}">파일로 저장</button>`:''}</div>
    ${F.tried&&!sample.length&&!F.need?'<p class="note">고른 조건에 맞는 오답 문항이 없어요.</p>':''}
    ${sample.length?`<p class="note">${sample.length}문항을 뽑았어요.${pickF[s.id]?.short?' 조건에 맞는 오답이 모자라 있는 만큼 넣었어요.':''}</p><ol style="margin:0;padding-left:1.6em;display:grid;gap:4px">${sample.map(x=>`<li><b>${esc(x.src)} ${x.no}번</b> <span class="note">${esc(x.kind)} · ${esc(x.unit||'-')} · ${esc(x.type||'-')} · 난이도 ${esc(x.diff||'-')}</span></li>`).join('')}</ol>`:''}`;
 }
@@ -252,14 +261,14 @@ document.addEventListener('change',e=>{const x=e.target;if(!x.dataset||!x.datase
 function readPick(s){
   const rt=$('#box').querySelector(`[data-pkdet="${s.id}"],[data-pku="${s.id}"],#pkN_${s.id}`)?$('#box'):document,q=sel=>[...rt.querySelectorAll(sel)];
   const chk=g=>{const c=q(`[data-${g}="${s.id}"]`);return c.length&&c.some(x=>!x.checked)?c.filter(x=>x.checked).map(x=>x.value):null};
-  const n=Math.max(0,parseInt(rt.querySelector('#pkN_'+s.id)?.value)||0),all=!!rt.querySelector('#pkA_'+s.id)?.checked,ex=q(`[data-pks="${s.id}"]`).filter(x=>!x.checked).map(x=>x.value),exOld=(pickF[s.id]?.ex||[]).filter(k=>!q(`[data-pks="${s.id}"]`).some(x=>x.value===k)),us=chk('pku'),ts=chk('pkt');
+  const n=Math.max(0,parseInt(rt.querySelector('#pkN_'+s.id)?.value)||0),all=!!rt.querySelector('#pkA_'+s.id)?.checked,rep=!!rt.querySelector('#pkR_'+s.id)?.checked,ex=q(`[data-pks="${s.id}"]`).filter(x=>!x.checked).map(x=>x.value),exOld=(pickF[s.id]?.ex||[]).filter(k=>!q(`[data-pks="${s.id}"]`).some(x=>x.value===k)),us=chk('pku'),ts=chk('pkt');
   const dn={};q(`[data-pkdf="${s.id}"]`).forEach(x=>{const v=parseInt(x.value);if(v>0)dn[x.dataset.v]=v});
-  pickF[s.id]={...(pickF[s.id]||{}),n,all,ex:[...exOld,...ex],src:null,us,ts,dn,u:'',t:'',op:(d=>d?(d.open?1:0):pickF[s.id]?.op)(rt.querySelector(`[data-pkdet="${s.id}"]`))};
+  pickF[s.id]={...(pickF[s.id]||{}),n,all,rep,ex:[...exOld,...ex],src:null,us,ts,dn,u:'',t:'',op:(d=>d?(d.open?1:0):pickF[s.id]?.op)(rt.querySelector(`[data-pkdet="${s.id}"]`))};
 }
 function makePick(s){
-  readPick(s);const {n,all,ex,us,ts,dn}=pickF[s.id];pickF[s.id].tried=1;
+  readPick(s);const {n,all,ex,us,ts,dn,rep}=pickF[s.id];pickF[s.id].tried=1;const RS=rep?new Set(repWrong(s).map(o=>o.k)):null;
   if(!all&&!n&&!Object.keys(dn).length){toast('문항 수를 적거나 난이도별 문항 수를 채워 주세요');pickF[s.id].need=1;return}pickF[s.id].need=0;
-  const log=itemLog(s),wrong=log.filter(x=>!x.ok&&(!us||us.includes(x.unit))&&(!ts||ts.includes((x.unit||'')+TSEP+(x.type||'')))&&!ex.includes(x.sk)&&inScope(x,pickF[s.id]));
+  const log=itemLog(s),wrong=log.filter(x=>!x.ok&&(!us||us.includes(x.unit))&&(!ts||ts.includes((x.unit||'')+TSEP+(x.type||'')))&&!ex.includes(x.sk)&&inScope(x,pickF[s.id])&&(!RS||RS.delete(x.rk)));
   const wu=new Map(weak(log,'unit').map((o,i)=>[o.k,i]));
   const rk=L=>L.map(x=>({x,r:Math.random()+(wu.get(x.unit)??9)*0.15})).sort((a,b)=>a.r-b.r).map(o=>o.x);
   let sh,short=false;
