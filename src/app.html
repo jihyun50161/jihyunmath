@@ -643,7 +643,11 @@ function vSHw(){
   const s=meS(),x=stats(s),rs=x.hws.map(h=>hwRes(h,s.id)).filter(Boolean),auto=rs.filter(r=>r.auto);
   return `<h2 style="margin-top:0">과제</h2>
    <div class="kpis"><div class="kpi"><b>${rs.length}/${x.hws.length}</b><span>제출·검사한 과제</span></div><div class="kpi"><b>${pctTxt(x.hw)}</b><span>내 평균 완성도</span></div>${(()=>{const L=x.hws.filter(h=>h.cid),v=avg(L.flatMap(hwDones));return L.length?`<div class="kpi"><b>${pctTxt(v)}</b><span>반 평균 완성도</span></div>`:''})()}<div class="kpi"><b>${pctTxt(avg(auto.map(r=>r.rate)))}</b><span>평균 정답률</span></div><div class="kpi"><b>${topAch(x.achC)}</b><span>성취도</span></div></div>
-   ${x.hws.length?`<div class="list">${x.hws.map(h=>hwRow(h,s,!parent())).join('')}</div>`:'<div class="empty">아직 과제가 없어요.</div>'}`;
+   ${x.hws.length?(()=>{const td=today(),cur=x.hws.filter(h=>h.date===td||(h.due&&h.due>=td)),past=x.hws.filter(h=>!cur.includes(h)),F=PB.hw.F,L=past.filter(h=>pbIn(F,h.date));
+    // past homework: a short line per homework; open one to see its result
+    const line=h=>{const r=hwRes(h,s.id);return `<details class="row" style="display:block"><summary style="cursor:pointer;display:flex;align-items:center;gap:8px;flex-wrap:wrap;list-style:none"><b style="flex:1 1 auto">${esc(h.title)}</b><span class="note">${md(h.date)}${h.due?' · 마감 '+md(h.due):''}</span>${r?`<span class="tag">완성도 ${esc(r.done)}%</span>${r.auto?`<span class="tag">정답률 ${r.rate}%</span>`:''}`:'<span class="tag no">미제출</span>'}<span class="note">결과 보기 ▾</span></summary><div class="list" style="margin-top:8px">${hwRow(h,s,!parent())}</div></details>`};
+    return `<div class="sec"><h2>마감 전 과제 <span class="note">${cur.length}개</span></h2>${cur.length?`<div class="list">${cur.map(h=>hwRow(h,s,!parent())).join('')}</div>`:'<p class="note">마감 전인 과제가 없어요.</p>'}</div>
+     <div class="sec"><h2>지난 과제</h2>${pbBar('hw')}<p class="note" style="margin:0 0 8px">${pbLbl(F)} 지난 과제 ${L.length}개 · 과제를 누르면 결과가 보여요</p>${L.length?`<div class="list">${L.map(line).join('')}</div>`:`<div class="empty">${pbLbl(F)}에 지난 과제가 없어요.</div>`}</div>`})():'<div class="empty">아직 과제가 없어요.</div>'}`;
 }
 let snbDate='',snbMon='',snbCal=false;
 // month calendar for the notice tab: days with a notice are marked, tap a day to read it
@@ -812,18 +816,23 @@ function trendSvg(L){const W=320,H=150,l=30,r=14,t=16,b=26,pw=W-l-r,ph=H-t-b,n=L
    <text x="${pts[n-1][0]}" y="${pts[n-1][1]-10}" text-anchor="${n>1?'end':'middle'}" font-size="11" font-weight="700" fill="var(--ink)">${L[n-1].sc}점</text>
    ${lab.map(i=>`<text x="${X(i)}" y="${H-8}" text-anchor="${n===1?'middle':i===0?'start':i===n-1?'end':'middle'}" font-size="10" fill="var(--mute)">${md(L[i].d)}</text>`).join('')}</svg>`}
 let trF={m:today().slice(0,7),f:'',t:''},trX={},trN=0;
-const trIn=d=>trF.f||trF.t?(!trF.f||(d||'')>=trF.f)&&(!trF.t||(d||'')<=trF.t):trF.m?(d||'').startsWith(trF.m):true;
-function trendHtml(x){const id='tr'+(++trN);trX[id]=x;return `<div data-trw="${id}">${trendBody(x,id)}</div>`}
+// month / date-range filter bar: picking a date only remembers it, the 확인 button applies it
+const PB={tr:{get F(){return trF},set F(v){trF=v},re:()=>trRe()},hw:{F:{m:today().slice(0,7),f:'',t:''},re:()=>render()}},pbP={};
+const pbIn=(F,d)=>F.f||F.t?(!F.f||(d||'')>=F.f)&&(!F.t||(d||'')<=F.t):F.m?(d||'').startsWith(F.m):true;
+const pbLbl=F=>{const [Y,M]=(F.m||today().slice(0,7)).split('-').map(Number);return F.f||F.t?`${F.f?md(F.f):'처음'} ~ ${F.t?md(F.t):'오늘'}`:F.m?`${Y}년 ${M}월`:'전체 기간'};
+function pbBar(ns){const F=PB[ns].F,[Y,M]=(F.m||today().slice(0,7)).split('-').map(Number),mv=n=>{const d=new Date(Y,M-1+n,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
+  return `<div class="bar" style="gap:6px;margin-bottom:8px;flex-wrap:wrap"><button type="button" class="btn ghost sm" data-pbm="${mv(-1)}" data-pbn="${ns}" aria-label="이전 달">‹</button><input type="month" data-pbk="m" data-pbn="${ns}" value="${esc(F.f||F.t?'':F.m)}" style="width:auto;min-height:34px"><button type="button" class="btn ghost sm" data-pbm="${mv(1)}" data-pbn="${ns}" aria-label="다음 달">›</button>
+   <span class="note">또는 기간</span><input type="date" data-pbk="f" data-pbn="${ns}" value="${esc(F.f)}" style="width:auto;min-height:34px">~<input type="date" data-pbk="t" data-pbn="${ns}" value="${esc(F.t)}" style="width:auto;min-height:34px"><button type="button" class="btn sm" data-pbok="${ns}">확인</button><button type="button" class="btn ghost sm" data-pbm="" data-pbn="${ns}">전체 기간</button></div>`}
+document.addEventListener('change',e=>{const x=e.target;if(!x.dataset||!x.dataset.pbk)return;e.stopImmediatePropagation();const ns=x.dataset.pbn,P=pbP[ns]||(pbP[ns]={});P[x.dataset.pbk]=x.value;P.last=x.dataset.pbk==='m'?'m':'r'},true);
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-pbm],[data-pbok]');if(!b)return;e.stopPropagation();const ns=b.dataset.pbn||b.dataset.pbok,o=PB[ns];
+  if(b.dataset.pbok){const P=pbP[ns]||{},box=b.closest('.bar'),v=k=>box?.querySelector(`[data-pbk="${k}"]`)?.value||'';if(P.last==='m')o.F={m:v('m'),f:'',t:''};else if(v('f')||v('t'))o.F={m:'',f:v('f'),t:v('t')};else o.F={m:v('m'),f:'',t:''}}
+  else o.F={m:b.dataset.pbm,f:'',t:''};pbP[ns]={};o.re()},true);
+const trIn=d=>pbIn(trF,d);
+function trendHtml(x,list){const id='tr'+(++trN);trX[id]={x,list};return `<div data-trw="${id}">${trendBody(x,id)}${list?list():''}</div>`}
 function trendBody(x,id){const K=['복습테스트','주간테스트'].map(k=>({k,all:x.tests.filter(o=>(o.t.kind||'')===k)})).filter(o=>o.all.length).map(o=>({...o,L:o.all.filter(q=>trIn(q.t.date)).map(q=>({d:q.t.date,title:q.t.title,sc:q.r.sc,mx:q.r.mx||100,p:Math.round(q.r.sc/(q.r.mx||100)*100)})).sort((a,b)=>(a.d||'').localeCompare(b.d||''))}));
-  if(!K.length)return '';
-  const [Y,M]=(trF.m||today().slice(0,7)).split('-').map(Number),mv=n=>{const d=new Date(Y,M-1+n,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
-  const lbl=trF.f||trF.t?`${trF.f?md(trF.f):'처음'} ~ ${trF.t?md(trF.t):'오늘'}`:trF.m?`${Y}년 ${M}월`:'전체 기간';
-  const bar=`<div class="bar" style="gap:6px;margin-bottom:8px;flex-wrap:wrap"><button type="button" class="btn ghost sm" data-trm="${mv(-1)}" data-trw2="${id}" aria-label="이전 달">‹</button><input type="month" data-trk="m" data-trw2="${id}" value="${esc(trF.f||trF.t?'':trF.m)}" style="width:auto;min-height:34px"><button type="button" class="btn ghost sm" data-trm="${mv(1)}" data-trw2="${id}" aria-label="다음 달">›</button>
-   <span class="note">또는 기간</span><input type="date" data-trk="f" data-trw2="${id}" value="${esc(trF.f)}" style="width:auto;min-height:34px">~<input type="date" data-trk="t" data-trw2="${id}" value="${esc(trF.t)}" style="width:auto;min-height:34px"><button type="button" class="btn ghost sm" data-trm="" data-trw2="${id}">전체 기간</button></div>`;
+  const lbl=pbLbl(trF),bar=pbBar('tr');if(!K.length)return bar;
   return `${bar}<div class="${K.length>1?'cols':''}" style="margin-bottom:12px">${K.map(({k,L})=>{const d=L.length>1?L[L.length-1].p-L[L.length-2].p:null;return `<div class="row" style="display:block"><b>${k} 성적 변화</b> <span class="note">${lbl} · ${L.length}회${d==null?'':` · 지난번보다 ${d>0?'▲ '+d:d<0?'▼ '+(-d):'변화 없음 '}${d?'%p':''}`}</span>${L.length?trendSvg(L):'<p class="note">이 기간에 본 테스트가 없어요.</p>'}<p class="note" style="margin:2px 0 0">세로축은 만점 대비 점수(%)예요. 점을 누르고 있으면 시험 이름과 점수가 보여요.</p></div>`}).join('')}</div>`}
-const trRe=id=>{document.querySelectorAll('[data-trw]').forEach(w=>{const x=trX[w.dataset.trw];if(x)w.innerHTML=trendBody(x,w.dataset.trw)})};
-document.addEventListener('change',e=>{const x=e.target;if(!x.dataset||!x.dataset.trk)return;const k=x.dataset.trk;if(k==='m'){trF={m:x.value,f:'',t:''}}else{trF={...trF,[k]:x.value}}x.blur();trRe()},true);
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-trm]');if(!b)return;e.stopPropagation();trF={m:b.dataset.trm,f:'',t:''};trRe()},true);
+const trRe=id=>{document.querySelectorAll('[data-trw]').forEach(w=>{const o=trX[w.dataset.trw];if(o)w.innerHTML=trendBody(o.x,w.dataset.trw)+(o.list?o.list():'')})};
 function testCards(s,x){
   const all=x.tests;if(!all.length)return '<p class="note">아직 테스트 기록이 없어요.</p>';
   const card=({t,r})=>{const tb=testTable(t),o=tb.rs.find(q=>q.id===s.id),g=t.kind==='주간테스트'?estGrade(t,s.id,tb):null;
@@ -832,7 +841,9 @@ function testCards(s,x){
     <div class="meter" style="margin-top:6px"><i style="width:${Math.round(r.sc/(r.mx||100)*100)}%"></i></div>
     </div><span style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none"><b style="font-size:20px">${r.sc}<span class="note">/${r.mx}</span></b>${pfTag(t,r)}</span><div style="flex:1 1 100%;display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" data-twrong="${t.id}" data-sid="${s.id}">채점 결과</button>${hasItems(t)?`<button class="btn ghost sm" data-tdetail="${t.id}" data-sid="${s.id}">문항별 분석</button>`:''}${okUrl(t.url)?`<a class="btn ghost sm" href="${esc(t.url)}" target="_blank" rel="noopener" style="text-decoration:none">시험지</a>`:''}</div></div>`};
   const rest=all.slice(3);
-  return `${trendHtml(x)}<div class="list">${all.slice(0,3).map(card).join('')}</div>${rest.length?`<details style="margin-top:10px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">지난 테스트 결과 모두 보기 (${rest.length})</summary><div class="list">${rest.map(card).join('')}</div></details>`:''}`;
+  const list=()=>{const L=all.filter(o=>trIn(o.t.date)),rest=L.slice(3);if(!L.length)return `<p class="note">${pbLbl(trF)}에 본 테스트가 없어요.</p>`;
+   return `<div class="list">${L.slice(0,3).map(card).join('')}</div>${rest.length?`<details style="margin-top:10px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">이 기간 테스트 결과 더 보기 (${rest.length})</summary><div class="list">${rest.map(card).join('')}</div></details>`:''}`};
+  return trendHtml(x,list);
 }
 const SEM=[['s1m','1학기 중간'],['s1f','1학기 기말'],['s2m','2학기 중간'],['s2f','2학기 기말']];
 function schoolHtml(s,editable){
