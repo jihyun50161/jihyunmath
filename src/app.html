@@ -279,7 +279,7 @@ function drawTools(){
   const T=$('#tools');
   if(!teacher()){T.innerHTML='';return}
   const add={tests:'+ 테스트 추가',hw:'+ 과제 입력',media:'+ 강의 영상 추가',students:'+ 신규생 등록'}[tab];
-  T.innerHTML=`<div class="bar"><h2 class="grow" style="margin:0">${TT[tab]}</h2>${tab==='att'||tab==='notice'?`<input type="date" id="attDate" value="${attDate}" style="width:auto">`:''}${tab==='media'?'<button class="btn ghost" id="addFolder">+ 자료실 폴더</button><button class="btn ghost" id="addFile">+ 자료 올리기</button>':''}${tab==='hw'?'<button class="btn ghost" id="addBook">+ 교재 올리기</button>':''}${tab==='students'?`<button class="btn ghost" id="cfgBtn">학원 설정</button><button class="btn ghost" id="clsWipe" style="color:var(--bad)">반 기록 지우기</button><button class="btn ghost" id="addCls">+ 반 추가</button><button class="btn ${stView==='status'?'':'ghost'}" id="stStatus">${stView==='status'?'← 반 목록':'학생 현황'}</button>`:''}${add?`<button class="btn" id="add">${add}</button>`:''}</div>${tab!=='students'&&tab!=='media'&&tab!=='files'&&tab!=='cons'?clsPills(tab!=='att'&&tab!=='notice'&&tab!=='plan'):''}`;
+  T.innerHTML=`<div class="bar"><h2 class="grow" style="margin:0">${TT[tab]}</h2>${tab==='att'||tab==='notice'?`<input type="date" id="attDate" value="${attDate}" style="width:auto">`:''}${tab==='media'?'<button class="btn ghost" id="addFolder">+ 자료실 폴더</button><button class="btn ghost" id="addFile">+ 자료 올리기</button>':''}${tab==='hw'?'<button class="btn ghost" id="addBook">+ 교재 올리기</button>':''}${tab==='notice'?'<button class="btn ghost" id="bulkSms">단체 문자</button>':''}${tab==='students'?`<button class="btn ghost" id="cfgBtn">학원 설정</button><button class="btn ghost" id="clsWipe" style="color:var(--bad)">반 기록 지우기</button><button class="btn ghost" id="addCls">+ 반 추가</button><button class="btn ${stView==='status'?'':'ghost'}" id="stStatus">${stView==='status'?'← 반 목록':'학생 현황'}</button>`:''}${add?`<button class="btn" id="add">${add}</button>`:''}</div>${tab!=='students'&&tab!=='media'&&tab!=='files'&&tab!=='cons'?clsPills(tab!=='att'&&tab!=='notice'&&tab!=='plan'):''}`;
 }
 function render(){
   if(mode!=='ready')return;
@@ -1006,6 +1006,23 @@ function wipeSheet(sel){sel=sel||[];const {ws,n}=wipeSet(sel);
   <div class="list">${clsList().map(c=>`<label class="row" style="gap:8px"><input type="checkbox" data-wipec="${c.id}" ${sel.includes(c.id)?'checked':''}> ${esc(c.name)}</label>`).join('')}</div>
   <p style="margin:12px 0">${sel.length?`지울 기록: 출결 ${n.att}건 · 과제 ${n.hw}개 · 테스트 ${n.test}개 (제출 답안 포함 모두 ${ws.length}건)`:'지울 반을 골라 주세요'}</p>
   <div class="bar"><button type="button" class="btn" id="wipeGo" style="background:var(--bad)" ${ws.length?'':'disabled'}>${ws.length?ws.length+'건 지우기':'지우기'}</button><button type="button" class="btn ghost" data-close>닫기</button></div>`)}
+// recipient checkboxes for one student: 학부모 (phone) and 학생 (sphone)
+const rcpBox=(s,g,def='p')=>[['p','학부모',s.phone],['s','학생',s.sphone]].map(([t,l,ph])=>`<label style="display:inline-flex;align-items:center;gap:4px;margin-left:8px;font-size:13px;${ph?'':'opacity:.45'}"><input type="checkbox" data-rcp="${g}" data-sid="${s.id}" data-to="${t}" ${ph&&t===def?'checked':''} ${ph?'':'disabled'} style="width:auto">${l}${ph?` <span class="note">${esc(ph)}</span>`:' (번호 없음)'}</label>`).join('');
+const rcpPicked=g=>[...document.querySelectorAll(`[data-rcp="${g}"]:checked`)].map(i=>[i.dataset.sid,i.dataset.to]);
+// group text: pick classes, then students, then 학부모/학생, then write and send
+let bulkC=[];
+function bulkSheet(keep){const txt=keep?($('#bkTxt')?.value||''):'',pick=keep?new Set(rcpPicked('bk').map(x=>x.join('|'))):null,cs=clsList();
+  const ss=studs().filter(s=>bulkC.some(c=>inC(s,c))).sort((a,b)=>(clsOrd(a)+a.name).localeCompare(clsOrd(b)+b.name));
+  openSheet(`<h2 style="margin:0 0 8px">단체 문자</h2>
+   <p class="note" style="margin:0 0 4px">1. 반 고르기</p><div class="pills">${cs.map(c=>`<button type="button" class="pill ${bulkC.includes(c.id)?'on':''}" data-bkc="${c.id}">${esc(c.name)}</button>`).join('')}</div>
+   ${ss.length?`<p class="note" style="margin:10px 0 4px">2. 학생과 받는 사람 고르기 <button type="button" class="btn ghost sm" data-bkall="p">학부모 모두</button> <button type="button" class="btn ghost sm" data-bkall="s">학생 모두</button> <button type="button" class="btn ghost sm" data-bkall="">모두 해제</button></p>
+   <div style="max-height:32vh;overflow:auto;display:grid;gap:4px">${ss.map(s=>`<div class="row" style="padding:6px 8px"><b>${esc(s.name)}</b> <span class="note">${esc(s.cids.map(cName).join(', '))}</span><span style="flex-basis:100%"></span>${rcpBox(s,'bk',pick?'-':'p')}</div>`).join('')}</div>`:'<p class="note">반을 고르면 학생 목록이 나와요.</p>'}
+   <p class="note" style="margin:10px 0 4px">3. 내용 쓰기 <span id="bkLen"></span></p><textarea id="bkTxt" rows="6" placeholder="보낼 내용을 적어 주세요">${esc(txt)}</textarea>
+   <div class="bar" style="margin-top:12px"><button type="button" class="btn" id="bkGo" style="background:var(--blue2)">보내기</button><button type="button" class="btn ghost" data-close>닫기</button></div>`);
+  if(pick)document.querySelectorAll('[data-rcp="bk"]').forEach(i=>{if(!i.disabled)i.checked=pick.has(i.dataset.sid+'|'+i.dataset.to)});
+  bulkCount()}
+function bulkCount(){const n=rcpPicked('bk').length,t=$('#bkTxt')?.value||'',by=[...t].reduce((a,c)=>a+(c.charCodeAt(0)>127?2:1),0),g=$('#bkGo');
+  if($('#bkLen'))$('#bkLen').textContent=t?`· ${by}바이트 (${by>90?'장문 LMS':'단문 SMS'})`:'';if(g){g.textContent=n?`${n}건 보내기`:'보내기';delete g.dataset.ok}}
 function consNew(){const cs=clsList(),ss=studs(),hh=new Date();const tm=pad(hh.getHours())+':'+pad(hh.getMinutes());
   const opts=cid=>{const L=cid==='none'?ss.filter(s=>!s.cids.some(c=>S.classes[c])):cid?ss.filter(s=>inC(s,cid)):[];return '<option value="">학생 선택</option>'+L.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')};
   openSheet(`<form class="f" id="cnf"><h2 style="margin:0">상담내역 기록</h2>
@@ -1358,6 +1375,15 @@ async function exportWrong(sid){
 const scHash=(sid,c)=>sha('jhm-att:'+sid+':'+String(c).trim());
 async function sha(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 /* ---------- events ---------- */
+document.addEventListener('input',e=>{if(e.target.id==='bkTxt')bulkCount()},true);
+document.addEventListener('change',e=>{if(e.target.dataset?.rcp==='bk')bulkCount()},true);
+document.addEventListener('click',async e=>{const b=e.target.closest('#bulkSms,[data-bkc],[data-bkall],#bkGo');if(!b||!teacher())return;e.stopPropagation();
+  if(b.id==='bulkSms'){bulkC=cls&&cls!=='clinic'?[cls]:[];bulkSheet();return}
+  if(b.dataset.bkc){const c=b.dataset.bkc;bulkC=bulkC.includes(c)?bulkC.filter(x=>x!==c):[...bulkC,c];bulkSheet(1);return}
+  if(b.dataset.bkall!=null){const t=b.dataset.bkall;document.querySelectorAll('[data-rcp="bk"]').forEach(i=>{if(!i.disabled)i.checked=!!t&&i.dataset.to===t});bulkCount();return}
+  const P=rcpPicked('bk'),t=($('#bkTxt')?.value||'').trim();if(!P.length){toast('받는 사람을 골라 주세요');return}if(!t){toast('보낼 내용을 적어 주세요');return}
+  if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent=`${P.length}건을 정말 보낼까요? 한 번 더 누르면 보내요`;return}
+  b.disabled=true;const at=today()+'T'+nowHMS();if(await saveMany(P.map(([sid,to])=>['smsq/'+uid(),{sid,to,text:t,at,kind:'bulk'}]))){closeSheet();toast(P.length+'건 단체 문자를 보냈어요')}else b.disabled=false},true);
 document.addEventListener('change',e=>{const x=e.target;if(!x.dataset||!x.dataset.wipec)return;wipeSheet([...document.querySelectorAll('[data-wipec]:checked')].map(i=>i.dataset.wipec))},true);
 document.addEventListener('click',async e=>{const b=e.target.closest('#clsWipe,#wipeGo');if(!b||!teacher())return;e.stopPropagation();
   if(b.id==='clsWipe'){wipeSheet();return}
@@ -1426,11 +1452,11 @@ document.addEventListener('click',async e=>{
   if(d.smsday){const ds=d.d;smsConfirm(d.smsday,()=>attDay(ds));return}
   if(d.smssend){smsConfirm(d.smssend);return}
   if(b.id==='nSms'){const ss=studs().filter(s=>inC(s,cls)&&nSel[s.id]);if(!ss.length){toast('보낼 학생을 먼저 체크하세요');return}
-    const L=ss.map(s=>({s,text:(nOut||[]).find(o=>o.id===s.id)?.text||noticeText(s,attDate,cls)})),noPh=L.filter(o=>!o.s.phone);
-    openSheet(`<h2 style="margin:0 0 8px">알림장 문자를 보낼까요?</h2><p class="note" style="margin:0 0 6px">${md(attDate)} 알림장 · ${L.length-noPh.length}명에게 보내요${noPh.length?` · 연락처 없는 ${noPh.map(o=>esc(o.s.name)).join(', ')}은 빠져요`:''}</p>
-     <div style="max-height:45vh;overflow:auto;display:grid;gap:8px">${L.filter(o=>o.s.phone).map(o=>`<div class="row" style="display:block"><b>${esc(o.s.name)}</b> <span class="note">${esc(o.s.phone)}</span><pre style="white-space:pre-wrap;font:inherit;font-size:13px;margin:6px 0 0">${esc(o.text)}</pre></div>`).join('')}</div>
+    const L=ss.map(s=>({s,text:(nOut||[]).find(o=>o.id===s.id)?.text||noticeText(s,attDate,cls)})),noPh=L.filter(o=>!o.s.phone&&!o.s.sphone);
+    openSheet(`<h2 style="margin:0 0 8px">알림장 문자를 보낼까요?</h2><p class="note" style="margin:0 0 6px">${md(attDate)} 알림장 · 학생마다 받는 사람(학부모/학생)을 고를 수 있어요${noPh.length?` · 연락처 없는 ${noPh.map(o=>esc(o.s.name)).join(', ')}은 빠져요`:''}</p>
+     <div style="max-height:45vh;overflow:auto;display:grid;gap:8px">${L.filter(o=>o.s.phone||o.s.sphone).map(o=>`<div class="row" style="display:block"><b>${esc(o.s.name)}</b> ${rcpBox(o.s,'ns')}<pre style="white-space:pre-wrap;font:inherit;font-size:13px;margin:6px 0 0">${esc(o.text)}</pre></div>`).join('')}</div>
      <div class="bar" style="margin-top:12px"><button type="button" class="btn" id="nsOk">보내기</button><button type="button" class="btn ghost" data-close>취소</button></div>`);
-    $('#nsOk').addEventListener('click',async()=>{$('#nsOk').disabled=true;const at=today()+'T'+nowHMS(),ws=L.filter(o=>o.s.phone).map(o=>['smsq/'+uid(),{sid:o.s.id,text:o.text,key:'nb_'+attDate+'_'+o.s.id,at}]);if(await saveMany(ws)){closeSheet();toast(ws.length+'명에게 알림장 문자를 보냈어요')}else $('#nsOk').disabled=false});return}
+    $('#nsOk').addEventListener('click',async()=>{$('#nsOk').disabled=true;const at=today()+'T'+nowHMS(),ws=rcpPicked('ns').flatMap(([sid,to])=>{const o=L.find(x=>x.s.id===sid);return o?[['smsq/'+uid(),{sid,to,text:o.text,key:'nb_'+attDate+'_'+sid,at}]]:[]});if(!ws.length){toast('받는 사람을 골라 주세요');$('#nsOk').disabled=false;return}if(await saveMany(ws)){closeSheet();toast(ws.length+'건 알림장 문자를 보냈어요')}else $('#nsOk').disabled=false});return}
   if(b.id==='consNew'){consNew();return}
   if(b.id==='cnSave'){const k=attDate+'_c_'+cls;if(await save('notes/'+k,{...(S.notes[k]||{}),cid:cls,date:attDate,prog:$('#cnProg').value.trim(),hw:$('#cnHw').value.trim()})){toast('저장했어요');if(nOut)setTimeout(()=>{nOut=nOut.map(o=>({...o,text:noticeText({id:o.id,...S.students[o.id],cids:S.students[o.id].cids||[]},attDate,cls)}));render()},400)}return}
   if(b.id==='codeSave'||b.id==='codeRand'){const c=b.id==='codeRand'?String(Math.floor(1000+Math.random()*9000)):$('#codeIn').value.trim();if(!c){toast('번호를 입력하세요');return}if(await save('codes/'+attDate,{code:c,date:attDate}))toast('출석 비밀번호 '+c+' 저장');return}
