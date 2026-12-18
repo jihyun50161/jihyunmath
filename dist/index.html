@@ -129,7 +129,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='d159ee3-1797560914'</script><script src="app.js?v=d159ee3-1797560914"></script>
+<script>window.APPV='880ac2e-1797561456'</script><script src="app.js?v=880ac2e-1797561456"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -453,7 +453,7 @@ function attDay(ds,keep){const s=S.students[attSid]&&{id:attSid,...S.students[at
    <div class="seg" id="attSeg">${['출석','지각','결석','영상'].map(k=>`<button type="button" data-attset="${k}" data-d="${ds}" class="${ef===k?'on':''}" style="${ef===k?aBtnOn(k):''}">${k==='영상'?'영상 시청':k}</button>`).join('')}</div>
    ${!dayPend&&r&&s.phone&&r.status!=='영상'?(()=>{const key=aKey(ds,cls,s.id),body=r.status==='결석'?msgMiss(s,ds):msgIn(s,r.time,r.status,ds),sent=S.notes['sms_'+key];smsQ[key]={sid:s.id,body};return `<div class="msg" style="margin-top:10px">${esc(body)}<br><button type="button" class="btn sm" data-smsday="${key}" data-d="${ds}">${sent?'문자 다시 전송':'문자 전송'}</button>${sent?` <span class="note">${esc(kTime2(sent.at?.slice(11)))} 보냄</span>`:''}</div>`})():''}
    ${r&&r.status==='결석'?`<label style="display:grid;gap:4px;margin-top:10px">결석 사유<input id="attNote" value="${esc(r.note)}" placeholder="결석 사유 입력"></label>`:''}
-   <div class="bar" style="margin-top:12px"><button type="button" class="btn" data-attsave="${ds}">저장</button>${dayPend?'<span class="tag" style="background:#fff4e5;color:#b06000">저장 전</span>':''}${S.att[aKey(ds,cls,s.id)]?`<button type="button" class="btn ghost" data-attset="__del" data-d="${ds}" style="color:var(--bad)">강사 처리 지우기</button>`:''}<button type="button" class="btn ghost" data-close>닫기</button></div>`);
+   <div class="bar" style="margin-top:12px"><button type="button" class="btn" data-attsave="${ds}">저장</button>${dayPend?'<span class="tag" style="background:#fff4e5;color:#b06000">저장 전</span>':''}${S.att[aKey(ds,cls,s.id)]?.status?`<button type="button" class="btn ghost" data-attset="__del" data-d="${ds}" style="color:var(--bad)">강사 처리 지우기</button>`:''}<button type="button" class="btn ghost" data-close>닫기</button></div>`);
   $('#attNote')?.addEventListener('input',e=>{attNote['__day']=e.target.value})
 }
 function vAtt(){
