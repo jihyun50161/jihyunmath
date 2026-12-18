@@ -130,7 +130,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='460030a-1797628203'</script><script src="app.js?v=460030a-1797628203"></script>
+<script>window.APPV='01d118d-1797628506'</script><script src="app.js?v=01d118d-1797628506"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -617,11 +617,11 @@ function itemSheet(col,id){
   $('#itf').addEventListener('submit',async e=>{e.preventDefault();const items=rows.map(r=>({...(col==='books'?{pv:r.pv||'',note:r.note||'',seg:r.seg}:{}),...(r.bid?{bid:r.bid,no:+r.no||0}:{}),ans:plainAns(r.ans),unit:String(r.unit??'').trim(),type:String(r.type??'').trim(),diff:r.diff||'',pts:+r.pts||defP}));
     if(await save(col+'/'+id,{...S[col][id],[KEY]:items})){closeSheet();toast(items.length+'문항을 저장했어요');syncBook(col,id,items)}});
 }
-function wrongTable(h,answers,isTest){
+function wrongTable(h,answers,isTest,fix){
   const g=grade(h.items,answers),rate=g.n?Math.round(g.ok/g.n*100):0;
   return `<div class="sec" style="margin:12px 0 0"><h2 style="font-size:18px">채점 결과 · ${g.ok}/${g.n}문항 정답 (${rate}%)</h2>
    <p class="note" style="margin:0 0 8px">${isTest?`점수 ${g.sc}/${g.mx}점 ${pfTag(h,g)}`:`완성도 ${Math.round(g.ans/g.n*100)}% · 성취도 ${rate>=80?'상':rate>=50?'중':'하'}`}</p>
-   <h3 style="margin:10px 0 6px;font-size:15px">문항별 채점</h3><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;margin-bottom:12px">${h.items.map((it,i)=>{const w=g.wrong.includes(i),a=String(answers?.[i]??'').trim();return `<div style="border:1.5px solid ${w?'var(--acc)':'var(--ok)'};border-radius:10px;padding:5px 4px;text-align:center;background:${w?'#fdecea':'#e8f5ec'}"><div style="font-size:12px;color:var(--mute)">${esc(it.no||i+1)}번</div><div style="font-size:20px;font-weight:800;line-height:1.1;color:${w?'var(--acc)':'var(--ok)'}">${w?'✕':'○'}</div><div style="font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${a?esc(a):'미입력'}</div></div>`}).join('')}</div>
+   <h3 style="margin:10px 0 6px;font-size:15px">문항별 채점</h3><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;margin-bottom:12px">${h.items.map((it,i)=>{const w=g.wrong.includes(i),fx=w&&fix&&norm(fix[i]??'')!==''&&isOk(it,fix[i]),a=String((fx?fix[i]:answers?.[i])??'').trim(),bc=fx?'#e0a100':w?'var(--acc)':'var(--ok)';return `<div style="border:1.5px solid ${bc};border-radius:10px;padding:5px 4px;text-align:center;background:${fx?'#fff6d6':w?'#fdecea':'#e8f5ec'}" ${fx?'title="고쳐서 맞혔어요"':''}><div style="font-size:12px;color:var(--mute)">${esc(it.no||i+1)}번</div><div style="font-size:20px;font-weight:800;line-height:1.1;color:${bc}">${fx?'▲':w?'✕':'○'}</div><div style="font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${a?esc(a):'미입력'}</div></div>`}).join('')}</div>
    ${g.wrong.length?`<h3 style="margin:0 0 6px;font-size:15px">틀린 문항</h3><div class="scroll"><table><thead><tr><th>번호</th><th>내 답</th><th>단원</th><th>유형</th><th>난이도</th></tr></thead><tbody>${g.wrong.map(i=>{const it=h.items[i],a=String(answers[i]??'').trim();return `<tr><td><b>${it.no||i+1}번</b></td><td>${a?esc(a):'<span class="tag no">미입력</span>'}</td><td>${esc(it.unit||'-')}</td><td>${esc(it.type||'-')}</td><td>${esc(it.diff||'-')}</td></tr>`}).join('')}</tbody></table></div>`:'<p style="margin:0">틀린 문항이 없어요. 모두 맞았어요!</p>'}</div>`;
 }
 const nowDT=()=>today()+'T'+nowHMS().slice(0,5);
@@ -636,8 +636,8 @@ function ansForm(box,h,init,o){let cur=init?[...init]:null,edit=!cur,arm=0;
   const draw=()=>{const g=cur?grade(h.items,cur):null;
    box.innerHTML=`<form class="f" id="gaf"><h2 style="margin:0">${esc(h.title)} ${edit?'답안 입력':'채점 결과'}</h2>
     ${!edit&&g?`<div class="sec" style="margin:0;padding:10px 12px">${o.sum(g)}</div>`:`<p class="note" style="margin:0">${o.note}</p>`}
-    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px">${h.items.map((it,i)=>{const v=cur?String(cur[i]??''):'',f1=o.first?.(),st=!edit&&cur?(norm(v)===''?2:isOk(it,v)?(f1&&!isOk(it,f1[i])?3:1):-1):0,c=st===3?'#111':st===2?'#2b8fc7':st>0?'var(--ok)':st<0?'var(--acc)':'';
-     return `<label style="display:grid;gap:2px;font-size:13px;color:${c||'var(--mute)'}"><span style="display:flex;justify-content:space-between">${esc(it.no||i+1)}번${st===2?'<b style="font-size:12px">미응답</b>':st===3?'<b style="font-size:15px" title="오답 수정 완료">▲</b>':st?`<b style="font-size:15px">${st>0?'○':'✕'}</b>`:''}</span><input name="q${i}" value="${esc(v)}" autocomplete="off" ${edit||o.canEdit?'':'disabled'} data-gst="${st}" style="${st===2||!v?SKY:st===3?'border:2px solid #111;background:#f1f3f4;color:#111;font-weight:700;opacity:1':st?`border:2px solid ${c};background:${st>0?'#e8f5ec':'#fdecea'};color:${c};font-weight:700;opacity:1`:''}"><span data-fx style="min-height:0;font-size:14px;color:var(--ink);text-align:center">${fracHtml(v)}</span></label>`}).join('')}</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px">${h.items.map((it,i)=>{const v=cur?String(cur[i]??''):'',f1=o.first?.(),st=!edit&&cur?(norm(v)===''?2:isOk(it,v)?(f1&&!isOk(it,f1[i])?3:1):-1):0,c=st===3?'#e0a100':st===2?'#2b8fc7':st>0?'var(--ok)':st<0?'var(--acc)':'';
+     return `<label style="display:grid;gap:2px;font-size:13px;color:${c||'var(--mute)'}"><span style="display:flex;justify-content:space-between">${esc(it.no||i+1)}번${st===2?'<b style="font-size:12px">미응답</b>':st===3?'<b style="font-size:15px" title="오답 수정 완료">▲</b>':st?`<b style="font-size:15px">${st>0?'○':'✕'}</b>`:''}</span><input name="q${i}" value="${esc(v)}" autocomplete="off" ${edit||o.canEdit?'':'disabled'} data-gst="${st}" style="${st===2||!v?SKY:st===3?'border:2px solid #e0a100;background:#fff6d6;color:#8a6400;font-weight:700;opacity:1':st?`border:2px solid ${c};background:${st>0?'#e8f5ec':'#fdecea'};color:${c};font-weight:700;opacity:1`:''}"><span data-fx style="min-height:0;font-size:14px;color:var(--ink);text-align:center">${fracHtml(v)}</span></label>`}).join('')}</div>
     <div class="bar">${edit?`<button class="btn" id="gaBtn">제출하고 채점하기</button>`:o.canEdit?`<button class="btn" id="gaBtn">수정</button>`:''}<button type="button" class="btn ghost" data-close>닫기</button></div></form>`;
    const f=box.querySelector('#gaf');
    f.addEventListener('input',e=>{const x=e.target;if(!x.dataset.gst)return;const fx=x.closest('label').querySelector('[data-fx]');if(fx)fx.innerHTML=fracHtml(x.value);const b=x.closest('label').querySelector('b');
@@ -728,8 +728,10 @@ let snbDate='';
 function vNbox(){
   const s=meS(),L=byDate(S.notices,'date').filter(n=>n.sid===s.id);
   if(!L.length)return '<h2 style="margin-top:0">알림장</h2><div class="empty">아직 받은 알림장이 없어요.</div>';
-  const dates=[...new Set(L.map(n=>n.date))];if(!dates.includes(snbDate))snbDate=dates[0];
-  return `<div class="bar"><h2 class="grow" style="margin:0">알림장</h2><select id="snbDate" style="width:auto" aria-label="날짜">${dates.map(d=>`<option value="${d}" ${d===snbDate?'selected':''}>${md(d)} ${dow(d)}요일</option>`).join('')}</select></div>
+  const dates=[...new Set(L.map(n=>n.date))];if(!snbDate)snbDate=dates[0];const has=dates.includes(snbDate);
+  return `<div class="bar"><h2 class="grow" style="margin:0">알림장</h2><input type="date" id="snbDate" value="${snbDate}" style="width:auto" aria-label="날짜"></div>
+   <div class="bar" style="gap:6px;margin:4px 0 8px"><span class="note">받은 날</span>${dates.slice(0,6).map(d=>`<button type="button" class="pill ${d===snbDate?'on':''}" data-snbd="${d}">${md(d)} ${dow(d)}</button>`).join('')}</div>
+   ${has?'':`<div class="empty">${md(snbDate)} ${dow(snbDate)}요일에는 받은 알림장이 없어요.</div>`}
    ${L.filter(n=>n.date===snbDate).map(n=>`<div class="sec"><p class="note" style="margin:0">${esc(cName(n.cid))}</p><pre style="white-space:pre-wrap;font:inherit;font-size:15px;margin:8px 0 0">${esc(n.text)}</pre></div>`).join('')}`;
 }
 const ymdK=d=>{const[y,m,dd]=d.split('-');return y.slice(2)+'년'+m+'월'+dd+'일'};
@@ -1227,15 +1229,17 @@ function ansSheet(id){
   // corrected answers: the student's own fix, or a copy of the first answers when there are wrong items to fix
   const FX0=Object.fromEntries(Object.values(S.tsub||{}).filter(x=>x.tid===id&&x.fix).map(x=>[x.sid,x.fix])),FX={...Object.fromEntries(ss.filter(s=>A[s.id]&&grade(t.items,A[s.id]).wrong.length).map(s=>[s.id,A[s.id]])),...FX0};
   const cst=(it,v)=>norm(v)===''?SKY:isOk(it,v)?'border:2px solid var(--ok);background:#e8f5ec;color:var(--ok);font-weight:700':'border:2px solid var(--acc);background:#fdecea;color:var(--acc);font-weight:700';
+  // a fixed item (wrong at first, right now) shows a yellow triangle
+  const fx3=(it,i,sid,v)=>A[sid]&&!isOk(it,A[sid][i]??'')&&norm(v)!==''&&isOk(it,v),fxT=(it,i,sid,v)=>fx3(it,i,sid,v)?'▲':'',fxS=(it,i,sid,v)=>fx3(it,i,sid,v)?'border:2px solid #e0a100;background:#fff6d6;color:#8a6400;font-weight:700':cst(it,v);
   const sum=sid=>{const a=t.items.map((_,i)=>$(`#af [data-as="${sid}"][data-ai="${i}"]`)?.value||'');if(a.every(x=>!x.trim()))return '미응시';const g=grade(t.items,a);return `${g.sc}/${g.mx}점 · 틀림 ${g.wrong.length}`};
   openSheet(`<form class="f" id="af"><h2 style="margin:0">${esc(t.title)} 답안 입력</h2><p class="note">${n}문항 · 학생마다 문항 칸에 답을 적어요. 맞으면 초록, 틀리면 빨강으로 바로 보여요. 분수는 10/3, 답이 여러 개면 2,5처럼 적어요. 모든 칸이 비어 있으면 미응시예요. 객관식 답을 한 줄로 붙여넣으려면 "한 줄 입력"을 써요 (예: 3 5 2 4 1 또는 35241).</p>
    <div class="list">${ss.map(s=>{const a=A[s.id]||[];return `<div class="row" style="display:grid;gap:6px"><div class="bar" style="margin:0;gap:8px"><b>${esc(s.name)}</b><span class="note" id="pv_${s.id}"></span><input data-line="${s.id}" placeholder="한 줄 입력" autocomplete="off" style="margin-left:auto;width:160px;min-height:32px"></div>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px">${t.items.map((it,i)=>{const v=String(a[i]??'');return `<label style="display:grid;gap:2px;font-size:12px;color:var(--mute)">${esc(it.no||i+1)}번<input data-as="${s.id}" data-ai="${i}" value="${esc(v)}" autocomplete="off" style="min-height:36px;padding:4px 6px;${cst(it,v)}"></label>`}).join('')}</div>
-    ${FX[s.id]?`<small style="color:var(--mute);margin-top:4px"><b style="color:var(--ink)">고친 답</b> · ${FX0[s.id]?'학생이 고친 답이에요':'아직 학생이 고치지 않았어요'} · 오답 완료 확인에 쓰여요 (점수는 위의 처음 답으로 매겨요)</small><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px">${t.items.map((it,i)=>{const v=String(FX[s.id][i]??'');return `<label style="display:grid;gap:2px;font-size:12px;color:var(--mute)">${esc(it.no||i+1)}번<input data-fs="${s.id}" data-ai="${i}" value="${esc(v)}" autocomplete="off" style="min-height:36px;padding:4px 6px;${cst(it,v)}"></label>`}).join('')}</div>`:''}</div>`}).join('')}</div>
+    ${FX[s.id]?`<small style="color:var(--mute);margin-top:4px"><b style="color:var(--ink)">고친 답</b> · ${FX0[s.id]?'학생이 고친 답이에요':'아직 학생이 고치지 않았어요'} · 오답 완료 확인에 쓰여요 (점수는 위의 처음 답으로 매겨요)</small><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px">${t.items.map((it,i)=>{const v=String(FX[s.id][i]??'');return `<label style="display:grid;gap:2px;font-size:12px;color:var(--mute)"><span style="display:flex;gap:3px;align-items:center">${esc(it.no||i+1)}번<b data-fsm style="font-size:14px;color:#e0a100">${fxT(it,i,s.id,v)}</b></span><input data-fs="${s.id}" data-ai="${i}" value="${esc(v)}" autocomplete="off" style="min-height:36px;padding:4px 6px;${fxS(it,i,s.id,v)}"></label>`}).join('')}</div>`:''}</div>`}).join('')}</div>
    <div class="bar"><button class="btn">채점하고 저장</button><button type="button" class="btn ghost" data-close>취소</button></div></form>`,1);
   ss.forEach(s=>{const e=$('#pv_'+s.id);if(e)e.textContent=sum(s.id)});
   $('#af').addEventListener('input',e=>{const x=e.target;
-    if(x.dataset.fs){x.style.cssText='min-height:36px;padding:4px 6px;'+cst(t.items[+x.dataset.ai],x.value);return}
+    if(x.dataset.fs){const i=+x.dataset.ai,it=t.items[i];x.style.cssText='min-height:36px;padding:4px 6px;'+fxS(it,i,x.dataset.fs,x.value);const m=x.closest('label').querySelector('[data-fsm]');if(m)m.textContent=fxT(it,i,x.dataset.fs,x.value);return}
     if(x.dataset.as){x.style.cssText='min-height:36px;padding:4px 6px;'+cst(t.items[+x.dataset.ai],x.value);$('#pv_'+x.dataset.as).textContent=sum(x.dataset.as);return}
     if(x.dataset.line){const sid=x.dataset.line,a=parseAns(x.value,n)||[];t.items.forEach((it,i)=>{const b=$(`#af [data-as="${sid}"][data-ai="${i}"]`);if(b){b.value=a[i]??'';b.style.cssText='min-height:36px;padding:4px 6px;'+cst(it,b.value)}});$('#pv_'+sid).textContent=sum(sid)}});
   $('#af').addEventListener('keydown',e=>{const x=e.target;if(e.key==='Enter'&&(x.dataset.as||x.dataset.fs)){e.preventDefault();const nx=x.closest('label').nextElementSibling?.querySelector('input');(nx||x).focus()}});
@@ -1570,6 +1574,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('#rndTest,[
     try{const Z=await jszip(),data=await mergeWrong(Z,list,RT.pick.map(x=>x.bid+':'+x.no),info);await dl.save({filename:`${title}.hwpx`.replace(/[\\/:*?"<>|]/g,'_'),data:new Blob([data],{type:'application/hwp+zip'})});toast('시험지를 저장했어요')}catch(er){if(er&&er.code==='declined')return;toast('만들지 못했어요: '+(er.message||er.code||er))}return}
 },true);
 /* ---------- events ---------- */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-snbd]');if(!b)return;e.stopPropagation();snbDate=b.dataset.snbd;render()},true);
 document.addEventListener('input',e=>{if(e.target.id==='bkTxt')bulkCount()},true);
 document.addEventListener('change',e=>{if(e.target.dataset?.rcp==='bk')bulkCount()},true);
 document.addEventListener('click',async e=>{const b=e.target.closest('#bulkSms,[data-bkc],[data-bkall],#bkGo');if(!b||!teacher())return;e.stopPropagation();
@@ -1615,8 +1620,8 @@ document.addEventListener('click',async e=>{
   if(b.id==='nAll'){const ss=studs().filter(s=>inC(s,cls)),all=ss.every(s=>nSel[s.id]);ss.forEach(s=>nSel[s.id]=!all);render();return}
   if(b.id==='nSend'){const ss=studs().filter(s=>inC(s,cls)&&nSel[s.id]);if(!ss.length){toast('보낼 학생을 먼저 체크하세요');return}nOut=ss.map(s=>({id:s.id,name:s.name,phone:s.phone,text:noticeText(s,attDate,cls)}));render();for(const o of nOut)await save('notices/'+attDate+'_'+cls+'_'+o.id,{sid:o.id,cid:cls,date:attDate,text:o.text,at:today()+'T'+nowHMS()});toast(nOut.length+'명 알림장을 만들고 저장했어요');return}
   if(b.id==='svCopyAll'){copy(byDate(S.notices).filter(n=>n.date===attDate&&n.cid===cls&&S.students[n.sid]).map(n=>`[${S.students[n.sid].name} · ${S.students[n.sid].phone||''}]\n${n.text}`).join('\n\n'));return}
-  if(d.twrong){const t={...S.tests[d.twrong],id:d.twrong},rr=testRes(t,d.sid);let body;if(rr&&rr.auto)body=wrongTable(t,tAns(t,d.sid),true);else{const ns=parseNums(t.wrongs?.[d.sid]||'');body=`<div class="sec" style="margin:12px 0 0"><h2 style="font-size:18px">점수 ${rr?rr.sc+'/'+rr.mx+'점':'–'}</h2>${ns.length?`<table><thead><tr><th>오답 번호</th>${hasItems(t)?'<th>단원</th><th>유형</th><th>난이도</th>':''}</tr></thead><tbody>${ns.map(n=>{const it=hasItems(t)?t.items.find((x,i)=>(x.no||i+1)===n):null;return `<tr><td><b>${n}번</b></td>${hasItems(t)?`<td>${esc(it?.unit||'-')}</td><td>${esc(it?.type||'-')}</td><td>${esc(it?.diff||'-')}</td>`:''}</tr>`}).join('')}</tbody></table>`:`<p style="margin:0">${t.wrongs&&d.sid in t.wrongs?'틀린 문항이 없어요.':'아직 오답 번호가 입력되지 않았어요.'}</p>`}</div>`}openSheet(`<h2 style="margin:0">${esc(t.kind||'테스트')} · ${esc(t.title)}</h2><p class="note" style="margin:4px 0 0">${esc(S.students[d.sid]?.name||'')} · ${md(t.date)}</p>${body}<div class="bar" style="margin-top:12px"><button class="btn ghost" data-close>닫기</button></div>`);return}
-  if(d.hwwrong){const h=S.hw[d.hwwrong];openSheet(`<h2 style="margin:0">${esc(h.title)} · ${esc(S.students[d.sid]?.name||'')}</h2>${wrongTable(h,S.hwsub[d.hwwrong+'_'+d.sid].answers)}<div class="bar" style="margin-top:12px"><button class="btn ghost" data-close>닫기</button></div>`);return}
+  if(d.twrong){const t={...S.tests[d.twrong],id:d.twrong},rr=testRes(t,d.sid);let body;if(rr&&rr.auto)body=wrongTable(t,tAns(t,d.sid),true,S.tsub?.[d.twrong+'_'+d.sid]?.fix);else{const ns=parseNums(t.wrongs?.[d.sid]||'');body=`<div class="sec" style="margin:12px 0 0"><h2 style="font-size:18px">점수 ${rr?rr.sc+'/'+rr.mx+'점':'–'}</h2>${ns.length?`<table><thead><tr><th>오답 번호</th>${hasItems(t)?'<th>단원</th><th>유형</th><th>난이도</th>':''}</tr></thead><tbody>${ns.map(n=>{const it=hasItems(t)?t.items.find((x,i)=>(x.no||i+1)===n):null;return `<tr><td><b>${n}번</b></td>${hasItems(t)?`<td>${esc(it?.unit||'-')}</td><td>${esc(it?.type||'-')}</td><td>${esc(it?.diff||'-')}</td>`:''}</tr>`}).join('')}</tbody></table>`:`<p style="margin:0">${t.wrongs&&d.sid in t.wrongs?'틀린 문항이 없어요.':'아직 오답 번호가 입력되지 않았어요.'}</p>`}</div>`}openSheet(`<h2 style="margin:0">${esc(t.kind||'테스트')} · ${esc(t.title)}</h2><p class="note" style="margin:4px 0 0">${esc(S.students[d.sid]?.name||'')} · ${md(t.date)}</p>${body}<div class="bar" style="margin-top:12px"><button class="btn ghost" data-close>닫기</button></div>`);return}
+  if(d.hwwrong){const h=S.hw[d.hwwrong];openSheet(`<h2 style="margin:0">${esc(h.title)} · ${esc(S.students[d.sid]?.name||'')}</h2>${(sb=>wrongTable(h,sb.first||sb.answers,false,sb.first?sb.answers:null))(S.hwsub[d.hwwrong+'_'+d.sid])}<div class="bar" style="margin-top:12px"><button class="btn ghost" data-close>닫기</button></div>`);return}
   if(d.play){playSheet(d.play,d.sid||'');return}
   if(d.tans){tAnswer(d.tans);return}
   if(d.plan){planSheet(d.plan);return}
@@ -1719,7 +1724,7 @@ document.addEventListener('change',async e=>{
   if(t.dataset.ncm){const k=attDate+'_'+t.dataset.ncm,sid=t.dataset.ncm;if(await save('notes/'+k,{sid,date:attDate,comment:t.value.trim()})){toast('코멘트를 저장했어요');if(nOut)setTimeout(()=>{nOut=nOut.map(o=>o.id===sid?{...o,text:noticeText({id:sid,...S.students[sid],cids:S.students[sid].cids||[]},attDate,cls)}:o);render()},200)}}
   if(t.id==='saMon'){if(t.value==='기간 설정')return;saMon=t.value;saF='';saT='';render();return}
   if(t.id==='saF'||t.id==='saT'){if(t.id==='saF')saF=t.value;else saT=t.value;t.blur();render();return}
-  if(t.id==='snbDate'){snbDate=t.value;render();return}
+  if(t.id==='snbDate'){snbDate=t.value;t.blur();render();return}
   if(t.dataset.reason){attNote[t.dataset.reason]=t.value.trim();return}
 });
 document.addEventListener('submit',async e=>{
