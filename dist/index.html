@@ -131,7 +131,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='185a3c4-1797634212'</script><script src="app.js?v=185a3c4-1797634212"></script>
+<script>window.APPV='22ce15b-1797634341'</script><script src="app.js?v=22ce15b-1797634341"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -994,7 +994,7 @@ function trendSvg(L){const W=320,H=150,l=30,r=14,t=16,b=26,pw=W-l-r,ph=H-t-b,n=L
    ${lab.map(i=>`<text x="${X(i)}" y="${H-8}" text-anchor="${n===1?'middle':i===0?'start':i===n-1?'end':'middle'}" font-size="10" fill="var(--mute)">${md(L[i].d)}</text>`).join('')}</svg>`}
 let trF={m:today().slice(0,7),f:'',t:''},trX={},trN=0;
 // month / date-range filter bar: picking a date only remembers it, the 확인 button applies it
-const PB={tr:{get F(){return trF},set F(v){trF=v},re:()=>trRe()},hw:{F:{m:today().slice(0,7),f:'',t:''},re:()=>render()},rp:{F:{m:'',f:'',t:''},re:()=>render()}},pbP={};
+const PB={tr:{get F(){return trF},set F(v){trF=v},re:()=>trRe()},hw:{F:{m:today().slice(0,7),f:'',t:''},re:()=>render()},rp:{F:{m:today().slice(0,7),f:'',t:''},re:()=>render()}},pbP={};
 const pbIn=(F,d)=>F.f||F.t?(!F.f||(d||'')>=F.f)&&(!F.t||(d||'')<=F.t):F.m?(d||'').startsWith(F.m):true;
 const pbLbl=F=>{const [Y,M]=(F.m||today().slice(0,7)).split('-').map(Number);return F.f||F.t?`${F.f?md(F.f):'처음'} ~ ${F.t?md(F.t):'오늘'}`:F.m?`${Y}년 ${M}월`:'전체 기간'};
 function pbBar(ns){const F=PB[ns].F,[Y,M]=(F.m||today().slice(0,7)).split('-').map(Number),mv=n=>{const d=new Date(Y,M-1+n,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
