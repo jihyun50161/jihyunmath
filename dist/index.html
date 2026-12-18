@@ -130,7 +130,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='cc235b2-1797627818'</script><script src="app.js?v=cc235b2-1797627818"></script>
+<script>window.APPV='20c501f-1797628055'</script><script src="app.js?v=20c501f-1797628055"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -326,7 +326,7 @@ let pickF={};
 // units with their types folded underneath: click a unit name to open or close its types
 const TSEP='\u241F',pkOpen={};
 function unitTree(sid,inW,us,ts){const U=weak(inW,'unit');if(!U.length)return '';const op=pkOpen[sid]||(pkOpen[sid]=new Set());
-  return `<div style="margin:6px 0"><b style="font-size:13px">단원 · 유형</b> <span class="note">단원 이름을 누르면 유형이 펼쳐져요</span> <button type="button" class="btn ghost sm" data-pktall="${sid}">전체 선택</button> <button type="button" class="btn ghost sm" data-pktnone="${sid}">선택 해제</button>
+  return `<div style="margin:6px 0"><div><b style="font-size:13px">단원 · 유형</b> <span class="note">단원 이름을 누르면 유형이 펼쳐져요</span></div><div style="margin:4px 0"><button type="button" class="btn ghost sm" data-pktall="${sid}">전체 선택</button> <button type="button" class="btn ghost sm" data-pktnone="${sid}">선택 해제</button></div>
    <div style="display:grid;gap:6px;margin-top:6px">${U.map(o=>{const T={};inW.filter(x=>x.unit===o.k).forEach(x=>{const t=x.type||'';T[t]=(T[t]||0)+1});const tl=Object.entries(T).sort((a,b)=>b[1]-a[1]),isO=op.has(o.k);
     return `<div style="border:1px solid var(--line);border-radius:10px;padding:6px 8px"><div style="display:flex;align-items:center;gap:8px"><input type="checkbox" data-pku="${sid}" value="${esc(o.k)}" ${!us||us.includes(o.k)?'checked':''} style="width:18px;min-height:18px;flex:none"><button type="button" data-pkut="${sid}" data-u="${esc(o.k)}" style="all:unset;cursor:pointer;flex:1;font-size:14px;font-weight:700;display:flex;gap:6px;align-items:center">${esc(o.k)} <span class="note" style="font-weight:400">오답 ${o.n} · 유형 ${tl.length}</span><span style="margin-left:auto;color:var(--mute)">${isO?'▴':'▾'}</span></button></div>
      <div data-pkub style="display:${isO?'flex':'none'};flex-wrap:wrap;gap:6px;margin:6px 0 2px 26px">${tl.map(([t,n])=>`<label style="display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:3px 8px;font-size:13px"><input type="checkbox" data-pkt="${sid}" value="${esc(o.k+TSEP+t)}" ${!ts||ts.includes(o.k+TSEP+t)?'checked':''} style="width:16px;min-height:16px">${t?esc(t):'<span class="note">유형 미입력</span>'} <span class="note">${n}</span></label>`).join('')}</div></div>`}).join('')}</div></div>`}
