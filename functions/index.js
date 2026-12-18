@@ -99,23 +99,25 @@ exports.autoAbsent = onSchedule({schedule: 'every 1 minutes', timeZone: 'Asia/Se
 const ampm = t => { const [h, m] = String(t).split(':').map(Number); return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}시${m ? ' ' + m + '분' : ''}`; };
 async function hwRemind(c, now) {
   if (String(c.hwRemind ?? '1') === '0') return;
-  const due = /^\d{1,2}:\d{2}$/.test(String(c.hwTime || '')) ? String(c.hwTime).padStart(5, '0') : '18:00';
-  if (now.min < mins(due) - 60 || now.min >= mins(due)) return;
-  const hs = await db.collection('hw').where('due', '==', now.date).get();
-  if (hs.empty) return;
-  const studs = await db.collection('students').get(), low = new Set();
-  for (const d of hs.docs) {
-    const h = d.data(), items = Array.isArray(h.items) ? h.items : [];
+  const def = /^\d{1,2}:\d{2}$/.test(String(c.hwTime || '')) ? String(c.hwTime).padStart(5, '0') : '18:00';
+  // due is 'YYYY-MM-DD' (academy deadline time) or 'YYYY-MM-DDTHH:MM' (set per homework)
+  const hs = (await db.collection('hw').where('due', '>=', now.date).where('due', '<=', now.date + 'T99').get()).docs
+    .map(d => ({d, h: d.data()})).map(o => ({...o, t: String(o.h.due).length > 10 ? String(o.h.due).slice(11, 16) : def}))
+    .filter(o => now.min >= mins(o.t) - 60 && now.min < mins(o.t));
+  if (!hs.length) return;
+  const studs = await db.collection('students').get(), low = new Map();
+  for (const {d, h, t} of hs) {
+    const items = Array.isArray(h.items) ? h.items : [];
     const who = studs.docs.filter(x => { const s = x.data(); return (h.sids && h.sids.length) ? h.sids.includes(x.id) : (h.cid && (s.cids || []).includes(h.cid) && !(s.start?.[h.cid] && h.date < s.start[h.cid])); });
     for (const x of who) {
       let done;
       if (items.length) { const sb = (await db.doc('hwsub/' + d.id + '_' + x.id).get()).data(); const a = sb?.answers || []; done = items.filter((_, i) => String(a[i] ?? '').trim() !== '').length / items.length * 100; }
       else { const r = h.records?.[x.id]; if (!r) continue; done = +r.done || 0; } // homework checked by hand: only when the teacher entered it
-      if (done < 50) low.add(x.id);
+      if (done < 50 && !low.has(x.id)) low.set(x.id, t);
     }
   }
   const sign = (c.sign || '').trim();
-  await Promise.all([...low].map(async sid => {
+  await Promise.all([...low].map(async ([sid, due]) => {
     const log = db.doc('smslog/hw_' + now.date + '_' + sid);
     const ok = await db.runTransaction(async tx => { if ((await tx.get(log)).exists) return false; tx.set(log, {at: now.date + 'T' + now.hms, kind: 'hw', sid}); return true; });
     if (!ok) return;
