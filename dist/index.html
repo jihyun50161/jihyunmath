@@ -129,7 +129,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='23ed803-1797601103'</script><script src="app.js?v=23ed803-1797601103"></script>
+<script>window.APPV='0cfb3da-1797601211'</script><script src="app.js?v=0cfb3da-1797601211"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -921,7 +921,10 @@ function vMy(){
 const curPw=(sid,par)=>(par?S.pw[sid]?.ppw:S.pw[sid]?.pw)||'1111';
 
 /* ---------- sheets ---------- */
-function openSheet(html,wide){$('#box').style.maxWidth=wide?'min(1040px,96vw)':'';$('#box').innerHTML=html;$('#sheet').classList.add('open');const f=$('#box input,#box select');f&&f.focus()}
+// the grade-cut field of the test form is only for 주간테스트
+function cutsVis(){const k=$('#frm [name=kind]'),c=$('#frm [name=cuts]');if(k&&c){const l=c.closest('label');if(l)l.style.display=k.value==='주간테스트'?'':'none'}}
+document.addEventListener('change',e=>{if(e.target.matches?.('#frm [name=kind]'))cutsVis()},true);
+function openSheet(html,wide){$('#box').style.maxWidth=wide?'min(1040px,96vw)':'';$('#box').innerHTML=html;cutsVis();$('#sheet').classList.add('open');const f=$('#box input,#box select');f&&f.focus()}
 function closeSheet(){if(player){const v=$('#vid');v&&v.pause();player.flush();player=null}$('#sheet').classList.remove('open');$('#box').innerHTML='';if(pending)render()}
 $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet'||e.target.closest('[data-close]'))closeSheet()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
