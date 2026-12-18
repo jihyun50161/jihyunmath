@@ -131,7 +131,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='b44408f-1797631250'</script><script src="app.js?v=b44408f-1797631250"></script>
+<script>window.APPV='5364694-1797631576'</script><script src="app.js?v=5364694-1797631576"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -175,7 +175,7 @@ ICON.shome=ICON.home;ICON.splan=ICON.plan;
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2400)}
 const PF=['phone','sphone','school','grade'];
 async function save(path,obj){try{if(path.startsWith('students/')&&obj&&teacher()){const id=path.slice(9),pv={...(S.priv[id]||{})};let has=false;obj={...obj};PF.forEach(k=>{if(k in obj){pv[k]=obj[k]??'';has=true;delete obj[k]}});if(has)await db.doc('priv/'+id).set(pv)}await db.doc(path).set(obj);return true}catch(e){toast('저장하지 못했어요: '+(e.message||e.code||e));return false}}
-async function del(path){try{await db.doc(path).delete();if(path.startsWith('students/')&&teacher())await db.doc('priv/'+path.slice(9)).delete().catch(()=>{})}catch(e){toast('삭제하지 못했어요')}}
+async function del(path){try{await db.doc(path).delete();if(path.startsWith('students/')&&teacher())await db.doc('priv/'+path.slice(9)).delete().catch(()=>{});return true}catch(e){toast('삭제하지 못했어요');return false}}
 async function copy(t){try{await navigator.clipboard.writeText(t);toast('문자 문구를 복사했어요')}catch(e){toast('복사하지 못했어요. 문구를 길게 눌러 복사해 주세요')}}
 
 /* ---------- data helpers ---------- */
@@ -412,7 +412,7 @@ function drawTools(){
   const T=$('#tools');
   if(!teacher()){T.innerHTML='';return}
   const add={tests:'+ 테스트 추가',hw:'+ 과제 입력',media:'+ 강의 영상 추가',students:'+ 신규생 등록'}[tab];
-  T.innerHTML=`<div class="bar"><h2 class="grow" style="margin:0">${TT[tab]}</h2>${tab==='att'||tab==='notice'?`<input type="date" id="attDate" value="${attDate}" style="width:auto">`:''}${tab==='media'?'<button class="btn ghost" id="addFolder">+ 자료실 폴더</button><button class="btn ghost" id="addFile">+ 자료 올리기</button>':''}${tab==='hw'?'<button class="btn ghost" id="addBook">+ 교재 올리기</button>':''}${tab==='notice'?'<button class="btn ghost" id="bulkSms">단체 문자</button>':''}${tab==='tests'?'<button class="btn ghost" id="rndTest">교재에서 랜덤 복습테스트</button>':''}${tab==='students'?`<button class="btn ghost" id="cfgBtn">학원 설정</button><button class="btn ghost" id="clsWipe" style="color:var(--bad)">반 기록 지우기</button><button class="btn ghost" id="addCls">+ 반 추가</button><button class="btn ${stView==='status'?'':'ghost'}" id="stStatus">${stView==='status'?'← 반 목록':'학생 현황'}</button>`:''}${add?`<button class="btn" id="add">${add}</button>`:''}</div>${tab!=='students'&&tab!=='media'&&tab!=='files'&&tab!=='cons'?clsPills(tab!=='att'&&tab!=='notice'&&tab!=='plan'):''}`;
+  T.innerHTML=`<div class="bar"><h2 class="grow" style="margin:0">${TT[tab]}</h2>${tab==='att'||tab==='notice'?`<input type="date" id="attDate" value="${attDate}" style="width:auto">`:''}${tab==='media'?'<button class="btn ghost" id="addFolder">+ 자료실 폴더</button><button class="btn ghost" id="addFile">+ 자료 올리기</button>':''}${tab==='hw'?'<button class="btn ghost" id="addBook">+ 교재 올리기</button>':''}${tab==='notice'?'<button class="btn ghost" id="nbHist">지난 알림장</button><button class="btn ghost" id="bulkSms">단체 문자</button>':''}${tab==='tests'?'<button class="btn ghost" id="rndTest">교재에서 랜덤 복습테스트</button>':''}${tab==='students'?`<button class="btn ghost" id="cfgBtn">학원 설정</button><button class="btn ghost" id="clsWipe" style="color:var(--bad)">반 기록 지우기</button><button class="btn ghost" id="addCls">+ 반 추가</button><button class="btn ${stView==='status'?'':'ghost'}" id="stStatus">${stView==='status'?'← 반 목록':'학생 현황'}</button>`:''}${add?`<button class="btn" id="add">${add}</button>`:''}</div>${tab!=='students'&&tab!=='media'&&tab!=='files'&&tab!=='cons'?clsPills(tab!=='att'&&tab!=='notice'&&tab!=='plan'):''}`;
 }
 function render(){
   if(mode!=='ready')return;
@@ -750,7 +750,25 @@ function vSHw(){
     return `<div class="sec"><h2>마감 전 과제 <span class="note">${cur.length}개</span></h2>${cur.length?`<div class="list">${cur.map(h=>hwRow(h,s,!parent())).join('')}</div>`:'<p class="note">마감 전인 과제가 없어요.</p>'}</div>
      <div class="sec"><h2>지난 과제</h2>${pbBar('hw')}<p class="note" style="margin:0 0 8px">${pbLbl(F)} 지난 과제 ${L.length}개 · 과제를 누르면 결과가 보여요</p>${L.length?`<div class="list">${L.map(line).join('')}</div>`:`<div class="empty">${pbLbl(F)}에 지난 과제가 없어요.</div>`}</div>`})():'<div class="empty">아직 과제가 없어요.</div>'}`;
 }
-let snbDate='',snbMon='',snbCal=false;
+let snbDate='',snbMon='',snbCal=false,NH={};
+// teacher: past notices by class and student on a month calendar; days with a sent notice are marked
+function nhDraw(){const box=$('#nhBox');if(!box)return;const L=byDate(S.notices||{}).filter(n=>S.students[n.sid]&&(!NH.cid||n.cid===NH.cid)&&(!NH.sid||n.sid===NH.sid)),dates=[...new Set(L.map(n=>n.date))];
+  if(!NH.date)NH.date=dates.find(d=>d.startsWith(NH.mon))||'';
+  const [y,m]=NH.mon.split('-').map(Number),n=new Date(y,m,0).getDate(),padN=new Date(y,m-1,1).getDay(),has=new Set(dates),mv=k=>{const d=new Date(y,m-1+k,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
+  const cells=[...Array(padN).fill(''),...Array.from({length:n},(_,i)=>NH.mon+'-'+String(i+1).padStart(2,'0'))],ss=studs().filter(s=>!NH.cid||inC(s,NH.cid)).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+  const day=L.filter(x=>x.date===NH.date).sort((a,b)=>(S.students[a.sid].name||'').localeCompare(S.students[b.sid].name||''));
+  box.innerHTML=`<h2 style="margin:0 0 10px">지난 알림장</h2><div class="bar" style="gap:8px;margin:0 0 10px"><label style="display:flex;align-items:center;gap:6px;font-size:14px">반<select id="nhCls" style="width:auto"><option value="">전체 반</option>${clsList().map(c=>`<option value="${c.id}" ${c.id===NH.cid?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label><label style="display:flex;align-items:center;gap:6px;font-size:14px">학생<select id="nhStu" style="width:auto"><option value="">전체 학생</option>${ss.map(s=>`<option value="${s.id}" ${s.id===NH.sid?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label></div>
+   <div class="sec" style="padding:10px 12px"><div class="bar" style="margin:0 0 8px;justify-content:space-between"><button type="button" class="btn ghost sm" data-nhm="${mv(-1)}" aria-label="이전 달">‹</button><b>${y}년 ${m}월 <span class="note" style="font-weight:400">알림장 나간 날 ${dates.filter(d=>d.startsWith(NH.mon)).length}일</span></b><button type="button" class="btn ghost sm" data-nhm="${mv(1)}" aria-label="다음 달">›</button></div>
+   <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:13px">${['일','월','화','수','목','금','토'].map((w,i)=>`<span class="note" style="color:${i===0?'var(--acc)':i===6?'var(--blue2)':''}">${w}</span>`).join('')}
+   ${cells.map(d=>{if(!d)return '<span></span>';const h=has.has(d),on=d===NH.date,c=h?L.filter(x=>x.date===d).length:0;return `<button type="button" ${h?`data-nhd="${d}"`:'disabled'} style="all:unset;box-sizing:border-box;cursor:${h?'pointer':'default'};height:42px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:${h?700:400};color:${on?'#fff':h?'var(--ink)':'var(--mute)'};background:${on?'var(--blue2)':h?'#e6f4fd':'transparent'}">${+d.slice(8)}${h?`<small style="font-size:10px;font-weight:400">${c}명</small>`:''}</button>`}).join('')}</div>
+   <p class="note" style="margin:8px 0 0">파란 날이 알림장이 나간 날이에요. 날짜를 누르면 그날 알림장이 보여요.</p></div>
+   ${NH.date?`<h3 style="margin:12px 0 6px">${md(NH.date)} ${dow(NH.date)}요일 알림장 ${day.length}명</h3>${day.map(x=>{const st=S.students[x.sid];return `<div class="row" style="display:block;margin-bottom:8px"><b>${esc(st.name||'')}</b> <span class="note">${esc(cName(x.cid))}</span><pre style="white-space:pre-wrap;font:inherit;font-size:14px;margin:8px 0">${esc(x.text)}</pre><button class="btn ghost sm" data-nbcopy="${x.id}">복사</button> <button class="btn ghost sm" data-nbdel="${x.id}" style="color:var(--acc)">삭제</button></div>`}).join('')||'<p class="note">이 날에는 알림장이 없어요.</p>'}`:'<p class="note" style="margin-top:10px">이 달에는 나간 알림장이 없어요.</p>'}
+   <div class="bar" style="margin-top:12px"><button type="button" class="btn ghost" data-close>닫기</button></div>`;
+  box.querySelector('#nhCls').onchange=e=>{NH.cid=e.target.value;NH.sid='';NH.date='';nhDraw()};
+  box.querySelector('#nhStu').onchange=e=>{NH.sid=e.target.value;NH.date='';nhDraw()};
+  box.querySelectorAll('[data-nhm]').forEach(x=>x.onclick=e=>{e.stopPropagation();NH.mon=x.dataset.nhm;NH.date='';nhDraw()});
+  box.querySelectorAll('[data-nhd]').forEach(x=>x.onclick=e=>{e.stopPropagation();NH.date=x.dataset.nhd;nhDraw()});
+}
 // month calendar for the notice tab: days with a notice are marked, tap a day to read it
 function nbCal(dates){const has=new Set(dates);if(!snbMon)snbMon=(snbDate||today()).slice(0,7);const [y,m]=snbMon.split('-').map(Number),first=new Date(y,m-1,1),n=new Date(y,m,0).getDate(),pad=first.getDay(),td=today();
   const mv=k=>{const d=new Date(y,m-1+k,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')},cnt=dates.filter(d=>d.startsWith(snbMon)).length;
@@ -815,7 +833,7 @@ function vNotice(){
    <div class="bar"><button class="btn ghost sm" id="nAll">${all?'모두 해제':'모두 선택'}</button><span class="grow"></span><button class="btn" id="nSend">알림장 문자 만들기 (${ss.filter(s=>nSel[s.id]).length}명)</button><button class="btn" id="nSms" style="background:var(--blue2)">문자 전송 (${ss.filter(s=>nSel[s.id]).length}명)</button></div>
    <div class="list">${ss.map(s=>{const cm=S.notes[attDate+'_'+s.id]?.comment||'';return `<div class="row"><input type="checkbox" data-nsel="${s.id}" ${nSel[s.id]?'checked':''} aria-label="${esc(s.name)} 선택" style="width:24px;min-height:24px;flex:none"><button class="t" data-nopen="${s.id}" style="text-align:left;background:none;border:0;color:inherit;font:inherit;cursor:pointer;padding:6px 0"><b>${esc(s.name)}</b><small>${cm?'코멘트: '+esc(cm.slice(0,40)):'눌러서 코멘트 입력'}</small></button>
     ${nOpen[s.id]?`<textarea class="reason" data-ncm="${s.id}" rows="3" placeholder="${esc(s.name)} 학생 개별 코멘트">${esc(cm)}</textarea>`:''}</div>`}).join('')}</div>
-   ${!nOut&&saved.length?`<div class="sec" style="margin-top:16px"><h2><span class="grow">${md(attDate)} 저장된 알림장 ${saved.length}명</span><button class="btn ghost sm" id="svCopyAll">모두 복사</button></h2>${saved.map(n=>{const st=S.students[n.sid]||{};return `<div class="row" style="display:block;margin-bottom:8px"><b>${esc(st.name||'')}</b> <span class="note">${esc(st.phone||'연락처 없음')}</span><pre style="white-space:pre-wrap;font:inherit;font-size:14px;margin:8px 0">${esc(n.text)}</pre><button class="btn ghost sm" data-nbcopy="${n.id}">복사</button></div>`}).join('')}</div>`:''}
+   ${!nOut&&saved.length?`<div class="sec" style="margin-top:16px"><h2><span class="grow">${md(attDate)} 저장된 알림장 ${saved.length}명</span><button class="btn ghost sm" id="svCopyAll">모두 복사</button></h2>${saved.map(n=>{const st=S.students[n.sid]||{};return `<div class="row" style="display:block;margin-bottom:8px"><b>${esc(st.name||'')}</b> <span class="note">${esc(st.phone||'연락처 없음')}</span><pre style="white-space:pre-wrap;font:inherit;font-size:14px;margin:8px 0">${esc(n.text)}</pre><button class="btn ghost sm" data-nbcopy="${n.id}">복사</button> <button class="btn ghost sm" data-nbdel="${n.id}" style="color:var(--acc)">삭제</button></div>`}).join('')}</div>`:''}
    ${!nOut&&!saved.length?`<p class="note" style="margin-top:16px">${md(attDate)}에 저장된 알림장이 없어요. 위에서 날짜를 바꾸면 그날 알림장을 볼 수 있어요.</p>`:''}
    ${nOut?`<div class="sec" style="margin-top:16px"><h2><span class="grow">문자 문구</span><button class="btn ghost sm" id="nCopyAll">모두 복사</button></h2>${nOut.map(o=>`<div class="row" style="display:block;margin-bottom:8px"><b>${esc(o.name)}</b> <span class="note">${esc(o.phone||'연락처 없음')}</span><pre style="white-space:pre-wrap;font:inherit;font-size:14px;margin:8px 0">${esc(o.text)}</pre><button class="btn ghost sm" data-ncopy="${o.id}">복사</button></div>`).join('')}</div>`:''}`;
 }
@@ -1687,6 +1705,9 @@ document.addEventListener('click',async e=>{
   if(d.pksall||d.pksnone){const id=d.pksall||d.pksnone;(b.closest('details')||document).querySelectorAll(`[data-pks="${id}"]`).forEach(c=>c.checked=!!d.pksall);readPick({id});pickRe(id,b);return}
   if(d.hwpx){exportWrong(d.hwpx);return}
   if(d.nbcopy){copy(S.notices[d.nbcopy].text);return}
+  if(d.nbdel){if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='한 번 더 누르면 삭제';setTimeout(()=>{if(b.isConnected){b.dataset.arm='';b.textContent='삭제'}},4000);return}
+    b.disabled=true;if(await del('notices/'+d.nbdel)){toast('알림장을 삭제했어요');if($('#nhBox')){delete S.notices[d.nbdel];nhDraw();setTimeout(nhDraw,800)}}else b.disabled=false;return}
+  if(b.id==='nbHist'){NH={cid:cls||'',sid:'',mon:today().slice(0,7),date:''};openSheet('<div id="nhBox"></div>',1);nhDraw();return}
   if(d.ncopy){const o=nOut.find(x=>x.id===d.ncopy);copy(o.text);return}
   if(b.id==='nCopyAll'){copy(nOut.map(o=>`[${o.name} · ${o.phone||''}]\n${o.text}`).join('\n\n'));return}
   if(b.id==='impBtn'){openSheet(`<form class="f" id="impf"><h2 style="margin:0">예전 앱 데이터 가져오기</h2><p class="note" style="margin:0">예전 앱에서 받은 백업 파일(jhyunmath-backup.json)을 고르면 반, 학생, 출결, 테스트, 과제, 알림장 같은 기록을 이 사이트로 옮겨요. 같은 기록은 덮어써요.</p><label>백업 파일<input name="file" type="file" accept=".json,application/json" required></label><div class="bar"><button class="btn" id="impGo">가져오기</button><button type="button" class="btn ghost" data-close>취소</button></div></form>`);
