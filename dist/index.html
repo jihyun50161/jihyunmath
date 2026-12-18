@@ -130,7 +130,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='e72bc48-1797627249'</script><script src="app.js?v=e72bc48-1797627249"></script>
+<script>window.APPV='a3f75c2-1797627394'</script><script src="app.js?v=a3f75c2-1797627394"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -842,12 +842,13 @@ function vSHome(){
   // 1 시간표
   const sched=[...s.cids.map(c=>S.classes[c]).filter(Boolean).map(c=>({name:c.name,list:parseSched(c.sched)})),...(s.clinic?[{name:'클리닉',list:parseSched(s.clinic)}]:[])];
   // 2 오늘의 과제
-  const hwT=x.hws.filter(h=>h.date===td),todo=x.hws.filter(h=>h.date!==td&&hasItems(h)&&!S.hwsub[h.id+'_'+s.id]).slice(0,5),hwShow=hwT.length||todo.length?[...hwT,...todo]:x.hws.slice(0,2);
+  // today's homework plus every homework whose due date has not passed
+  const hwT=x.hws.filter(h=>h.date===td),hwOpen=x.hws.filter(h=>h.date!==td&&h.due&&h.due>=td),hwShow=hwT.length||hwOpen.length?[...hwT,...hwOpen]:x.hws.slice(0,2);
   return `${parent()?'':`<div class="chk"><h2>오늘 출석 체크</h2>
    ${open?`<p class="note" style="margin:0 0 10px">${esc(open.name)} ${hm(open.start)} 시작 · 선생님이 알려준 출석 비밀번호를 입력하세요</p><form class="bar" id="ckForm" style="margin:0"><input id="ckCode" class="big" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="----"><button class="btn">출석하기</button></form>`:`<p class="note" style="margin:0">${se.length?'오늘 체크할 수업이 더 없어요.':(s.cids||[]).some(c=>isOff(c,td))?`오늘 ${esc((s.cids||[]).filter(c=>isOff(c,td)).map(cName).join(', '))} 수업은 휴강이에요.`:'오늘은 수업이 없어요.'}</p>`}
    ${done.map(({z,r})=>`<p style="margin:8px 0 0">${esc(z.name)} · <b>${esc(r.status)}</b>${r.time?' · 등원 '+esc(kTime(r.time)):''}</p>`).join('')}</div>`}<div class="cols">
   <div class="sec"><h2><span class="n">1</span>시간표</h2><div class="sched">${sched.map(c=>`<div><b>${esc(c.name)}</b><span>${c.list.map(z=>z.day+' '+hm(z.start)+'–'+hm(z.end)).join(' / ')||'미정'}</span></div>`).join('')||'<p class="note">시간표가 아직 없어요.</p>'}</div></div>
-  <div class="sec"><h2><span class="n">2</span>${hwT.length?'오늘의 과제':'최근 과제'}</h2>${hwShow.length?`<div class="list">${hwShow.map(h=>hwRow(h,s,!parent())).join('')}</div>`:'<p class="note">오늘 과제가 아직 없어요. 수업이 끝나면 선생님이 올려요.</p>'}${x.hws.filter(h=>!hwShow.includes(h)).length?`<details style="margin-top:10px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">지난 과제 모두 보기 (${x.hws.filter(h=>!hwShow.includes(h)).length})</summary><div class="list">${x.hws.filter(h=>!hwShow.includes(h)).map(h=>hwRow(h,s,!parent())).join('')}</div></details>`:''}</div>
+  <div class="sec"><h2><span class="n">2</span>${hwT.length&&!hwOpen.length?'오늘의 과제':'최근 과제'}</h2>${hwShow.length?`<div class="list">${hwShow.map(h=>hwRow(h,s,!parent())).join('')}</div>`:'<p class="note">오늘 과제가 아직 없어요. 수업이 끝나면 선생님이 올려요.</p>'}${x.hws.filter(h=>!hwShow.includes(h)).length?`<details style="margin-top:10px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">지난 과제 모두 보기 (${x.hws.filter(h=>!hwShow.includes(h)).length})</summary><div class="list">${x.hws.filter(h=>!hwShow.includes(h)).map(h=>hwRow(h,s,!parent())).join('')}</div></details>`:''}</div>
   <div class="sec"><h2><span class="n">3</span>테스트 결과</h2>${testCards(s,x)}</div>
   </div>`;
 }
