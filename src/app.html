@@ -1109,13 +1109,14 @@ function oxChips(t,a,sid){if(!a)return '';const g=grade(t.items,a);return t.item
 function ansSheet(id){
   const t=S.tests[id],ss=studs().filter(s=>forS(t.cid,s)||(t.sids||[]).includes(s.id)),A={...Object.fromEntries(Object.values(S.tsub||{}).filter(x=>x.tid===id).map(x=>[x.sid,x.answers])),...(t.answers||{})},n=t.items.length;
   // one box per item; the box turns green when right and red when wrong
-  const FX=Object.fromEntries(Object.values(S.tsub||{}).filter(x=>x.tid===id&&x.fix).map(x=>[x.sid,x.fix]));
+  // corrected answers: the student's own fix, or a copy of the first answers when there are wrong items to fix
+  const FX0=Object.fromEntries(Object.values(S.tsub||{}).filter(x=>x.tid===id&&x.fix).map(x=>[x.sid,x.fix])),FX={...Object.fromEntries(ss.filter(s=>A[s.id]&&grade(t.items,A[s.id]).wrong.length).map(s=>[s.id,A[s.id]])),...FX0};
   const cst=(it,v)=>norm(v)===''?SKY:isOk(it,v)?'border:2px solid var(--ok);background:#e8f5ec;color:var(--ok);font-weight:700':'border:2px solid var(--acc);background:#fdecea;color:var(--acc);font-weight:700';
   const sum=sid=>{const a=t.items.map((_,i)=>$(`#af [data-as="${sid}"][data-ai="${i}"]`)?.value||'');if(a.every(x=>!x.trim()))return '미응시';const g=grade(t.items,a);return `${g.sc}/${g.mx}점 · 틀림 ${g.wrong.length}`};
   openSheet(`<form class="f" id="af"><h2 style="margin:0">${esc(t.title)} 답안 입력</h2><p class="note">${n}문항 · 학생마다 문항 칸에 답을 적어요. 맞으면 초록, 틀리면 빨강으로 바로 보여요. 분수는 10/3, 답이 여러 개면 2,5처럼 적어요. 모든 칸이 비어 있으면 미응시예요. 객관식 답을 한 줄로 붙여넣으려면 "한 줄 입력"을 써요 (예: 3 5 2 4 1 또는 35241).</p>
    <div class="list">${ss.map(s=>{const a=A[s.id]||[];return `<div class="row" style="display:grid;gap:6px"><div class="bar" style="margin:0;gap:8px"><b>${esc(s.name)}</b><span class="note" id="pv_${s.id}"></span><input data-line="${s.id}" placeholder="한 줄 입력" autocomplete="off" style="margin-left:auto;width:160px;min-height:32px"></div>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px">${t.items.map((it,i)=>{const v=String(a[i]??'');return `<label style="display:grid;gap:2px;font-size:12px;color:var(--mute)">${esc(it.no||i+1)}번<input data-as="${s.id}" data-ai="${i}" value="${esc(v)}" autocomplete="off" style="min-height:36px;padding:4px 6px;${cst(it,v)}"></label>`}).join('')}</div>
-    ${FX[s.id]?`<small style="color:var(--mute);margin-top:4px"><b style="color:var(--ink)">학생이 고친 답</b> · 오답 완료 확인에 쓰여요 (점수는 위의 처음 답으로 매겨요)</small><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px">${t.items.map((it,i)=>{const v=String(FX[s.id][i]??'');return `<label style="display:grid;gap:2px;font-size:12px;color:var(--mute)">${esc(it.no||i+1)}번<input data-fs="${s.id}" data-ai="${i}" value="${esc(v)}" autocomplete="off" style="min-height:36px;padding:4px 6px;${cst(it,v)}"></label>`}).join('')}</div>`:''}</div>`}).join('')}</div>
+    ${FX[s.id]?`<small style="color:var(--mute);margin-top:4px"><b style="color:var(--ink)">고친 답</b> · ${FX0[s.id]?'학생이 고친 답이에요':'아직 학생이 고치지 않았어요'} · 오답 완료 확인에 쓰여요 (점수는 위의 처음 답으로 매겨요)</small><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px">${t.items.map((it,i)=>{const v=String(FX[s.id][i]??'');return `<label style="display:grid;gap:2px;font-size:12px;color:var(--mute)">${esc(it.no||i+1)}번<input data-fs="${s.id}" data-ai="${i}" value="${esc(v)}" autocomplete="off" style="min-height:36px;padding:4px 6px;${cst(it,v)}"></label>`}).join('')}</div>`:''}</div>`}).join('')}</div>
    <div class="bar"><button class="btn">채점하고 저장</button><button type="button" class="btn ghost" data-close>취소</button></div></form>`,1);
   ss.forEach(s=>{const e=$('#pv_'+s.id);if(e)e.textContent=sum(s.id)});
   $('#af').addEventListener('input',e=>{const x=e.target;
@@ -1125,7 +1126,7 @@ function ansSheet(id){
   $('#af').addEventListener('keydown',e=>{const x=e.target;if(e.key==='Enter'&&(x.dataset.as||x.dataset.fs)){e.preventDefault();const nx=x.closest('label').nextElementSibling?.querySelector('input');(nx||x).focus()}});
   $('#af').addEventListener('submit',async e=>{e.preventDefault();const answers={...A};
     ss.forEach(s=>{const a=t.items.map((_,i)=>plainAns($(`#af [data-as="${s.id}"][data-ai="${i}"]`)?.value||''));if(a.every(x=>!x))delete answers[s.id];else answers[s.id]=a});
-    const fw=Object.keys(FX).map(sid=>{const f=t.items.map((_,i)=>plainAns($(`#af [data-fs="${sid}"][data-ai="${i}"]`)?.value||''));return JSON.stringify(f)!==JSON.stringify(FX[sid].map(x=>plainAns(x??'')))?['tsub/'+id+'_'+sid,{...S.tsub[id+'_'+sid],fix:f,fixAt:today()+'T'+nowHMS()}]:null}).filter(Boolean);
+    const fw=Object.keys(FX).map(sid=>{const f=t.items.map((_,i)=>plainAns($(`#af [data-fs="${sid}"][data-ai="${i}"]`)?.value||''));return JSON.stringify(f)!==JSON.stringify(FX[sid].map(x=>plainAns(x??'')))?['tsub/'+id+'_'+sid,{...(S.tsub?.[id+'_'+sid]||{tid:id,sid,answers:A[sid],at:today()+'T'+nowHMS()}),fix:f,fixAt:today()+'T'+nowHMS()}]:null}).filter(Boolean);
     if(await save('tests/'+id,{...S.tests[id],answers})&&(!fw.length||await saveMany(fw))){closeSheet();toast('채점해서 저장했어요')}});
 }
 function scoreSheet(id){
