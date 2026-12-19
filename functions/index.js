@@ -107,32 +107,42 @@ const ampm = t => { const [h, m] = String(t).split(':').map(Number); return `${h
 async function hwRemind(c, now) {
   if (String(c.hwRemind ?? '1') === '0') return;
   const def = /^\d{1,2}:\d{2}$/.test(String(c.hwTime || '')) ? String(c.hwTime).padStart(5, '0') : '18:00';
-  // due is 'YYYY-MM-DD' (academy deadline time) or 'YYYY-MM-DDTHH:MM' (set per homework)
-  const hs = (await db.collection('hw').where('due', '>=', now.date).where('due', '<=', now.date + 'T99').get()).docs
-    .map(d => ({d, h: d.data()})).map(o => ({...o, t: String(o.h.due).length > 10 ? String(o.h.due).slice(11, 16) : def}))
+  // due is 'YYYY-MM-DD' (academy deadline time) or 'YYYY-MM-DDTHH:MM' (set per item); remind in the last hour before it
+  const near = docs => docs.map(d => ({d, h: d.data()})).map(o => ({...o, t: String(o.h.due).length > 10 ? String(o.h.due).slice(11, 16) : def}))
     .filter(o => now.min >= mins(o.t) - 60 && now.min < mins(o.t));
-  if (!hs.length) return;
-  const studs = await db.collection('students').get(), low = new Map();
+  const [hq, tq] = await Promise.all(['hw', 'tests'].map(k => db.collection(k).where('due', '>=', now.date).where('due', '<=', now.date + 'T99').get()));
+  const hs = near(hq.docs), ts = near(tq.docs);
+  if (!hs.length && !ts.length) return;
+  const studs = await db.collection('students').get(), jobs = [];
+  const whoOf = h => studs.docs.filter(x => { const s = x.data(); return (h.sids && h.sids.length) ? h.sids.includes(x.id) : (h.cid && (s.cids || []).includes(h.cid) && !(s.start?.[h.cid] && h.date < s.start[h.cid])); });
   for (const {d, h, t} of hs) {
     const items = Array.isArray(h.items) ? h.items : [];
-    const who = studs.docs.filter(x => { const s = x.data(); return (h.sids && h.sids.length) ? h.sids.includes(x.id) : (h.cid && (s.cids || []).includes(h.cid) && !(s.start?.[h.cid] && h.date < s.start[h.cid])); });
-    for (const x of who) {
+    for (const x of whoOf(h)) {
       let done;
       if (items.length) { const sb = (await db.doc('hwsub/' + d.id + '_' + x.id).get()).data(); const a = sb?.answers || []; done = items.filter((_, i) => String(a[i] ?? '').trim() !== '').length / items.length * 100; }
       else { const r = h.records?.[x.id]; if (!r) continue; done = +r.done || 0; } // homework checked by hand: only when the teacher entered it
-      if (done < 50 && !low.has(x.id)) low.set(x.id, t);
+      if (done < 50) jobs.push({key: 'hw_' + d.id + '_' + x.id, sid: x.id, cid: h.cid || x.data().cids?.[0], title: h.title, t, kind: 'hw'});
     }
   }
-  const sign = (c.sign || '').trim();
-  await Promise.all([...low].map(async ([sid, due]) => {
-    const log = db.doc('smslog/hw_' + now.date + '_' + sid);
-    const ok = await db.runTransaction(async tx => { if ((await tx.get(log)).exists) return false; tx.set(log, {at: now.date + 'T' + now.hms, kind: 'hw', sid}); return true; });
+  for (const {d, h, t} of ts) {
+    for (const x of whoOf(h)) {
+      if (h.answers?.[x.id]) continue;
+      if ((await db.doc('tsub/' + d.id + '_' + x.id).get()).exists) continue;
+      jobs.push({key: 'ts_' + d.id + '_' + x.id, sid: x.id, cid: h.cid || x.data().cids?.[0], title: h.title, t, kind: 'test'});
+    }
+  }
+  const sign = (c.sign || '').trim(), [, m, dd] = now.date.split('-');
+  const hm = t => { const [h, mi] = String(t).split(':').map(Number); return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(mi).padStart(2, '0')}`; };
+  await Promise.all(jobs.map(async j => {
+    const log = db.doc('smslog/' + j.key);
+    const ok = await db.runTransaction(async tx => { if ((await tx.get(log)).exists) return false; tx.set(log, {at: now.date + 'T' + now.hms, kind: j.kind, sid: j.sid}); return true; });
     if (!ok) return;
-    const [st, pv] = await Promise.all([db.doc('students/' + sid).get(), db.doc('priv/' + sid).get()]);
+    const [st, pv] = await Promise.all([db.doc('students/' + j.sid).get(), db.doc('priv/' + j.sid).get()]);
     const s = {...(st.data() || {}), ...(pv.data() || {})};
     if (!s.name) return;
-    const [, m, dd] = now.date.split('-');
-    const text = `${s.name} 학생 과제 완성도 50% 미만입니다.\n제출 마감일은 ${+m}월 ${+dd}일 ${ampm(due)}까지입니다.\n${sign}`.trim();
+    const cn = j.cid ? await clsName(j.cid) : '';
+    const what = j.kind === 'hw' ? `(${j.title || '과제'}) 과제 완성도 50% 미만입니다.` : `(${j.title || '테스트'}) 미제출입니다.`;
+    const text = `${cn ? cn + ' ' : ''}${s.name}학생 ${what} 제출 마감은 ${+m}/${+dd} ${hm(j.t)}까지입니다.\n${sign}`.trim();
     const to = [...new Set([s.phone, s.sphone].map(p => String(p || '').replace(/[^0-9]/g, '')).filter(Boolean))];
     const res = await Promise.all(to.map(p => sendSms(p, text)));
     if (!res.some(Boolean)) await log.delete();
