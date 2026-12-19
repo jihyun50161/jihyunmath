@@ -133,7 +133,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='4af070c-1797683842'</script><script src="app.js?v=4af070c-1797683842"></script>
+<script>window.APPV='0d1c9a8-1797684365'</script><script src="app.js?v=0d1c9a8-1797684365"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -919,8 +919,18 @@ function vSAtt(){
    ${cp}<div class="bar" style="gap:6px;margin:6px 0"><b style="font-size:14px">기간</b><input type="date" id="saF" value="${esc(saF)}" style="width:auto;min-height:36px">~<input type="date" id="saT" value="${esc(saT)}" style="width:auto;min-height:36px">${rng?'<button type="button" class="btn ghost sm" id="saClr">이번 달로</button>':''}</div>
    <p class="note" style="margin:0 0 6px">${saCls?esc(saCls==='clinic'?'클리닉':cName(saCls))+' · ':''}${lbl} 출결 ${L.length}회</p>
    <div class="kpis"><div class="kpi"><b>${pctTxt(rate)}</b><span>출석률</span></div><div class="kpi"><b>${c('출석')}</b><span>출석</span></div><div class="kpi"><b>${c('지각')}</b><span>지각</span></div><div class="kpi"><b>${c('결석')}</b><span>결석</span></div><div class="kpi"><b style="color:#1a73e8">${c('영상')}</b><span>영상 시청</span></div></div>
-   <div class="sec">${attList({at:L},1000)}</div>`;
+   ${saCal(s,L0,rng?(saF||saT).slice(0,7):saMon||today().slice(0,7))}<div class="sec">${attList({at:L},1000)}</div>`;
 }
+// student / parent: month calendar of attendance (all classes, or the class picked above)
+function saCal(s,L0,mon){const [Y,M]=mon.split('-').map(Number),days=new Date(Y,M,0).getDate(),lead=new Date(Y,M-1,1).getDay(),td=today(),cells=[],mv=n=>{const d=new Date(Y,M-1+n,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
+  const by={};L0.forEach(a=>{(by[a.date]=by[a.date]||[]).push(a)});const multi=new Set(L0.map(a=>a.sess)).size>1;
+  for(let i=0;i<lead;i++)cells.push('<div></div>');
+  for(let d=1;d<=days;d++){const ds=mon+'-'+pad(d),w=new Date(Y,M-1,d).getDay(),rs=by[ds]||[],se=sessions(s,ds).filter(x=>!saCls||x.sess===saCls);
+    cells.push(`<div style="box-sizing:border-box;min-height:58px;padding:4px;border:1px solid ${ds===td?'var(--blue2)':'var(--line)'};border-radius:8px;background:${se.length||rs.length?'var(--card)':'var(--bg)'};display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0">
+     <span style="font-size:12px;font-weight:700;align-self:flex-start;color:${w===0?'var(--bad)':w===6?'var(--blue2)':'var(--ink)'}">${d}</span>${rs.map(a=>`<span title="${esc((a.sess==='clinic'?'클리닉':cName(a.sess)||'')+' '+a.status)}" style="display:inline-flex;align-items:center;gap:2px">${aDot(a.status,multi?18:22)}${multi?`<span class="note" style="font-size:10px">${esc(a.sess==='clinic'?'클':(cName(a.sess)||'').slice(0,4))}</span>`:''}</span>`).join('')}${!rs.length&&se.length&&ds>=td?'<span class="note" style="font-size:10px">수업</span>':''}</div>`)}
+  return `<div class="sec"><div class="bar" style="margin-bottom:8px"><button type="button" class="btn ghost sm" data-sacm="${mv(-1)}" aria-label="이전 달">‹</button><h2 class="grow" style="margin:0;text-align:center">${Y}년 ${M}월 출결 달력</h2><button type="button" class="btn ghost sm" data-sacm="${mv(1)}" aria-label="다음 달">›</button></div>
+   <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px">${DAY.map((x,i)=>`<div style="text-align:center;font-size:12px;font-weight:700;color:${i===0?'var(--bad)':i===6?'var(--blue2)':'var(--mute)'}">${x}</div>`).join('')}${cells.join('')}</div>
+   <p class="note" style="margin:8px 0 0;display:flex;flex-wrap:wrap;gap:10px;align-items:center">${['출석','지각','결석','영상'].map(k=>`<span style="display:inline-flex;gap:4px;align-items:center">${aDot(k,16)} ${k==='영상'?'영상 시청':k}</span>`).join('')}</p></div>`}
 function vSGr(){
   const s=meS(),x=stats(s);
   return `<h2 style="margin-top:0">테스트</h2>
@@ -1954,6 +1964,7 @@ document.addEventListener('click',async e=>{
   if(b.id==='scClear'){document.querySelectorAll('[data-scode]').forEach(i=>i.value='');toast('칸을 비웠어요. 저장을 눌러 주세요');return}
   if(b.id==='scSave'){const ws=[];for(const i of document.querySelectorAll('[data-scode]')){const sid=i.dataset.scode,v=i.value.trim(),old=S.priv['sc_'+sid]?.code||'';if(v===old)continue;ws.push(['priv/sc_'+sid,v?{code:v,sid}:null],['codes/s_'+sid,v?{h:await scHash(sid,v),sid}:null])}if(!ws.length){toast('바뀐 번호가 없어요');return}if(await saveMany(ws))toast(`${ws.length/2}명 번호를 저장했어요`);return}
   if(d.sacls!=null&&b.hasAttribute('data-sacls')){saCls=d.sacls;render();return}
+  if(d.sacm){saMon=d.sacm;saF='';saT='';render();return}
   if(b.id==='saClr'){saF='';saT='';saMon=today().slice(0,7);render();return}
   if(d.smsday){const ds=d.d;smsConfirm(d.smsday,()=>attDay(ds));return}
   if(d.smssend){smsConfirm(d.smssend);return}
