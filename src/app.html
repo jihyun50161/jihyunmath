@@ -712,7 +712,7 @@ function lecForm(id,pre){const m0=id?{...S.media[id]}:{cat:LV.cat,cid:LV.cat!=='
    <div style="border:1px solid var(--line);border-radius:10px;padding:10px"><b style="font-size:14px">볼 수 있는 학생</b>
     <label style="display:flex;gap:6px;align-items:center;font-weight:400;margin:6px 0"><input type="checkbox" id="lfAll" ${m.cid&&m.cids.includes(m.cid)?'checked':''} style="width:20px;min-height:20px"><span id="lfAllT">이 반 학생 모두 (나중에 들어오는 학생 포함)</span></label>
     <div class="bar" style="gap:6px;margin:0 0 6px;flex-wrap:wrap"><select id="lfAC" style="width:auto"><option value="">모든 반</option>${opt(clsList().map(c=>[c.id,c.name]),m.cid)}</select><input id="lfAQ" type="search" placeholder="학생 이름 검색" style="flex:1 1 120px;min-width:100px"><button type="button" class="btn ghost sm" id="lfAA">보이는 학생 모두 선택</button><button type="button" class="btn ghost sm" id="lfAN">선택 해제</button><span class="note" id="lfAn"></span></div>
-    <div id="lfAB" style="display:flex;flex-wrap:wrap;gap:6px;max-height:200px;overflow:auto">${all.map(st=>`<label data-c=" ${esc(st.cids.join(' '))} " data-n="${esc(st.name)}" style="display:flex;gap:6px;align-items:center;font-weight:400;border:1px solid var(--line);border-radius:8px;padding:4px 8px"><input type="checkbox" value="${st.id}" ${m.sids.includes(st.id)?'checked':''} style="width:18px;min-height:18px">${esc(st.name)} <span class="note">${esc(st.cids.map(cName).join(', '))}</span></label>`).join('')||'<span class="note">학생이 없어요</span>'}</div>
+    <div id="lfAB" data-srch="1" style="display:flex;flex-wrap:wrap;gap:6px;max-height:200px;overflow:auto">${all.map(st=>`<label data-c=" ${esc(st.cids.join(' '))} " data-n="${esc(st.name)}" style="display:flex;gap:6px;align-items:center;font-weight:400;border:1px solid var(--line);border-radius:8px;padding:4px 8px"><input type="checkbox" value="${st.id}" ${m.sids.includes(st.id)?'checked':''} style="width:18px;min-height:18px">${esc(st.name)} <span class="note">${esc(st.cids.map(cName).join(', '))}</span></label>`).join('')||'<span class="note">학생이 없어요</span>'}</div>
     <p class="note" style="margin:6px 0 0">출석부에서 이 수업일에 '영상'으로 표시한 학생은 따로 고르지 않아도 자동으로 볼 수 있어요.</p></div>
    <div class="bar"><button type="button" class="btn" id="lfSave">저장</button><button type="button" class="btn ghost" data-close>닫기</button>${id?'<span class="grow"></span><button type="button" class="btn ghost" id="lfDel" style="color:var(--bad)">삭제</button>':''}</div></form>`);
   const box=$('#box'),q=x=>box.querySelector(x),cat=()=>q('#lfCat').value;
@@ -1126,6 +1126,23 @@ function closeSheet(){shStack=[];stopPlayer();$('#sheet').classList.remove('open
 $('#sheet').addEventListener('click',e=>{if(e.target.closest('[data-close]'))sheetBack()});
 function addClose(){const box=$('#box');if($('#sheet').classList.contains('open')&&box.firstChild&&!box.querySelector('[data-close]'))box.insertAdjacentHTML('beforeend','<div class="bar" data-autoclose style="margin-top:12px"><button type="button" class="btn ghost" data-close>닫기</button></div>')}
 new MutationObserver(()=>{const a=$('#box [data-autoclose]');if(a&&$('#box').querySelectorAll('[data-close]').length>1)a.remove();else addClose()}).observe($('#box'),{childList:true,subtree:true});
+/* ---------- 학생 고르는 곳마다 이름 검색 칸 (select · 이름 버튼 · 체크 목록) ---------- */
+const isSid=v=>!!v&&!!S.students?.[v];
+const stuNm=x=>(x.textContent||'').replace(/\s+/g,' ').trim();
+function srchBox(anchor,onInput){const inp=document.createElement('input');inp.type='search';inp.placeholder='🔍 학생 이름 검색';inp.setAttribute('aria-label','학생 이름 검색');inp.dataset.stusrch='1';
+  inp.style.cssText='width:auto;flex:0 1 180px;min-width:120px;max-width:220px;min-height:34px;padding:4px 10px;margin:0 6px 6px 0;font-size:14px';anchor.parentNode.insertBefore(inp,anchor);
+  inp.addEventListener('input',()=>onInput(inp.value.replace(/\s+/g,'').trim(),inp));inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();onInput(inp.value.replace(/\s+/g,'').trim(),inp,1)}});return inp}
+const nmHas=(x,t)=>!t||stuNm(x).replace(/\s+/g,'').includes(t);
+function stuSearch(root){if(!root)return;
+  root.querySelectorAll('select:not([data-srch])').forEach(sel=>{const os=[...sel.options].filter(o=>isSid(o.value));if(os.length<2)return;sel.dataset.srch='1';
+    srchBox(sel,(t,inp,enter)=>{const L=[...sel.options].filter(o=>isSid(o.value));let m=[];L.forEach(o=>{const ok=nmHas(o,t);o.hidden=!ok;o.disabled=!ok&&o.value!==sel.value;if(ok)m.push(o)});
+      if(t&&(m.length===1||enter&&m.length)&&sel.value!==m[0].value){sel.value=m[0].value;inp.blur();sel.dispatchEvent(new Event('change',{bubbles:true}))}})});
+  root.querySelectorAll('.pills:not([data-srch])').forEach(pl=>{const bs=[...pl.querySelectorAll('button')].filter(b=>Object.values(b.dataset).some(isSid));if(bs.length<2)return;pl.dataset.srch='1';
+    const inp=srchBox(pl,(t,inp,enter)=>{const m=[];bs.forEach(b=>{const ok=nmHas(b,t);b.classList.toggle('srh',!ok);if(ok)m.push(b)});if(enter&&t&&m.length===1){inp.blur();m[0].click()}});inp.style.display='block'});
+  const groups=new Map();root.querySelectorAll('input[type=checkbox]').forEach(c=>{if(!isSid(c.value)&&!Object.values(c.dataset).some(isSid))return;const l=c.closest('label:not(:has(.row))')||c.closest('.row,tr');const g=l?.parentElement;if(!g||g.dataset.srch)return;if(!groups.has(g))groups.set(g,new Set());groups.get(g).add(l)});
+  groups.forEach((ls0,g)=>{const ls=[...ls0];if(ls.length<2)return;g.dataset.srch='1';const inp=srchBox(g,t=>{ls.forEach(l=>l.classList.toggle('srh',!nmHas(l,t)))});inp.style.display='block'})}
+let srchQ=0;const srchRun=()=>{if(srchQ)return;srchQ=requestAnimationFrame(()=>{srchQ=0;stuSearch($('#view'));stuSearch($('#box'))})};
+['#view','#box'].forEach(k=>{const el=$(k);el&&new MutationObserver(srchRun).observe(el,{childList:true,subtree:true})});
 const GS=[['중3',[]],['고1',['공통수학1','공통수학2']],['고2',['대수','미적분1','확률과통계','기하','미적분2']]];
 const gsOpts=v=>'<option value="">선택 안 함</option>'+GS.map(([g,L])=>L.length?`<optgroup label="${g}">${L.map(x=>`<option value="${g} ${x}" ${v===g+' '+x?'selected':''}>${g} ${x}</option>`).join('')}</optgroup>`:`<option ${v===g?'selected':''}>${g}</option>`).join('');
 const gsTag=v=>v?`<span class="tag" style="background:#efe6fb;color:#7b3fbf">${esc(v)}</span>`:'';
@@ -1137,7 +1154,7 @@ function form(title,fields,vals,onSave,onDel){
     const flt=()=>{const c=F.querySelector('[name=cid]')?.value||'';let n=0;L().forEach(l=>{const ok=!c||l.dataset.scids.split(' ').includes(c);l.style.display=ok?'flex':'none';if(!ok)l.querySelector('input').checked=false;else n++});cnt()};
     const cnt=()=>{$('#sidN').textContent=`${L().filter(l=>l.querySelector('input').checked).length}명 선택`};
     F.querySelector('[name=cid]')?.addEventListener('change',flt);bx.addEventListener('change',cnt);
-    $('#sidAll').onclick=()=>{L().forEach(l=>{if(l.style.display!=='none')l.querySelector('input').checked=true});cnt()};
+    $('#sidAll').onclick=()=>{L().forEach(l=>{if(l.style.display!=='none'&&!l.classList.contains('srh'))l.querySelector('input').checked=true});cnt()};
     $('#sidNone').onclick=()=>{L().forEach(l=>l.querySelector('input').checked=false);cnt()};flt()}
   $('#frm').addEventListener('submit',async e=>{e.preventDefault();const o={...vals},fd=new FormData(e.target);const fl=fd.get('file');if(fl&&fl.size)o.__file=fl;fd.forEach((v,k)=>{if(k!=='cids'&&k!=='sids'&&k!=='file')o[k]=String(v).trim()});if(fields.some(f=>f.t==='cids'))o.cids=fd.getAll('cids');if(fields.some(f=>f.t==='sids'))o.sids=fd.getAll('sids');if(await onSave(o)){closeSheet();toast('저장했어요')}});
   if(onDel){let armed=false;$('#frmDel').addEventListener('click',async e=>{if(!armed){armed=true;e.target.textContent='한 번 더 누르면 삭제';return}await onDel();closeSheet();toast('삭제했어요')})}
