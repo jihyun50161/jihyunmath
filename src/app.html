@@ -836,8 +836,8 @@ function vSGr(){
   const s=meS(),x=stats(s);
   return `<h2 style="margin-top:0">테스트</h2>
    <div class="kpis"><div class="kpi"><b>${scT(x.scR)}</b><span>복습테스트 평균 (${x.nR}회)</span></div><div class="kpi"><b>${scT(x.scW)}</b><span>주간테스트 평균 (${x.nW}회)</span></div><div class="kpi"><b>${(()=>{const tb=x.tests[0]&&testTable(x.tests[0].t),o=tb&&tb.rs.find(q=>q.id===s.id);return o?o.rank+'/'+tb.n:'–'})()}</b><span>최근 테스트 석차</span></div></div>
-   ${myTests(s)}<div class="cols"><div class="sec"><h2>복습테스트</h2>${testCards(s,{tests:x.tests.filter(o=>(o.t.kind||'복습테스트')==='복습테스트')})}</div>
-   <div class="sec"><h2>주간테스트</h2>${testCards(s,{tests:x.tests.filter(o=>o.t.kind==='주간테스트')})}</div>
+   ${myTests(s)}<div class="cols"><div class="sec"><h2>복습테스트</h2>${testCards(s,{tests:x.tests.filter(o=>(o.t.kind||'복습테스트')==='복습테스트'),nog:1})}</div>
+   <div class="sec"><h2>주간테스트</h2>${testCards(s,{tests:x.tests.filter(o=>o.t.kind==='주간테스트'),nog:1})}</div>
    <div class="sec"><h2>취약 단원·유형</h2>${weakHtml(s,true,false)}</div>
    <div class="sec"><h2>학교시험성적</h2>${schoolHtml(s,teacher())}</div></div>`;
 }
@@ -1050,7 +1050,7 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
 const trIn=d=>pbIn(trF,d);
 function trendHtml(x,list){const id='tr'+(++trN);trX[id]={x,list};return `<div data-trw="${id}">${trendBody(x,id)}${list?list():''}</div>`}
 function trendBody(x,id){const K=['복습테스트','주간테스트'].map(k=>({k,all:x.tests.filter(o=>(o.t.kind||'')===k)})).filter(o=>o.all.length).map(o=>({...o,L:o.all.filter(q=>trIn(q.t.date)).map(q=>({d:q.t.date,title:q.t.title,sc:q.r.sc,mx:q.r.mx||100,p:Math.round(q.r.sc/(q.r.mx||100)*100)})).sort((a,b)=>(a.d||'').localeCompare(b.d||''))}));
-  const lbl=pbLbl(trF),bar=pbBar('tr');if(!K.length)return bar;
+  const lbl=pbLbl(trF),bar=pbBar('tr');if(!K.length||x.nog)return bar;/* nog: student/parent 테스트 tab, period bar only (graph stays in 리포트) */
   return `${bar}<div class="${K.length>1?'cols':''}" style="margin-bottom:12px">${K.map(({k,L})=>{const d=L.length>1?L[L.length-1].p-L[L.length-2].p:null;return `<div class="row" style="display:block"><b>${k} 성적 변화</b> <span class="note">${lbl} · ${L.length}회${d==null?'':` · 지난번보다 ${d>0?'▲ '+d:d<0?'▼ '+(-d):'변화 없음 '}${d?'%p':''}`}</span>${L.length?trendSvg(L):'<p class="note">이 기간에 본 테스트가 없어요.</p>'}<p class="note" style="margin:2px 0 0">세로축은 만점 대비 점수(%)예요. 점을 누르고 있으면 시험 이름과 점수가 보여요.</p></div>`}).join('')}</div>`}
 const trRe=id=>{document.querySelectorAll('[data-trw]').forEach(w=>{const o=trX[w.dataset.trw];if(o)w.innerHTML=trendBody(o.x,w.dataset.trw)+(o.list?o.list():'')})};
 function testCards(s,x,plain){
