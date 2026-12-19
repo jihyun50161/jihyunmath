@@ -132,7 +132,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='57f6f8c-1797640755'</script><script src="app.js?v=57f6f8c-1797640755"></script>
+<script>window.APPV='9b4e328-1797641163'</script><script src="app.js?v=9b4e328-1797641163"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -1452,8 +1452,10 @@ async function parseHwpx(buf,mode){
 const b64=buf=>{let s='',u=new Uint8Array(buf);for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
 const unb64=t=>{const s=atob(t.trim()),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u.buffer};
 let fvK='';
-const bfList=k=>Object.entries(S.bfold||{}).map(([id,f])=>({id,...f})).filter(f=>!k||f.kind===k).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
-const bkRow=b=>{const P=b.probs||[];return `<div class="row"><div class="t"><b>${gsTag(b.gs)}${esc(b.name)}</b><small>${P.length}문항 · 정답 읽음 ${P.filter(p=>p.ans).length}개 · 단원 입력 ${P.filter(p=>p.unit).length}개 · ${esc(md(b.at?.slice(0,10)))} 올림</small></div><button class="btn sm" data-items="books" data-id="${b.id}">문항 정보 · 단원·유형</button><button class="btn ghost sm" data-bkmove="${b.id}">설정</button><button class="btn ghost sm" data-delbook="${b.id}" style="color:var(--bad)">삭제</button></div>`};
+// folders can sit inside folders (par = parent folder id); bfPath gives "상위 › 하위"
+const bfPath=(f,n=0)=>{const p=f.par&&S.bfold[f.par];return (p&&n<8?bfPath(p,n+1)+' › ':'')+(f.name||'')};
+const bfList=k=>Object.entries(S.bfold||{}).map(([id,f])=>({id,...f,path:bfPath(f)})).filter(f=>!k||f.kind===k).sort((a,b)=>a.path.localeCompare(b.path,'ko',{numeric:true}));
+const bkRow=b=>{const P=b.probs||[];return `<div class="row"><div class="t"><b>${gsTag(b.gs)}${esc(b.name)}</b><small>${P.length}문항 · 정답 읽음 ${P.filter(p=>p.ans).length}개 · 단원 입력 ${P.filter(p=>p.unit).length}개 · ${esc(md(b.at?.slice(0,10)))} 올림</small></div><button class="btn sm" data-items="books" data-id="${b.id}">문항 정보 · 단원·유형</button><button class="btn ghost sm" data-bkmove="${b.id}">이름·설정</button><button class="btn ghost sm" data-delbook="${b.id}" style="color:var(--bad)">삭제</button></div>`};
 const plusBtn=(k,f)=>`<button type="button" class="btn sm" data-bplus="${k}" ${f?`data-bf="${f}"`:''} aria-label="${k} 올리기" style="min-width:44px;font-size:20px;line-height:1">＋</button>`;
 function vFiles(){
   const bs=booksOf();
@@ -1461,13 +1463,14 @@ function vFiles(){
    <p class="note">＋를 누르면 폴더를 고르거나 새로 만든 뒤 한글(HWPX) 파일을 올려요. 종류를 누르면 폴더별 파일 목록이 나와요.</p>`;
   const k=fvK,L=bs.filter(b=>b.kind===k),F=bfList(k),loose=L.filter(b=>!b.bf||!S.bfold[b.bf]);
   return `<div class="bar"><button type="button" class="btn ghost sm" data-fvk="">← 문제 파일</button><h2 class="grow" style="margin:0">${k}</h2>${plusBtn(k)}</div>
-   ${F.map(f=>{const fl=L.filter(b=>b.bf===f.id);return `<div class="sec"><h2><span class="grow">📁 ${esc(f.name)} <span class="note">${fl.length}개</span></span>${plusBtn(k,f.id)}<button type="button" class="btn ghost sm" data-bfed="${f.id}">이름·삭제</button></h2>${fl.length?`<div class="list">${fl.map(bkRow).join('')}</div>`:'<p class="note">비어 있어요.</p>'}</div>`}).join('')}
+   ${(()=>{const sec=(f,dp)=>{const fl=L.filter(b=>b.bf===f.id),ch=F.filter(c=>c.par===f.id);return `<div class="sec" ${dp?'style="margin:10px 0 0;border-left:3px solid var(--line);padding-left:12px"':''}><h2 style="flex-wrap:wrap;gap:6px"><span class="grow">📁 ${esc(f.name)} <span class="note">${fl.length}개${ch.length?' · 하위 폴더 '+ch.length+'개':''}</span></span>${plusBtn(k,f.id)}${dp<4?`<button type="button" class="btn ghost sm" data-bfsub="${f.id}">+ 하위 폴더</button>`:''}<button type="button" class="btn ghost sm" data-bfed="${f.id}">이름·삭제</button></h2>${fl.length?`<div class="list">${fl.map(bkRow).join('')}</div>`:ch.length?'':'<p class="note">비어 있어요.</p>'}${ch.map(c=>sec(c,dp+1)).join('')}</div>`};
+     return F.filter(f=>!f.par||!S.bfold[f.par]).map(f=>sec(f,0)).join('')})()}
    ${loose.length||!F.length?`<div class="sec"><h2>${F.length?'폴더 없음':'파일'}</h2>${loose.length?`<div class="list">${loose.map(bkRow).join('')}</div>`:'<p class="note">아직 올린 파일이 없어요. ＋를 눌러 올려 주세요.</p>'}</div>`:''}`;
 }
 function bfPick(k,pre){
   const F=bfList(k);
   openSheet(`<form class="f" id="bpf"><h2 style="margin:0">${k} 올리기 · 위치 고르기</h2>
-   <div class="list">${F.map(f=>`<label style="display:flex;flex-direction:row;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;color:var(--ink);cursor:pointer"><input type="radio" name="bf" value="${f.id}" ${pre===f.id?'checked':''} style="width:22px;min-height:22px;flex:none"><span>📁 ${esc(f.name)} <span class="note">${booksOf().filter(b=>b.bf===f.id).length}개</span></span></label>`).join('')}
+   <div class="list">${F.map(f=>`<label style="display:flex;flex-direction:row;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;color:var(--ink);cursor:pointer"><input type="radio" name="bf" value="${f.id}" ${pre===f.id?'checked':''} style="width:22px;min-height:22px;flex:none"><span>📁 ${esc(f.path)} <span class="note">${booksOf().filter(b=>b.bf===f.id).length}개</span></span></label>`).join('')}
     <label style="display:flex;flex-direction:row;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;color:var(--ink);cursor:pointer"><input type="radio" name="bf" value="__new" ${F.length?'':'checked'} style="width:22px;min-height:22px;flex:none"><span>＋ 새 폴더 만들기</span></label>
     <label style="display:flex;flex-direction:row;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;color:var(--ink);cursor:pointer"><input type="radio" name="bf" value="" ${F.length&&!pre?'':''} style="width:22px;min-height:22px;flex:none"><span>폴더 없이 올리기</span></label></div>
    <label id="bpNewL">새 폴더 이름<input name="nf" placeholder="예: 중2-1 쎈, 2학기 주간테스트" autocomplete="off"></label>
@@ -1494,14 +1497,19 @@ function upSheet(k,bf){
 }
 function bfEdit(id){const f=S.bfold[id];if(!f)return;
   openSheet(`<form class="f" id="bef"><h2 style="margin:0">폴더 이름·삭제</h2><label>폴더 이름<input name="name" required value="${esc(f.name)}"></label>
-   <div class="bar"><button class="btn">저장</button><button type="button" class="btn ghost" data-close>취소</button><button type="button" class="btn ghost" id="befDel" style="color:var(--bad);margin-left:auto">폴더 삭제</button></div><p class="note" style="margin:0">폴더를 지워도 안의 파일은 지워지지 않고 "폴더 없음"으로 옮겨져요.</p></form>`);
-  let arm=0;$('#befDel').addEventListener('click',async()=>{if(!arm){arm=1;$('#befDel').textContent='정말 삭제';return}const ws=[['bfold/'+id,null],...booksOf().filter(b=>b.bf===id).map(b=>{const{id:bid,...o}=b;return['books/'+bid,{...o,bf:''}]})];if(await saveMany(ws)){closeSheet();toast('폴더를 지웠어요')}});
+   <div class="bar"><button class="btn">저장</button><button type="button" class="btn ghost" data-close>취소</button><button type="button" class="btn ghost" id="befDel" style="color:var(--bad);margin-left:auto">폴더 삭제</button></div><p class="note" style="margin:0">폴더를 지워도 안의 파일과 하위 폴더는 지워지지 않고 한 단계 위로 옮겨져요.</p></form>`);
+  let arm=0;$('#befDel').addEventListener('click',async()=>{if(!arm){arm=1;$('#befDel').textContent='정말 삭제';return}const ws=[['bfold/'+id,null],...booksOf().filter(b=>b.bf===id).map(b=>{const{id:bid,...o}=b;return['books/'+bid,{...o,bf:f.par&&S.bfold[f.par]?f.par:''}]}),...Object.entries(S.bfold).filter(([,c])=>c.par===id).map(([cid,c])=>['bfold/'+cid,{...c,par:f.par||''}])];if(await saveMany(ws)){closeSheet();toast('폴더를 지웠어요')}});
   $('#bef').addEventListener('submit',async e=>{e.preventDefault();const nm=String(new FormData(e.target).get('name')||'').trim();if(nm&&await save('bfold/'+id,{...f,name:nm})){closeSheet();toast('저장했어요')}});
 }
+function bfSub(pid){const p=S.bfold[pid];if(!p)return;
+  openSheet(`<form class="f" id="bsf"><h2 style="margin:0">하위 폴더 만들기</h2><p class="note" style="margin:0">위치: ${esc(p.kind)} › 📁 ${esc(bfPath(p))}</p><label>새 폴더 이름<input name="name" required placeholder="예: 1단원, 2학기" autocomplete="off"></label>
+   <div class="bar"><button class="btn">만들기</button><button type="button" class="btn ghost" data-close>취소</button></div></form>`);
+  $('#bsf').addEventListener('submit',async e=>{e.preventDefault();const nm=String(new FormData(e.target).get('name')||'').trim();if(nm&&await save('bfold/'+uid(),{kind:p.kind,name:nm,par:pid})){closeSheet();toast('하위 폴더를 만들었어요')}});
+}
 function bkMove(bid){const b=S.books[bid];if(!b)return;const F=bfList(b.kind);
-  openSheet(`<form class="f" id="bmf"><h2 style="margin:0">${esc(b.name)} 설정</h2><label>학년/과목<select name="gs">${gsOpts(b.gs||'')}</select></label><label>폴더<select name="bf"><option value="">폴더 없음</option>${F.map(f=>`<option value="${f.id}" ${b.bf===f.id?'selected':''}>${esc(f.name)}</option>`).join('')}</select></label>
+  openSheet(`<form class="f" id="bmf"><h2 style="margin:0">${esc(b.name)} 설정</h2><label>이름<input name="name" required value="${esc(b.name||'')}" autocomplete="off"></label><label>학년/과목<select name="gs">${gsOpts(b.gs||'')}</select></label><label>폴더<select name="bf"><option value="">폴더 없음</option>${F.map(f=>`<option value="${f.id}" ${b.bf===f.id?'selected':''}>${esc(f.path)}</option>`).join('')}</select></label>
    <div class="bar"><button class="btn">저장</button><button type="button" class="btn ghost" data-close>취소</button></div></form>`);
-  $('#bmf').addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(e.target),bf=fd.get('bf')||'',gs=fd.get('gs')||'';if(await save('books/'+bid,{...b,bf,gs})){closeSheet();toast('저장했어요')}});
+  $('#bmf').addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(e.target),bf=fd.get('bf')||'',gs=fd.get('gs')||'',name=String(fd.get('name')||'').trim()||b.name;if(await save('books/'+bid,{...b,bf,gs,name})){closeSheet();toast('저장했어요')}});
 }
 async function syncBook(col,id,items){
   const pick=x=>({ans:x.ans,unit:x.unit,type:x.type,diff:x.diff});
@@ -1766,6 +1774,7 @@ document.addEventListener('click',async e=>{
   if(d.fvk!=null){fvK=d.fvk;render();window.scrollTo(0,0);return}
   if(d.bplus){bfPick(d.bplus,d.bf||'');return}
   if(d.bfed){bfEdit(d.bfed);return}
+  if(d.bfsub){bfSub(d.bfsub);return}
   if(d.bkmove){bkMove(d.bkmove);return}
   if(d.delbook){if(b.dataset.armed){await del('books/'+d.delbook);toast('삭제했어요')}else{b.dataset.armed='1';b.textContent='한 번 더 누르면 삭제'}return}
   if(b.id==='addBook'){bookSheet();return}
