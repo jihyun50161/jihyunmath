@@ -133,7 +133,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='fd1cc52-1797685050'</script><script src="app.js?v=fd1cc52-1797685050"></script>
+<script>window.APPV='7834202-1797685783'</script><script src="app.js?v=7834202-1797685783"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -612,11 +612,16 @@ function rpTrend(L,k){const P=L.filter(o=>(o.t.kind||'복습테스트')===k).map
 function rpStudent(s){const F=PB.rp.F,T=rpTests(s,F),H=rpHws(s,F),A=rpAtt(s,F),hr=H.map(h=>({h,r:hwResZ(h,s.id)}));
   const tRow=({t,r})=>{const tb=testTable(t),o=tb.rs.find(q=>q.id===s.id);return `<tr><td>${md(t.date)}</td><td><span class="tag">${esc(t.kind||'테스트')}</span> ${esc(t.title)}</td><td><b>${r.sc}</b>/${r.mx}</td><td>${tb.avgSc??'–'}</td><td>${o?o.rank+'/'+tb.n:'–'}</td><td>${fixTag(t,s.id)||'<span class="note">–</span>'}</td><td><button class="btn ghost sm" data-twrong="${t.id}" data-sid="${s.id}">채점 결과</button></td></tr>`};
   const hRow=({h,r})=>`<tr><td>${md(h.date)}</td><td>${esc(h.title)}</td><td>${r?.miss?'<b>0%</b> <span class="tag no">미제출</span>':r?'<b>'+r.done+'%</b>':'<span class="tag no">미제출</span>'}</td><td>${r&&r.auto?r.rate+'%':'–'}</td><td>${r?esc(r.ach||'–'):'–'}</td><td>${r&&!r.miss?hwFixTag(h,s.id)||'<span class="note">–</span>':''}</td><td>${r&&r.auto&&!r.miss?`<button class="btn ghost sm" data-hwwrong="${h.id}" data-sid="${s.id}">채점 결과</button>`:''}</td></tr>`;
+  // items wrong twice (first answer and corrected answer both wrong), listed under each table
+  const tw2=(items,a,b)=>items&&a&&b?items.map((it,i)=>twice(it,a[i],b[i])?String(it.no||i+1)+'번':null).filter(Boolean):[];
+  const tT=T.filter(({t})=>hasItems(t)).map(({t})=>({x:t,L:tw2(t.items,tAns(t,s.id),S.tsub?.[t.id+'_'+s.id]?.fix)})).filter(o=>o.L.length);
+  const tH=H.filter(h=>(h.items||[]).length).map(h=>{const x=S.hwsub[h.id+'_'+s.id];return{x:h,L:x&&x.first?tw2(h.items,x.first,x.answers):[]}}).filter(o=>o.L.length);
+  const twBox=(L,att)=>`<div style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px"><b style="color:var(--acc)">2번 이상 틀린 문항</b> <span class="note">${L.reduce((n,o)=>n+o.L.length,0)}개 · 처음 답도, 고친 답도 틀린 문항</span>${L.length?`<div class="list" style="margin-top:6px">${L.map(o=>`<div class="row"><div class="t"><b>${md(o.x.date)} ${esc(o.x.title)}</b><small>${o.L.join(', ')}</small></div><button class="btn ghost sm" data-${att}="${o.x.id}" data-sid="${s.id}">채점 결과</button></div>`).join('')}</div>`:'<p class="note" style="margin:4px 0 0">이 기간에는 없어요.</p>'}</div>`;
   const at=A.length?Math.round(A.filter(a=>a.status!=='결석').length/A.length*100):null,dn=hr.map(o=>o.r?+o.r.done||0:0),rt=hr.filter(o=>o.r&&o.r.auto).map(o=>o.r.rate);
   return `<div class="kpis"><div class="kpi"><b>${pctTxt(at)}</b><span>출석률 (${A.length}회)</span></div><div class="kpi"><b>${pctTxt(avg(dn))}</b><span>과제 완성도</span></div><div class="kpi"><b>${pctTxt(avg(rt))}</b><span>과제 정답률</span></div><div class="kpi"><b>${scT(kAvg(T,'복습테스트'))}</b><span>복습테스트 평균</span></div><div class="kpi"><b>${scT(kAvg(T,'주간테스트'))}</b><span>주간테스트 평균</span></div></div>
    <div class="sec"><h2>성적 추이</h2><div class="cols">${rpTrend(T,'복습테스트')}${rpTrend(T,'주간테스트')}</div></div>
-   <div class="sec"><h2>테스트 결과 <span class="note">${T.length}개</span></h2>${T.length?`<div class="scroll"><table><thead><tr><th>날짜</th><th>테스트</th><th>점수</th><th>반평균</th><th>석차</th><th>오답</th><th></th></tr></thead><tbody>${T.map(tRow).join('')}</tbody></table></div>`:'<p class="note">이 기간에 본 테스트가 없어요.</p>'}</div>
-   <div class="sec"><h2>과제 결과 <span class="note">${H.length}개</span></h2>${H.length?`<div class="scroll"><table><thead><tr><th>날짜</th><th>과제</th><th>완성도</th><th>정답률</th><th>성취도</th><th>오답</th><th></th></tr></thead><tbody>${hr.map(hRow).join('')}</tbody></table></div>`:'<p class="note">이 기간에 과제가 없어요.</p>'}</div>
+   <div class="sec"><h2>테스트 결과 <span class="note">${T.length}개</span></h2>${T.length?`<div class="scroll"><table><thead><tr><th>날짜</th><th>테스트</th><th>점수</th><th>반평균</th><th>석차</th><th>오답</th><th></th></tr></thead><tbody>${T.map(tRow).join('')}</tbody></table></div>${twBox(tT,'twrong')}`:'<p class="note">이 기간에 본 테스트가 없어요.</p>'}</div>
+   <div class="sec"><h2>과제 결과 <span class="note">${H.length}개</span></h2>${H.length?`<div class="scroll"><table><thead><tr><th>날짜</th><th>과제</th><th>완성도</th><th>정답률</th><th>성취도</th><th>오답</th><th></th></tr></thead><tbody>${hr.map(hRow).join('')}</tbody></table></div>${twBox(tH,'hwwrong')}`:'<p class="note">이 기간에 과제가 없어요.</p>'}</div>
    <div class="sec"><h2>취약 단원·유형</h2>${weakHtml(s,false,false,F)}</div>`}
 function rpClass(cid){const F=PB.rp.F,ss=studs().filter(s=>inC(s,cid));if(!ss.length)return '<div class="empty">이 반에 배정된 학생이 없어요.</div>';
   const R=ss.map(s=>{const T=rpTests(s,F),H=rpHws(s,F),A=rpAtt(s,F),hr=H.map(h=>hwResZ(h,s.id));return{s,n:A.length,att:A.length?Math.round(A.filter(a=>a.status!=='결석').length/A.length*100):null,late:A.filter(a=>a.status==='지각').length,abs:A.filter(a=>a.status==='결석').length,hn:H.length,miss:hr.filter(r=>!r||r.miss).length,done:avg(hr.map(r=>r?+r.done||0:0)),rate:avg(hr.filter(r=>r&&r.auto).map(r=>r.rate)),rv:kAvg(T,'복습테스트'),wk:kAvg(T,'주간테스트')}});
