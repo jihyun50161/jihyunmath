@@ -989,8 +989,10 @@ function openSheet(html,wide){const box=$('#box'),open=$('#sheet').classList.con
 function stopPlayer(){if(player){const v=$('#vid');v&&v.pause();player.flush();player=null}}
 function sheetBack(){const p=shStack.pop();if(!p)return closeSheet();stopPlayer();const box=$('#box');box.innerHTML='';box.appendChild(p.fr);box.style.maxWidth=p.mw;box.scrollTop=p.st;$('#sheet').scrollTop=p.st2;cutsVis?.()}
 function closeSheet(){shStack=[];stopPlayer();$('#sheet').classList.remove('open');$('#box').innerHTML='';if(pending)render()}
-$('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet'||e.target.closest('[data-close]'))sheetBack()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#sheet').classList.contains('open'))sheetBack()});
+// windows close only with their 닫기 button (a tap outside does nothing); a window without one gets one
+$('#sheet').addEventListener('click',e=>{if(e.target.closest('[data-close]'))sheetBack()});
+function addClose(){const box=$('#box');if($('#sheet').classList.contains('open')&&box.firstChild&&!box.querySelector('[data-close]'))box.insertAdjacentHTML('beforeend','<div class="bar" data-autoclose style="margin-top:12px"><button type="button" class="btn ghost" data-close>닫기</button></div>')}
+new MutationObserver(()=>{const a=$('#box [data-autoclose]');if(a&&$('#box').querySelectorAll('[data-close]').length>1)a.remove();else addClose()}).observe($('#box'),{childList:true,subtree:true});
 const GS=[['중3',[]],['고1',['공통수학1','공통수학2']],['고2',['대수','미적분1','확률과통계','기하','미적분2']]];
 const gsOpts=v=>'<option value="">선택 안 함</option>'+GS.map(([g,L])=>L.length?`<optgroup label="${g}">${L.map(x=>`<option value="${g} ${x}" ${v===g+' '+x?'selected':''}>${g} ${x}</option>`).join('')}</optgroup>`:`<option ${v===g?'selected':''}>${g}</option>`).join('');
 const gsTag=v=>v?`<span class="tag" style="background:#efe6fb;color:#7b3fbf">${esc(v)}</span>`:'';
