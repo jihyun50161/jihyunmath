@@ -237,7 +237,7 @@ function pickHtml(s){
    ${dfs.length?`<details ${F.dn&&Object.values(F.dn).some(v=>v>0)?'open':''} style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0"><summary><b>난이도별 문항 수</b> <span class="note">고른 단원·유형 ${inT.length}문항 기준이에요. 칸을 채우면 아래 문항 수 대신 난이도별로 뽑아요</span></summary><div class="bar" style="margin-top:6px;gap:10px">${dfs.map(o=>`<label style="display:flex;align-items:center;gap:4px;font-size:13px">${esc(o.k)} <span class="note">(${o.n})</span><input type="number" min="0" inputmode="numeric" data-pkdf="${s.id}" data-v="${esc(o.k)}" value="${F.dn?.[o.k]||''}" placeholder="0" max="${o.n}" style="width:64px;min-height:34px"></label>`).join('')}</div></details>`:''}
    <div class="bar"><label style="display:flex;align-items:center;gap:6px;font-size:14px">문항 수<input id="pkN_${s.id}" type="number" min="0" inputmode="numeric" value="${F.n&&isFinite(F.n)?F.n:0}" style="width:84px"></label>${(()=>{const n=repWrong(s).length;return `<label style="display:flex;align-items:center;gap:6px;font-size:14px;${n?'':'color:var(--mute)'}"><input type="checkbox" id="pkR_${s.id}" ${F.rep&&n?'checked':''} ${n?'':'disabled'} style="width:18px;min-height:18px">2번 이상 틀린 문항만 뽑기 (${n}개)</label>`})()}<label style="display:flex;align-items:center;gap:6px;font-size:14px"><input type="checkbox" id="pkA_${s.id}" ${F.all?'checked':''} style="width:18px;min-height:18px">범위 안 전부 (${inT.length}문항)</label><button class="btn sm" data-pick="${s.id}">개별 오답자료 랜덤 뽑기</button>${sample.length?`<button class="btn ghost sm" data-copypick="${s.id}">목록 복사</button>`:''}${sample.some(x=>x.bid&&S.books[x.bid])?`<button class="btn sm" data-hwpx="${s.id}">파일로 저장</button>`:''}</div>
    ${F.tried&&!sample.length&&!F.need?'<p class="note">고른 조건에 맞는 오답 문항이 없어요.</p>':''}
-   ${sample.length?`<p class="note">${sample.length}문항을 뽑았어요.${pickF[s.id]?.short?' 조건에 맞는 오답이 모자라 있는 만큼 넣었어요.':''}</p><ol style="margin:0;padding-left:1.6em;display:grid;gap:4px">${sample.map(x=>`<li><b>${esc(x.src)} ${x.no}번</b> <span class="note">${esc(x.kind)} · ${esc(x.unit||'-')} · ${esc(x.type||'-')} · 난이도 ${esc(x.diff||'-')}</span></li>`).join('')}</ol>`:''}`;
+   ${sample.length?`<p class="note">${sample.length}문항을 뽑았어요.${pickF[s.id]?.short?' 조건에 맞는 오답이 모자라 있는 만큼 넣었어요.':''}</p><ol style="margin:0;padding-left:1.6em;display:grid;gap:4px">${sample.map(x=>`<li><b>${esc(srcName(x))} ${x.no}번</b> <span class="note">${esc(x.kind)} · ${esc(x.unit||'-')} · ${esc(x.type||'-')} · 난이도 ${esc(x.diff||'-')}</span></li>`).join('')}</ol>`:''}`;
 }
 let pickF={};
 // units with their types folded underneath: click a unit name to open or close its types
@@ -1352,6 +1352,9 @@ const unb64=t=>{const s=atob(t.trim()),u=new Uint8Array(s.length);for(let i=0;i<
 let fvK='';
 // folders can sit inside folders (par = parent folder id); bfPath gives "상위 › 하위"
 const bfPath=(f,n=0)=>{const p=f.par&&S.bfold[f.par];return (p&&n<8?bfPath(p,n+1)+' › ':'')+(f.name||'')};
+// a book problem's name in wrong-answer notes: 상위폴더-하위폴더-교재명 (e.g. LINK2027-대수-1.지수)
+const bfParts=(id,n=0)=>{const f=id&&S.bfold[id];return f&&n<8?[...bfParts(f.par,n+1),f.name||'']:[]};
+const srcName=x=>{const b=x.bid&&S.books[x.bid];return b?[...bfParts(b.bf),b.name].filter(Boolean).join('-'):x.src};
 const bfList=k=>Object.entries(S.bfold||{}).map(([id,f])=>({id,...f,path:bfPath(f)})).filter(f=>!k||f.kind===k).sort((a,b)=>a.path.localeCompare(b.path,'ko',{numeric:true}));
 const bkSel=new Set(),bfOpen=new Set();
 document.addEventListener('click',e=>{const x=e.target.closest('[data-bfopen]');if(!x)return;e.stopPropagation();const id=x.dataset.bfopen;bfOpen.has(id)?bfOpen.delete(id):bfOpen.add(id);render()},true);
@@ -1584,7 +1587,7 @@ async function exportWrong(sid){
   const yy=today().replace(/-/g,'').slice(2),title=`${yy} ${nm} 학생 개별오답노트(${seq.indexOf(pid)+1})`,dd=v=>(v||'').replace(/-/g,'.');
   const ud=[...new Set(ds)],rng=ud.length>8?dd(ud[0])+' ~ '+dd(ud[ud.length-1])+' ('+ud.length+'회)':ud.map(dd).join(', ')||'-';
   const units=[...new Set(L.map(x=>x.unit).filter(Boolean))];
-  const info={title,lines:[['수업일',rng],['해당 단원',units.join(', ')||'-'],['정규/특강',!F.ty||F.ty==='전체'?'정규+특강':F.ty],['문항 수',L.length+'문항']],list:L.map(x=>`${x.src} ${x.no}번`)};
+  const info={title,lines:[['수업일',rng],['해당 단원',units.join(', ')||'-'],['정규/특강',!F.ty||F.ty==='전체'?'정규+특강':F.ty],['문항 수',L.length+'문항']],list:L.map(x=>`${srcName(x)} ${x.no}번`)};
   try{const Z=await jszip(),data=await mergeWrong(Z,list,L.map(x=>x.bid+':'+x.no),info);
     await dl.save({filename:`${title}.hwpx`.replace(/[\\/:*?"<>|]/g,'_'),data:new Blob([data],{type:'application/hwp+zip'})});
     toast(`오답 ${L.length}문항을 한 파일로 저장했어요`);
@@ -1764,7 +1767,7 @@ document.addEventListener('click',async e=>{
   if(d.hwans){hwAnswer(d.hwans);return}
   if(d.school){if(teacher())schoolSheet(d.school);return}
   if(d.pick){const s={id:d.pick,...S.students[d.pick],cids:S.students[d.pick].cids||[]};makePick(s);if($('#box').contains(b)){d.report=d.pick;reportSheet(d.pick)}else render();return}
-  if(d.copypick){const st=S.students[d.copypick];copy(st.name+' 개별 오답자료\n'+(pick30[d.copypick]||[]).map((x,i)=>`${i+1}. ${x.kind} ${x.src} ${x.no}번 · ${x.unit||'-'} · ${x.type||'-'} · ${x.diff||'-'}`).join('\n'));return}
+  if(d.copypick){const st=S.students[d.copypick];copy(st.name+' 개별 오답자료\n'+(pick30[d.copypick]||[]).map((x,i)=>`${i+1}. ${x.kind} ${srcName(x)} ${x.no}번 · ${x.unit||'-'} · ${x.type||'-'} · ${x.diff||'-'}`).join('\n'));return}
   if(b.id==='ask'){const s=meS();form('질문하기',[{k:'cid',l:'반',t:'select',o:v=>s.cids.map(c=>`<option value="${esc(c)}" ${c===v?'selected':''}>${esc(cName(c))}</option>`).join('')},{k:'title',l:'제목',req:1},{k:'body',l:'질문 내용',t:'area'}],{cid:s.cids[0]||''},o=>save('qna/'+uid(),{sid:me,cid:o.cid,title:o.title,body:o.body,at:today()+'T'+nowHMS(),replies:[]}));return}
   if(d.reply){const q=S.qna[d.reply];form('답글 달기',[{k:'text',l:'답변',t:'area'}],{},o=>o.text?save('qna/'+d.reply,{...q,replies:[...(q.replies||[]),{by:'선생님',text:o.text,at:today()+'T'+nowHMS()}]}):false);return}
   if(d.delq){if(b.dataset.armed){await del('qna/'+d.delq);toast('삭제했어요')}else{b.dataset.armed='1';b.textContent='한 번 더 누르면 삭제'}return}
