@@ -977,11 +977,20 @@ const curPw=(sid,par)=>(par?S.pw[sid]?.ppw:S.pw[sid]?.pw)||'1111';
 // the grade-cut field of the test form is only for 주간테스트
 function cutsVis(){const k=$('#frm [name=kind]'),c=$('#frm [name=cuts]');if(k&&c){const l=c.closest('label');if(l)l.style.display=k.value==='주간테스트'?'':'none'}}
 document.addEventListener('change',e=>{if(e.target.matches?.('#frm [name=kind]'))cutsVis()},true);
-function openSheet(html,wide){$('#box').style.maxWidth=wide?'min(1040px,96vw)':'';$('#box').innerHTML=html;cutsVis();$('#sheet').classList.add('open');// focus only a plain text box, and never on phones: a focused select (or date box) pops its picker open
+// a window opened from inside another window stacks on it: 닫기 goes back to the window under it (kept as it was), not out of everything
+let shStack=[],boxAct=0;
+const shTitle=()=>{const b=$('#box'),h=b.querySelector('h2,h3,b');return ((h?h.textContent:b.textContent)||'').replace(/\s+/g,' ').trim().slice(0,60)};
+['click','change','submit'].forEach(ev=>window.addEventListener(ev,e=>{if($('#sheet').classList.contains('open')&&e.target.closest?.('#box'))boxAct=Date.now()},true));
+function openSheet(html,wide){const box=$('#box'),open=$('#sheet').classList.contains('open'),inner=open&&Date.now()-boxAct<5000&&box.firstChild;let prev=null;
+  if(!inner)shStack=[];else{const t=shTitle(),fr=document.createDocumentFragment(),st=box.scrollTop,st2=$('#sheet').scrollTop,mw=box.style.maxWidth;while(box.firstChild)fr.appendChild(box.firstChild);prev={t,fr,st,st2,mw}}
+  $('#box').style.maxWidth=wide?'min(1040px,96vw)':'';$('#box').innerHTML=html;
+  if(prev){const t=shTitle(),i=shStack.findIndex(x=>x.t===t);if(i>=0)shStack.length=i;else if(t!==prev.t)shStack.push(prev)}cutsVis();$('#sheet').classList.add('open');// focus only a plain text box, and never on phones: a focused select (or date box) pops its picker open
   if(matchMedia('(pointer:coarse)').matches)return;const f=[...document.querySelectorAll('#box input')].find(x=>/^(text|number|password|search|tel|email|)$/.test(x.type)&&!x.disabled);f&&f.focus({preventScroll:true})}
-function closeSheet(){if(player){const v=$('#vid');v&&v.pause();player.flush();player=null}$('#sheet').classList.remove('open');$('#box').innerHTML='';if(pending)render()}
-$('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet'||e.target.closest('[data-close]'))closeSheet()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+function stopPlayer(){if(player){const v=$('#vid');v&&v.pause();player.flush();player=null}}
+function sheetBack(){const p=shStack.pop();if(!p)return closeSheet();stopPlayer();const box=$('#box');box.innerHTML='';box.appendChild(p.fr);box.style.maxWidth=p.mw;box.scrollTop=p.st;$('#sheet').scrollTop=p.st2;cutsVis?.()}
+function closeSheet(){shStack=[];stopPlayer();$('#sheet').classList.remove('open');$('#box').innerHTML='';if(pending)render()}
+$('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet'||e.target.closest('[data-close]'))sheetBack()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#sheet').classList.contains('open'))sheetBack()});
 const GS=[['중3',[]],['고1',['공통수학1','공통수학2']],['고2',['대수','미적분1','확률과통계','기하','미적분2']]];
 const gsOpts=v=>'<option value="">선택 안 함</option>'+GS.map(([g,L])=>L.length?`<optgroup label="${g}">${L.map(x=>`<option value="${g} ${x}" ${v===g+' '+x?'selected':''}>${g} ${x}</option>`).join('')}</optgroup>`:`<option ${v===g?'selected':''}>${g}</option>`).join('');
 const gsTag=v=>v?`<span class="tag" style="background:#efe6fb;color:#7b3fbf">${esc(v)}</span>`:'';
