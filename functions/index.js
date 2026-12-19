@@ -37,6 +37,9 @@ async function sendSms(to, text) {
   return true;
 }
 
+// class name for the text ('clinic' is 클리닉)
+async function clsName(sess) { if (!sess) return ''; if (sess === 'clinic') return '클리닉'; return (await db.doc('classes/' + sess).get()).data()?.name || ''; }
+
 // send once per (day, class, student, kind)
 async function notify(key, kind, sid, makeText) {
   const c = await cfg();
@@ -56,7 +59,8 @@ async function notify(key, kind, sid, makeText) {
 exports.smsCheckin = onDocumentCreated('checkins/{id}', async e => {
   const v = e.data?.data(); if (!v || !v.sid) return;
   if (v.status !== '출석' && v.status !== '지각') return;
-  await notify(e.params.id, 'in', v.sid, (nm, sign) => `${nm}학생 ${md(v.date)}일 ${kTime(v.time)} ${v.status}입니다. ${sign}`);
+  const cn = await clsName(v.sess);
+  await notify(e.params.id, 'in', v.sid, (nm, sign) => `${nm}학생 ${md(v.date)}일 ${cn ? cn + ' ' : ''}${v.status}입니다.${v.time ? '\n등원시각 ' + kTime(v.time) : ''}\n${sign}`);
 });
 
 // absence (set by the teacher or automatically)
@@ -66,7 +70,8 @@ exports.smsAbsent = onDocumentWritten('att/{id}', async e => {
   if (!a.auto) return; // absences set by the teacher are sent only when the teacher chooses to
   if (a.date !== kst().date) return; // only for today, not when fixing past days
   if ((await db.doc('plan/' + a.sess + '_' + a.date).get()).data()?.off) return; // 휴강
-  await notify(e.params.id, 'abs', a.sid, (nm, sign) => `${nm}학생 ${md(a.date)}일 결석입니다. 확인 부탁드립니다. ${sign}`);
+  const cn = await clsName(a.sess);
+  await notify(e.params.id, 'abs', a.sid, (nm, sign) => `${nm}학생 ${md(a.date)}일 ${cn ? cn + ' ' : ''}결석입니다. 확인 부탁드립니다.\n${sign}`);
 });
 
 // every minute: no attendance by class start + N minutes -> absent (server side)

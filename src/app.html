@@ -290,8 +290,9 @@ function stats(s){
 }
 const topAch=c=>{const m=Math.max(c.상,c.중,c.하);return m?ACH.find(a=>c[a]===m):'–'};
 const kTime2=t=>{if(!t)return'';const[h,m,x]=t.split(':');return `${+h}시 ${m}분 ${x||'00'}초`};
-const msgIn=(s,t,st='출석',ds=attDate)=>`${s.name}학생 ${md(ds)}일 ${t?kTime2(t)+' ':''}${st==='지각'?'지각':'출석'}입니다. ${sign()}`.trim();
-const msgMiss=(s,ds=attDate)=>`${s.name}학생 ${md(ds)}일 결석입니다. 확인 부탁드립니다. ${sign()}`.trim();
+const smsCls=c=>c==='clinic'?'클리닉':c&&c!=='all'?cName(c)||'':'',smsC=c=>{const n=smsCls(c);return n?n+' ':''};
+const msgIn=(s,t,st='출석',ds=attDate,c=cls)=>`${s.name}학생 ${md(ds)}일 ${smsC(c)}${st==='지각'?'지각':'출석'}입니다.${t?'\n등원시각 '+kTime2(t):''}\n${sign()}`.trim();
+const msgMiss=(s,ds=attDate,c=cls)=>`${s.name}학생 ${md(ds)}일 ${smsC(c)}결석입니다. 확인 부탁드립니다.\n${sign()}`.trim();
 const smsHref=(ph,body)=>`sms:${String(ph||'').replace(/[^0-9+]/g,'')}?&body=${encodeURIComponent(body)}`;
 const smsQ={};
 const smsBtns=(s,kind,body,key)=>{const sent=S.notes['sms_'+key];smsQ[key]={sid:s.id,body};return `<br>${s.phone?`<button type="button" class="btn sm" data-smssend="${key}">${sent?'문자 다시 보내기':'문자 보내기'}</button> `:''}<button class="btn ghost sm" data-copy="${kind}" data-sid="${s.id}">문구 복사</button> <span class="note">${esc(s.phone||'학부모 연락처 없음')}${sent?' · '+esc(kTime2(sent.at?.slice(11)))+' 보냄':''}</span>`};
