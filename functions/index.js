@@ -18,7 +18,9 @@ const kst = () => { const d = new Date(Date.now() + 9 * 3600e3); return {date: `
 const md = s => { const [, m, d] = String(s).split('-'); return (+m) + '/' + (+d); };
 const kTime = t => { const [h, m, x] = String(t || '').split(':'); return `${+h}시 ${m}분 ${x || '00'}초`; };
 const mins = t => { const [h, m] = String(t).split(':').map(Number); return h * 60 + (m || 0); };
-const parseSched = t => String(t || '').split(/\n|,/).map(l => l.trim()).map(l => { const m = l.match(/^([일월화수목금토])\s*(\d{1,2}:\d{2})\s*[-~]\s*(\d{1,2}:\d{2})/); return m && {day: m[1], start: m[2].padStart(5, '0'), end: m[3].padStart(5, '0')}; }).filter(Boolean);
+const parseSched = t => String(t || '').split(/\n|,/).map(l => l.trim()).map(l => { const m = l.match(/^([일월화수목금토])\s*(\d{1,2}:\d{2})\s*[-~]\s*(\d{1,2}:\d{2})/); return m && {day: m[1], start: m[2].padStart(5, '0'), end: fixEnd(m[2].padStart(5, '0'), m[3].padStart(5, '0'))}; }).filter(Boolean);
+// '9:00-1:00' means 9:00-13:00: an end not after the start is read as afternoon
+function fixEnd(s, e) { if (e > s) return e; const [h, m] = e.split(':').map(Number), p = String(h + 12).padStart(2, '0') + ':' + String(m).padStart(2, '0'); return h < 12 && p > s ? p : '23:59'; }
 
 async function cfg() { return (await db.doc('config/main').get()).data() || {}; }
 
@@ -87,7 +89,7 @@ exports.autoAbsent = onSchedule({schedule: 'every 1 minutes', timeZone: 'Asia/Se
     (s.cids || []).forEach(cid => { if (C[cid] && !(s.start?.[cid] && now.date < s.start[cid])) parseSched(C[cid].sched).filter(x => x.day === now.dow).forEach(x => ses.push({sess: cid, ...x})); });
     parseSched(s.clinic).filter(x => x.day === now.dow).forEach(x => ses.push({sess: 'clinic', ...x}));
     for (const z of ses) {
-      if (now.min < mins(z.start) + lim || now.min >= mins(z.end)) continue;
+      if (now.min < mins(z.start) + lim || now.min >= mins(z.end) || now.min >= mins(z.start) + lim + 30) continue; // no late catch-up texts
       const k = now.date + '_' + z.sess + '_' + sid;
       jobs.push((async () => {
         const [a, ck] = await Promise.all([db.doc('att/' + k).get(), db.doc('checkins/' + k).get()]);

@@ -133,7 +133,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='29aecd1-1797643225'</script><script src="app.js?v=29aecd1-1797643225"></script>
+<script>window.APPV='fae32cc-1797644361'</script><script src="app.js?v=fae32cc-1797644361"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -195,7 +195,7 @@ const forHw=(h,s)=>(h.sids||[]).length?h.sids.includes(s.id):forS(h.cid,s);
 const byDate=(o,k='date')=>Object.entries(o).map(([id,v])=>({id,...v})).sort((a,b)=>(b[k]||'').localeCompare(a[k]||''));
 const avg=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):null;
 const pctTxt=v=>v==null?'–':v+'%';
-function parseSched(t){return String(t||'').split(/\n|,/).map(l=>l.trim()).map(l=>{const m=l.match(/^([일월화수목금토])\s*(\d{1,2}:\d{2})\s*[-~]\s*(\d{1,2}:\d{2})/);return m&&{day:m[1],start:m[2].padStart(5,'0'),end:m[3].padStart(5,'0')}}).filter(Boolean)}
+function parseSched(t){return String(t||'').split(/\n|,/).map(l=>l.trim()).map(l=>{const m=l.match(/^([일월화수목금토])\s*(\d{1,2}:\d{2})\s*[-~]\s*(\d{1,2}:\d{2})/);if(!m)return null;const st=m[2].padStart(5,'0');let en=m[3].padStart(5,'0');if(en<=st){const[h,mm]=en.split(':').map(Number),p=pad(h+12)+':'+pad(mm);en=h<12&&p>st?p:'23:59'}return{day:m[1],start:st,end:en}}).filter(Boolean)}
 // a class day marked 휴강 in the 진도표 has no session (no attendance, no absence text)
 const isOff=(cid,date)=>!!S.plan[cid+'_'+date]?.off;
 // s.start[cid]: first day the student attends that class; no attendance is kept before it
@@ -484,12 +484,13 @@ function attCal(ss){
     if(attCc)ss=ss.filter(x=>(x.cids||[]).includes(attCc))}
   if(!ss.length)return cpills+'<div class="empty">이 반에 클리닉 학생이 없어요.</div>';
   const s=ss.find(x=>x.id===attSid)||ss[0];attSid=s.id;
+  const oss=[...(s.cids||[]),'clinic'].filter(x=>x!==cls),oth=ds=>oss.map(o=>{const r=rec(ds,o,s.id);return r?`<span title="${esc((o==='clinic'?'클리닉':cName(o))+' '+r.status)}" style="display:inline-flex;align-items:center;gap:2px;font-size:10px;color:var(--mute)">${aDot(r.status,15)}${o==='clinic'?'클':esc((cName(o)||'').slice(0,4))}</span>`:''}).join('');
   const [Y,M]=attM.split('-').map(Number),days=new Date(Y,M,0).getDate(),lead=new Date(Y,M-1,1).getDay(),td=today(),cells=[];
   for(let i=0;i<lead;i++)cells.push('<div></div>');const cnt={출석:0,지각:0,결석:0,영상:0,미처리:0};
   for(let d=1;d<=days;d++){const ds=attM+'-'+pad(d),se=sessions(s,ds).find(x=>x.sess===cls),r=rec(ds,cls,s.id),w=new Date(Y,M-1,d).getDay();
     if(r&&cnt[r.status]!=null)cnt[r.status]++;else if(se&&ds<=td)cnt.미처리++;
     cells.push(`<button type="button" data-attd="${ds}" style="all:unset;box-sizing:border-box;cursor:pointer;min-height:64px;padding:4px;border:1px solid ${ds===td?'var(--blue2)':'var(--line)'};border-radius:8px;background:${se?'var(--card)':'var(--bg)'};display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0">
-     <span style="font-size:12px;font-weight:700;align-self:flex-start;color:${w===0?'var(--bad)':w===6?'var(--blue2)':'var(--ink)'}">${d}</span>${s.start?.[cls]&&ds<s.start[cls]&&parseSched(S.classes[cls]?.sched).some(x=>x.day===dow(ds))?'<span class="note" style="font-size:10px">등원 전</span>':r?aDot(r.status):se&&ds<=td?'<span title="미처리" style="width:22px;height:22px;border-radius:50%;border:2px dashed var(--line);box-sizing:border-box"></span>':se?'<span class="note" style="font-size:10px">수업</span>':''}</button>`)}
+     <span style="font-size:12px;font-weight:700;align-self:flex-start;color:${w===0?'var(--bad)':w===6?'var(--blue2)':'var(--ink)'}">${d}</span>${s.start?.[cls]&&ds<s.start[cls]&&parseSched(S.classes[cls]?.sched).some(x=>x.day===dow(ds))?'<span class="note" style="font-size:10px">등원 전</span>':r?aDot(r.status):se&&ds<=td?'<span title="미처리" style="width:22px;height:22px;border-radius:50%;border:2px dashed var(--line);box-sizing:border-box"></span>':se?'<span class="note" style="font-size:10px">수업</span>':''}${oth(ds)}</button>`)}
   const mv=n=>{const d=new Date(Y,M-1+n,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
   return `<div class="sec">${cpills}<div class="pills" style="margin-bottom:8px">${ss.map(x=>`<button type="button" class="pill ${x.id===s.id?'on':''}" data-atts="${x.id}">${cls==='clinic'&&!attCc?esc(clsOrd(x)==='~'?'반 없음':clsOrd(x))+' · ':''}${esc(x.name)}</button>`).join('')}</div>
    <div class="bar" style="margin-bottom:8px"><button type="button" class="btn ghost sm" data-attm="${mv(-1)}" aria-label="이전 달">‹</button><h2 class="grow" style="margin:0;text-align:center">${esc(s.name)} · ${Y}년 ${M}월</h2><button type="button" class="btn ghost sm" data-attm="${mv(1)}" aria-label="다음 달">›</button>${attM!==td.slice(0,7)?`<button type="button" class="btn ghost sm" data-attm="${td.slice(0,7)}">이번 달</button>`:''}</div>
