@@ -52,7 +52,8 @@ async function notify(key, kind, sid, makeText) {
   const [st, pv] = await Promise.all([db.doc('students/' + sid).get(), db.doc('priv/' + sid).get()]);
   const s = {...(st.data() || {}), ...(pv.data() || {})};
   if (!s.name) return;
-  const sent = await sendSms(s.phone, makeText(s.name, (c.sign || '').trim()).trim());
+  const text = makeText(s.name, (c.sign || '').trim()).trim(), to = [...new Set([s.phone, s.sphone].map(p => String(p || '').replace(/[^0-9]/g, '')).filter(Boolean))];
+  const sent = (await Promise.all(to.map(p => sendSms(p, text)))).some(Boolean); // parent and student
   if (sent) await db.doc('notes/sms_' + key).set({at: kst().date + 'T' + kst().hms, auto: 1, kind});
   else await log.delete();
 }
@@ -156,7 +157,9 @@ exports.smsQueue = onDocumentCreated('smsq/{id}', async e => {
   const q = e.data?.data(); if (!q || !q.sid || !q.text) return;
   const [st, pv] = await Promise.all([db.doc('students/' + q.sid).get(), db.doc('priv/' + q.sid).get()]);
   const s = {...(st.data() || {}), ...(pv.data() || {})};
-  const ok = await sendSms(q.to === 's' ? s.sphone : s.phone, q.text); // to: 's' student, otherwise parent
+  // to: 's' student, 'p' parent; attendance texts (key, no to) go to both
+  const to = q.to === 's' ? [s.sphone] : q.to || !q.key ? [s.phone] : [...new Set([s.phone, s.sphone].map(p => String(p || '').replace(/[^0-9]/g, '')).filter(Boolean))];
+  const ok = (await Promise.all(to.filter(Boolean).map(p => sendSms(p, q.text)))).some(Boolean);
   await e.data.ref.set({ok, doneAt: kst().date + 'T' + kst().hms}, {merge: true});
   if (ok && q.key) await db.doc('notes/sms_' + q.key).set({at: kst().date + 'T' + kst().hms, kind: 'manual'});
 });
