@@ -456,8 +456,10 @@ function reMake(){const C=reCand(byDate(S.tests).filter(cidMatch)),G=[...new Set
    <div class="bar" style="gap:8px;margin:0 0 8px;flex-wrap:wrap"><label style="flex:0 0 auto">재시험 날짜<input type="date" id="reD" value="${today()}"></label><label style="flex:0 0 auto">제출 기한 (선택)<input type="datetime-local" id="reDue"></label></div>
    ${G.map((g,gi)=>`<div class="sec" style="padding:10px 12px"><b>${md(g.t.date)} ${esc(g.t.title)}</b> <span class="note">${esc(cName(g.t.cid)||'')}</span>
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0">${g.L.map(o=>`<label style="display:flex;gap:6px;align-items:center;font-weight:400;border:1px solid var(--line);border-radius:8px;padding:4px 8px"><input type="checkbox" data-reg="${gi}" value="${o.sid}" checked style="width:18px;min-height:18px">${esc(S.students[o.sid]?.name||'')} <span class="note">${o.r.sc}/${o.r.mx}</span></label>`).join('')}</div>
-    <label>재시험 시험지<select data-rebk="${gi}">${bkOpts(g.t.reBid||'')}</select></label></div>`).join('')||'<p class="note">재시험 대상이 없어요.</p>'}
+    <div class="bar" style="gap:8px;margin:0;align-items:end;flex-wrap:wrap"><label style="flex:1 1 220px">재시험 시험지<select data-rebk="${gi}">${bkOpts(g.t.reBid||'')}</select></label><button type="button" class="btn ghost sm" data-rernd="${gi}">교재에서 랜덤으로 뽑기</button></div></div>`).join('')||'<p class="note">재시험 대상이 없어요.</p>'}
    <div class="bar" style="margin-top:10px"><button type="button" class="btn" id="reGo" ${G.length?'':'disabled'}>재시험 만들기</button><button type="button" class="btn ghost" data-close>닫기</button></div>`,1);
+  $('#box').querySelectorAll('[data-rernd]').forEach(x=>x.addEventListener('click',e=>{e.stopPropagation();const gi=+x.dataset.rernd,g=G[gi],box=$('#box'),sids=[...box.querySelectorAll(`[data-reg="${gi}"]:checked`)].map(c=>c.value);if(!sids.length){toast('재시험 볼 학생을 골라 주세요');return}
+    const o=RT||{};RT={cid:g.t.cid||clsList()[0]?.id||'',date:$('#reD').value||today(),n:(g.t.items||[]).length||o.n||10,bids:(o.bids||[]).filter(k=>S.books[k]),us:[],ds:[],a:0,b:0,pick:null,re:{tid:g.t.id,sids,due:$('#reDue').value||''}};RT.title=g.t.title+' 재시험';rtSheet()}));
   $('#reGo')?.addEventListener('click',async e=>{const b=e.currentTarget,box=$('#box'),date=$('#reD').value||today(),due=$('#reDue').value||'',ws=[];
     G.forEach((g,gi)=>{const sids=[...box.querySelectorAll(`[data-reg="${gi}"]:checked`)].map(c=>c.value);if(!sids.length)return;const bid=box.querySelector(`[data-rebk="${gi}"]`).value,bk=S.books[bid],P=bk?.probs||[];
       if(!bid){ws.push(['tests/'+g.t.id,{...S.tests[g.t.id],reBid:S.tests[g.t.id].reBid||''}]);return}
@@ -1838,7 +1840,7 @@ let RT=null;
 function rtPool(){const r=RT;return r.bids.flatMap(bid=>(S.books[bid]?.probs||[]).map((p,i)=>({bid,no:+(p.no||i+1),ans:p.ans,unit:p.unit||'',type:p.type||'',diff:p.diff||'',pv:p.pv||''})))
   .filter(x=>x.ans&&(!r.a||x.no>=r.a)&&(!r.b||x.no<=r.b)&&(!r.us.length||r.us.includes(x.unit))&&(!r.ds.length||r.ds.includes(x.diff)))}
 function rtSheet(){const r=RT,bks=booksOf(['교재']),pool=rtPool(),units=[...new Set(r.bids.flatMap(b=>(S.books[b]?.probs||[]).map(p=>p.unit).filter(Boolean)))];
-  openSheet(`<h2 style="margin:0 0 8px">교재에서 랜덤 복습테스트</h2>
+  openSheet(`<h2 style="margin:0 0 8px">${r.re?'교재에서 랜덤 재시험':'교재에서 랜덤 복습테스트'}</h2>${r.re?`<p class="note" style="margin:0 0 8px"><b>${esc(S.tests[r.re.tid]?.title||'')}</b> 재시험 · ${esc(r.re.sids.map(i=>S.students[i]?.name).filter(Boolean).join(', '))}${r.re.due?' · 기한 '+esc(kDT(r.re.due)):''}</p>`:''}
    <div class="f"><div class="bar" style="gap:8px;margin:0"><label style="flex:1 1 140px">반<select id="rtC">${clsList().map(c=>`<option value="${c.id}" ${c.id===r.cid?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label><label style="flex:0 0 auto">날짜<input type="date" id="rtD" value="${esc(r.date)}"></label><label style="flex:0 0 auto">문항 수<input type="number" id="rtN" min="1" value="${r.n}" style="width:80px"></label></div>
    <label>테스트 이름<input id="rtT" value="${esc(r.title)}"></label>
    <p class="note" style="margin:4px 0 0">교재 고르기 (여러 권 가능 · 정답이 있는 문항만 뽑아요)</p><div class="pills">${bks.map(b=>`<button type="button" class="pill ${r.bids.includes(b.id)?'on':''}" data-rtb="${b.id}">${gsTag(b.gs)}${esc(b.name)} <span class="note">${(b.probs||[]).length}</span></button>`).join('')||'<span class="note">올린 교재가 없어요</span>'}</div>
@@ -1854,16 +1856,16 @@ function rtRead(){const r=RT;r.cid=$('#rtC')?.value||r.cid;r.date=$('#rtD')?.val
 const rtTitle=r=>`${(r.date||today()).replace(/-/g,'').slice(2)} ${cName(r.cid)} 복습테스트`;
 document.addEventListener('change',e=>{if(!RT||!e.target.closest?.('#box'))return;const id=e.target.id;if(['rtC','rtD','rtN','rtA','rtB'].includes(id)||e.target.dataset.rtd){const auto=RT.title===rtTitle(RT);rtRead();if(auto)RT.title=rtTitle(RT);if(id!=='rtN'&&id!=='rtC'&&id!=='rtD')RT.pick=null;rtSheet()}},true);
 document.addEventListener('click',async e=>{const b=e.target.closest('#rndTest,[data-rtb],[data-rtu],#rtPick,#rtSave,#rtFile');if(!b||!teacher())return;e.stopPropagation();
-  if(b.id==='rndTest'){const c0=cls&&S.classes[cls]?cls:clsList()[0]?.id||'',o=RT||{};RT={cid:c0,date:today(),n:o.n||10,bids:(o.bids||[]).filter(k=>S.books[k]),us:o.us||[],ds:o.ds||[],a:o.a||0,b:o.b||0,pick:null};RT.title=rtTitle(RT);rtSheet();return}
+  if(b.id==='rndTest'){const c0=cls&&S.classes[cls]?cls:clsList()[0]?.id||'',o=RT||{};RT={re:null,cid:c0,date:today(),n:o.n||10,bids:(o.bids||[]).filter(k=>S.books[k]),us:o.us||[],ds:o.ds||[],a:o.a||0,b:o.b||0,pick:null};RT.title=rtTitle(RT);rtSheet();return}
   rtRead();
   if(b.dataset.rtb){const k=b.dataset.rtb;RT.bids=RT.bids.includes(k)?RT.bids.filter(x=>x!==k):[...RT.bids,k];RT.us=[];RT.pick=null;rtSheet();return}
   if(b.dataset.rtu!=null){const u=b.dataset.rtu;RT.us=RT.us.includes(u)?RT.us.filter(x=>x!==u):[...RT.us,u];RT.pick=null;rtSheet();return}
   if(b.id==='rtPick'){const pool=rtPool();if(!pool.length){toast('뽑을 문항이 없어요. 교재와 범위를 확인해 주세요');return}
     for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}
     RT.pick=pool.slice(0,RT.n).sort((x,y)=>RT.bids.indexOf(x.bid)-RT.bids.indexOf(y.bid)||x.no-y.no);rtSheet();return}
-  if(b.id==='rtSave'){if(!RT.cid){toast('반을 골라 주세요');return}const t={kind:'복습테스트',title:(RT.title||rtTitle(RT)).trim(),date:RT.date,cid:RT.cid,gs:S.books[RT.pick[0].bid]?.gs||'',rnd:1,items:RT.pick.map(x=>({ans:plainAns(x.ans),pts:10,bid:x.bid,no:x.no,unit:x.unit,type:x.type,diff:x.diff}))};
+  if(b.id==='rtSave'){if(!RT.cid){toast('반을 골라 주세요');return}const t={kind:RT.re?'재시험':'복습테스트',...(RT.re?{rt:RT.re.tid,sids:RT.re.sids,due:RT.re.due||''}:{}),title:(RT.title||rtTitle(RT)).trim(),date:RT.date,cid:RT.cid,gs:S.books[RT.pick[0].bid]?.gs||S.tests[RT.re?.tid]?.gs||'',rnd:1,items:RT.pick.map(x=>({ans:plainAns(x.ans),pts:10,bid:x.bid,no:x.no,unit:x.unit,type:x.type,diff:x.diff}))};
     const same=new Set(Object.values(S.tests).map(x=>x.title));if(same.has(t.title)){let k=2;while(same.has(`${t.title} (${k})`))k++;t.title=`${t.title} (${k})`}
-    b.disabled=true;if(await save('tests/'+uid(),t)){RT.pick=null;closeSheet();if(cls!=='all'&&cls!==t.cid&&S.classes[t.cid])cls=t.cid;render();toast(`'${t.title}' ${t.items.length}문항을 만들었어요. 목록에서 확인하세요`)}else b.disabled=false;return}
+    b.disabled=true;if(await save('tests/'+uid(),t)){RT.pick=null;closeSheet();if(cls!=='all'&&cls!==t.cid&&S.classes[t.cid])cls=t.cid;render();toast(`'${t.title}' ${t.items.length}문항을 만들었어요. 목록에서 확인하세요`);RT.re=null}else b.disabled=false;return}
   if(b.id==='rtFile'){const dl=await claude.use('downloads');if(!dl){toast('이 화면에서는 파일을 받을 수 없어요');return}toast('시험지를 만드는 중이에요…');
     const by=new Map();RT.pick.forEach(x=>{if(!by.has(x.bid))by.set(x.bid,new Set());by.get(x.bid).add(x.no)});const list=[...by].map(([bid,keep])=>({bk:{...S.books[bid],__id:bid},keep}));
     const title=(RT.title||rtTitle(RT)).trim(),units=[...new Set(RT.pick.map(x=>x.unit).filter(Boolean))];
