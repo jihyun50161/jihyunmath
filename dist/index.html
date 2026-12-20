@@ -133,7 +133,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='92eff15-1797749095'</script><script src="app.js?v=92eff15-1797749095"></script>
+<script>window.APPV='31aca62-1797750167'</script><script src="app.js?v=31aca62-1797750167"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -661,7 +661,7 @@ function hwView(id,sid){const h={...S.hw[id],id},sb=S.hwsub[id+'_'+sid],st=S.stu
   openSheet(`<div class="bar" style="margin-bottom:6px"><button type="button" class="btn ghost sm" data-hwst="${id}">← 제출 현황</button><b>${esc(st.name)}</b></div><div id="gaBox"></div>`);
   // 닫기 here goes back to the submission list instead of closing everything
   $('#gaBox').addEventListener('click',e=>{if(e.target.closest('[data-close]')){e.preventDefault();e.stopPropagation();hwStatus(id)}},true);
-  ansForm($('#gaBox'),h,sb.answers,{first:()=>sb.first||sb.answers,canEdit:teacher(),save:async answers=>save('hwsub/'+id+'_'+sid,{...S.hwsub[id+'_'+sid],answers,blank:blankNos(h.items,answers),first:sb.first||sb.answers,tfix:today()+'T'+nowHMS()}),toast:g=>`고친 답으로 저장했어요 · ${g.ok}/${g.n}문항 정답`,note:'',sum:g=>`<b>완성도 ${g.n?Math.round(g.ans/g.n*100):0}%</b> · <b>정답률 ${g.n?Math.round(g.ok/g.n*100):0}%</b> <span class="note">· 정답 ${g.ok} · 오답 ${g.wrong.length-(g.n-g.ans)} · <span style="color:#2b8fc7">미응답 ${g.n-g.ans}</span>${sb.first&&JSON.stringify(sb.first)!==JSON.stringify(sb.answers)?' · 학생이 고친 답 기준이에요':''}</span> ${hwFixTag(h,sid)}`})}
+  ansForm($('#gaBox'),h,sb.answers,{first:()=>sb.first||sb.answers,canEdit:teacher(),qm:{init:sb.qs||[],save:async qs=>save('hwsub/'+id+'_'+sid,{...S.hwsub[id+'_'+sid],qs})},save:async answers=>save('hwsub/'+id+'_'+sid,{...S.hwsub[id+'_'+sid],answers,blank:blankNos(h.items,answers),first:sb.first||sb.answers,tfix:today()+'T'+nowHMS()}),toast:g=>`고친 답으로 저장했어요 · ${g.ok}/${g.n}문항 정답`,note:'',sum:g=>`<b>완성도 ${g.n?Math.round(g.ans/g.n*100):0}%</b> · <b>정답률 ${g.n?Math.round(g.ok/g.n*100):0}%</b> <span class="note">· 정답 ${g.ok} · 오답 ${g.wrong.length-(g.n-g.ans)} · <span style="color:#2b8fc7">미응답 ${g.n-g.ans}</span>${sb.first&&JSON.stringify(sb.first)!==JSON.stringify(sb.answers)?' · 학생이 고친 답 기준이에요':''}</span> ${hwFixTag(h,sid)}`})}
 // a student's own item analysis for one homework: unit, type, difficulty, class rate and their own mark
 function hwMine(id,sid){const h={...S.hw[id],id},sb=S.hwsub[id+'_'+sid];if(!sb)return;const first=sb.first||sb.answers,cur=sb.answers;
   const others=Object.values(S.hwsub||{}).filter(x=>x.hid===id&&x.answers),many=others.length>1;
