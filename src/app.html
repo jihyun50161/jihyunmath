@@ -558,7 +558,7 @@ function hwView(id,sid){const h={...S.hw[id],id},sb=S.hwsub[id+'_'+sid],st=S.stu
   openSheet(`<div class="bar" style="margin-bottom:6px"><button type="button" class="btn ghost sm" data-hwst="${id}">← 제출 현황</button><b>${esc(st.name)}</b></div><div id="gaBox"></div>`);
   // 닫기 here goes back to the submission list instead of closing everything
   $('#gaBox').addEventListener('click',e=>{if(e.target.closest('[data-close]')){e.preventDefault();e.stopPropagation();hwStatus(id)}},true);
-  ansForm($('#gaBox'),h,sb.answers,{first:()=>sb.first||sb.answers,canEdit:teacher(),qm:{init:sb.qs||[],save:async qs=>save('hwsub/'+id+'_'+sid,{...S.hwsub[id+'_'+sid],qs})},save:async answers=>save('hwsub/'+id+'_'+sid,{...S.hwsub[id+'_'+sid],answers,blank:blankNos(h.items,answers),first:sb.first||sb.answers,tfix:today()+'T'+nowHMS()}),toast:g=>`고친 답으로 저장했어요 · ${g.ok}/${g.n}문항 정답`,note:'',sum:g=>`<b>완성도 ${g.n?Math.round(g.ans/g.n*100):0}%</b> · <b>정답률 ${g.n?Math.round(g.ok/g.n*100):0}%</b> <span class="note">· 정답 ${g.ok} · 오답 ${g.wrong.length-(g.n-g.ans)} · <span style="color:#2b8fc7">미응답 ${g.n-g.ans}</span>${sb.first&&JSON.stringify(sb.first)!==JSON.stringify(sb.answers)?' · 학생이 고친 답 기준이에요':''}</span> ${hwFixTag(h,sid)}`})}
+  ansForm($('#gaBox'),h,sb.answers,{first:()=>S.hwsub[id+'_'+sid]?.first||sb.answers,canEdit:teacher(),qm:{init:sb.qs||[],save:async qs=>save('hwsub/'+id+'_'+sid,{...S.hwsub[id+'_'+sid],qs})},save:async answers=>save('hwsub/'+id+'_'+sid,{...S.hwsub[id+'_'+sid],answers,blank:blankNos(h.items,answers),first:fillFirst(S.hwsub[id+'_'+sid]?.first||sb.answers,answers),tfix:today()+'T'+nowHMS()}),toast:g=>`고친 답으로 저장했어요 · ${g.ok}/${g.n}문항 정답`,note:'',sum:g=>`<b>완성도 ${g.n?Math.round(g.ans/g.n*100):0}%</b> · <b>정답률 ${g.n?Math.round(g.ok/g.n*100):0}%</b> <span class="note">· 정답 ${g.ok} · 오답 ${g.wrong.length-(g.n-g.ans)} · <span style="color:#2b8fc7">미응답 ${g.n-g.ans}</span>${sb.first&&JSON.stringify(sb.first)!==JSON.stringify(sb.answers)?' · 학생이 고친 답 기준이에요':''}</span> ${hwFixTag(h,sid)}`})}
 // a student's own item analysis for one homework: unit, type, difficulty, class rate and their own mark
 function hwMine(id,sid){const h={...S.hw[id],id},sb=S.hwsub[id+'_'+sid];if(!sb)return;const first=sb.first||sb.answers,cur=sb.answers;
   const others=Object.values(S.hwsub||{}).filter(x=>x.hid===id&&x.answers),many=others.length>1;
@@ -692,6 +692,9 @@ function myTests(s){const L=asgOf(s).filter(t=>!t.due||nowDT()<=t.due);if(!L.len
   return `<div class="sec" ${open.length&&!P?'style="border:2px solid var(--blue2)"':''}><h2>배정된 테스트 <span class="note">${open.length?'미응시 '+open.length+'개':'모두 응시했어요'}</span></h2><div class="list">${L.map(t=>{const r=testRes(t,s.id),late=t.due&&nowDT()>t.due;
    return `<div class="row"><div class="t"><span style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:2px"><span class="tag" style="margin:0">${esc(t.kind||'테스트')}</span>${gsTag(t.gs||S.books[t.bid]?.gs)}</span><b>${esc(t.title)}</b><small>${t.items.length}문항${t.due?' · 기한 '+kDT(t.due):''}${r?' · 제출함':late?' · 기한 지남':''}</small></div>${r?`<b style="font-size:18px">${r.sc}<span class="note">/${r.mx}</span></b>${pfTag(t,r)}${fixTag(t,s.id)}<button class="btn ghost sm" ${P?`data-twrong="${t.id}" data-sid="${s.id}"`:`data-tans="${t.id}"`}>${P?'채점 결과':'채점 결과·수정'}</button>${P?'':`<button class="btn ghost sm" data-twrong="${t.id}" data-sid="${s.id}">오답 확인</button>`}`:P?'<span class="tag no">미응시</span>':late?'<span class="tag no">기한 지남</span>':`<button class="btn sm" data-tans="${t.id}">답안 입력</button>`}</div>`}).join('')}</div></div>`}
 const SKY='border:2px solid #7cc4ee;background:#e6f4fd;opacity:1';
+// homework: a blank (미응답) is not a wrong answer, so the first answer of an item is the first non-blank one
+const fillFirst=(f,a)=>f&&a?a.map((x,i)=>norm(f[i]??'')===''?x:f[i]):(f||a);
+const firstFill=x=>x&&x.first&&x.answers?{...x,first:fillFirst(x.first,x.answers)}:x;
 const blankNos=(items,a)=>items.map((it,i)=>norm(a?.[i]??'')===''?(it.no||i+1):null).filter(x=>x!=null);
 function ansForm(box,h,init,o){let cur=init?[...init]:null,edit=!cur,arm=0;const qset=new Set(o.qm?.init||[]);if(o.qm)o.qm.get=()=>[...qset].sort((a,b)=>a-b);
   const qBtn=i=>o.qm?`<button type="button" data-qm="${i}" title="선생님께 질문한 문항이면 눌러요" style="all:unset;cursor:pointer;font-size:11px;font-weight:700;padding:0 5px;border-radius:6px;border:1px solid ${qset.has(i)?'#8e44ad':'var(--line)'};background:${qset.has(i)?'#8e44ad':'transparent'};color:${qset.has(i)?'#fff':'var(--mute)'}">질문</button>`:'';
@@ -725,7 +728,7 @@ function hwAnswer(id){const h=S.hw[id]&&{...S.hw[id],id};if(!h||!me)return;const
   openSheet('<div id="gaBox"></div>');
   ansForm($('#gaBox'),h,sub?.answers||null,{first:()=>f0,note:`${h.items.length}문항 · 모르는 문항은 비워 두세요. 제출하면 바로 채점돼요. 맞은 답은 초록색, 틀린 답은 빨간색으로 보여요. 분수는 10/3처럼, 답이 여러 개면 2,5처럼 쉼표로 적어요.`,canEdit:true,
    sum:g=>(!g.wrong.length&&f0&&grade(h.items,f0).wrong.length?'<div style="margin-bottom:8px;padding:8px 10px;border-radius:10px;background:var(--ok);color:#fff;font-weight:800;font-size:16px">✓ 오답 완료 · 틀린 문항을 모두 고쳤어요</div>':'')+`<b>완성도 ${g.n?Math.round(g.ans/g.n*100):0}%</b> · <b>정답률 ${g.n?Math.round(g.ok/g.n*100):0}%</b> <span class="note">· 정답 ${g.ok} · 오답 ${g.wrong.length-(g.n-g.ans)} · <span style="color:#2b8fc7">미응답 ${g.n-g.ans}</span>${g.wrong.length?' · 틀린 답을 칸에서 바로 고치고 아래 "수정"을 누르면 저장돼요':''}</span>`,
-   qm:QM,save:async answers=>{const ok=await save('hwsub/'+id+'_'+me,{...(S.hwsub[id+'_'+me]||{}),hid:id,sid:me,answers,blank:blankNos(h.items,answers),first:f0||answers,qs:QM.get(),at:today()+'T'+nowHMS()});if(ok&&!f0)f0=answers;return ok},
+   qm:QM,save:async answers=>{const ok=await save('hwsub/'+id+'_'+me,{...(S.hwsub[id+'_'+me]||{}),hid:id,sid:me,answers,blank:blankNos(h.items,answers),first:fillFirst(f0,answers),qs:QM.get(),at:today()+'T'+nowHMS()});if(ok)f0=fillFirst(f0,answers);return ok},
    toast:g=>!g.wrong.length&&f0&&grade(h.items,f0).wrong.length?'오답 완료! 틀린 문항을 모두 고쳤어요':`채점 완료 · ${g.ok}/${g.n}문항 정답`})}
 /* ---------- 강의실: 정규/특강 → 반 → 하위 폴더 (이번 달 기본, 기간 선택) · 보충 → 학년 → 과목 → 하위 폴더 ---------- */
 const LV={cat:'정규',cid:'',lf:'',g:'',sb:'',qg:'',qs:'',q:'',qon:0,req:0,sel:new Set()};
@@ -2135,7 +2138,7 @@ const timer=setTimeout(()=>{if(mode!=='ready')$('#view').innerHTML='<div class="
     if(role==='teacher'&&!canEdit)role=null;lgRole=canEdit?'teacher':'student';tab=role==='teacher'?'home':'shome';
     let first=true;if(canEdit)subT();
     COLS.forEach(k=>db.collection(k).onSnapshot(snap=>{
-      const o={};snap.docs.forEach(d=>o[d.id]=d.data());if(k==='students'){RAW.students=o;mergePriv()}else S[k]=o;live[k]=true;
+      const o={};snap.docs.forEach(d=>o[d.id]=k==='hwsub'?firstFill(d.data()):d.data());if(k==='students'){RAW.students=o;mergePriv()}else S[k]=o;live[k]=true;
       if(COLS.every(c=>live[c])){if(mode!=='ready'){mode='ready';clearTimeout(timer)}
         if(first){first=false;full();setTimeout(cleanExamples,500)}else if(k==='students'||k==='classes'){drawChrome();drawTools();render()}else render()}
     },err=>{clearTimeout(timer);$('#view').innerHTML='<div class="empty">데이터를 불러오지 못했어요.</div>'}));
