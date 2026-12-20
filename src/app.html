@@ -257,7 +257,7 @@ function unitTree(sid,inW,us,ts){const U=weak(inW,'unit');if(!U.length)return ''
     return `<div style="border:1px solid var(--line);border-radius:10px;padding:6px 8px"><div style="display:flex;align-items:center;gap:8px"><input type="checkbox" data-pku="${sid}" value="${esc(o.k)}" ${!us||us.includes(o.k)?'checked':''} style="width:18px;min-height:18px;flex:none"><button type="button" data-pkut="${sid}" data-u="${esc(o.k)}" style="all:unset;cursor:pointer;flex:1;font-size:14px;font-weight:700;display:flex;gap:6px;align-items:center">${esc(o.k)} <span class="note" style="font-weight:400">오답 ${o.n} · 유형 ${tl.length}</span><span style="margin-left:auto;color:var(--mute)">${isO?'▴':'▾'}</span></button></div>
      <div data-pkub style="display:${isO?'flex':'none'};flex-wrap:wrap;gap:6px;margin:6px 0 2px 26px">${tl.map(([t,n])=>`<label style="display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:3px 8px;font-size:13px"><input type="checkbox" data-pkt="${sid}" value="${esc(o.k+TSEP+t)}" ${!ts||ts.includes(o.k+TSEP+t)?'checked':''} style="width:16px;min-height:16px">${t?esc(t):'<span class="note">유형 미입력</span>'} <span class="note">${n}</span></label>`).join('')}</div></div>`}).join('')}</div></div>`}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-pkut],[data-pktall],[data-pktnone]');if(!b)return;e.stopPropagation();e.preventDefault();
-  if(b.dataset.pkut){const sid=b.dataset.pkut,u=b.dataset.u,op=pkOpen[sid]||(pkOpen[sid]=new Set()),box=b.closest('div').nextElementSibling,isO=box.style.display!=='none';box.style.display=isO?'none':'flex';isO?op.delete(u):op.add(u);b.lastElementChild.textContent=isO?'▾':'▴';return}
+  if(b.dataset.pkut){const sid=b.dataset.pkut,u=b.dataset.u,op=pkOpen[sid]||(pkOpen[sid]=new Set()),box=b.parentElement.parentElement.querySelector('[data-pkub]'),isO=box.style.display!=='none';box.style.display=isO?'none':'flex';isO?op.delete(u):op.add(u);b.lastElementChild.textContent=isO?'▾':'▴';return}
   const sid=b.dataset.pktall||b.dataset.pktnone,on=!!b.dataset.pktall;(b.closest('#box')||document).querySelectorAll(`[data-pku="${sid}"],[data-pkt="${sid}"]`).forEach(c=>c.checked=on);readPick({id:sid});pickRe(sid,b)},true);
 // a unit checkbox turns all its types on or off
 document.addEventListener('change',e=>{const x=e.target,d=x.dataset||{};if(!d.pku&&!d.pkt)return;if(d.pku)x.closest('div').nextElementSibling?.querySelectorAll('[data-pkt]').forEach(c=>c.checked=x.checked);
@@ -866,7 +866,7 @@ let tlSid='';
 function vTLib(){vMedia();
   // teacher makes a student's wrong-answer note here: class (pills above) then student
   const ss=studs().filter(s=>!cls||cls==='all'||inC(s,cls));if(tlSid&&!ss.some(s=>s.id===tlSid))tlSid='';const st=tlSid&&ss.find(s=>s.id===tlSid);
-  return `<div class="sec"><h2>학생별 개별 오답노트 만들기</h2><div class="bar" style="gap:8px;margin:0 0 8px"><span class="note">위에서 반을 고르고 학생을 선택하세요</span><select id="tlSid" style="width:auto"><option value="">학생 선택</option>${ss.map(s=>`<option value="${s.id}" ${s.id===tlSid?'selected':''}>${esc(s.name)}${cls&&cls!=='all'?'':' ('+esc(s.cids.map(cName).join(', '))+')'}</option>`).join('')}</select></div>${st?pickHtml(st):''}</div>
+  return `<div class="sec"><h2>학생별 개별 오답노트 만들기</h2><div class="bar" style="gap:8px;margin:0 0 8px"><span class="note">위에서 반을 고르고 학생을 선택하세요</span><select id="tlSid" data-srch="1" style="width:auto"><option value="">학생 선택</option>${ss.map(s=>`<option value="${s.id}" ${s.id===tlSid?'selected':''}>${esc(s.name)}${cls&&cls!=='all'?'':' ('+esc(s.cids.map(cName).join(', '))+')'}</option>`).join('')}</select></div>${st?pickHtml(st):''}</div>
    <h2>자료실</h2>${vMedia.fsec('file')}`}
 document.addEventListener('change',e=>{if(e.target.id!=='tlSid')return;tlSid=e.target.value;e.target.blur();render()},true);
 function lecTeacher(){return lecView(null);const A=lecs();if(!A.length)return '<div class="empty">아직 강의 영상이 없어요. 위의 "+ 강의 영상 추가"로 유튜브 링크를 올려 주세요.</div>';const{bar,L}=lecFilter(A);
@@ -1211,6 +1211,8 @@ function addClose(){const box=$('#box');if($('#sheet').classList.contains('open'
 new MutationObserver(()=>{const a=$('#box [data-autoclose]');if(a&&$('#box').querySelectorAll('[data-close]').length>1)a.remove();else addClose()}).observe($('#box'),{childList:true,subtree:true});
 /* ---------- 학생 고르는 곳마다 이름 검색 칸 (select · 이름 버튼 · 체크 목록) ---------- */
 const isSid=v=>!!v&&!!S.students?.[v];
+// a student id kept in a data-pk* attribute belongs to the 오답노트 picker (its choices are tests, units, types), not to a student list
+const dsSid=el=>Object.entries(el.dataset).some(([k,v])=>!k.startsWith('pk')&&isSid(v));
 const stuNm=x=>(x.textContent||'').replace(/\s+/g,' ').trim();
 function srchBox(anchor,onInput){const inp=document.createElement('input');inp.type='search';inp.placeholder='🔍 학생 이름 검색';inp.setAttribute('aria-label','학생 이름 검색');inp.dataset.stusrch='1';
   inp.style.cssText='width:auto;flex:0 1 180px;min-width:120px;max-width:220px;min-height:34px;padding:4px 10px;margin:0 6px 6px 0;font-size:14px';anchor.parentNode.insertBefore(inp,anchor);
@@ -1220,9 +1222,9 @@ function stuSearch(root){if(!root)return;
   root.querySelectorAll('select:not([data-srch])').forEach(sel=>{const os=[...sel.options].filter(o=>isSid(o.value));if(os.length<2)return;sel.dataset.srch='1';
     srchBox(sel,(t,inp,enter)=>{const L=[...sel.options].filter(o=>isSid(o.value));let m=[];L.forEach(o=>{const ok=nmHas(o,t);o.hidden=!ok;o.disabled=!ok&&o.value!==sel.value;if(ok)m.push(o)});
       if(t&&(m.length===1||enter&&m.length)&&sel.value!==m[0].value){sel.value=m[0].value;inp.blur();sel.dispatchEvent(new Event('change',{bubbles:true}))}})});
-  root.querySelectorAll('.pills:not([data-srch])').forEach(pl=>{const bs=[...pl.querySelectorAll('button')].filter(b=>Object.values(b.dataset).some(isSid));if(bs.length<2)return;pl.dataset.srch='1';
+  root.querySelectorAll('.pills:not([data-srch])').forEach(pl=>{const bs=[...pl.querySelectorAll('button')].filter(b=>dsSid(b));if(bs.length<2)return;pl.dataset.srch='1';
     const inp=srchBox(pl,(t,inp,enter)=>{const m=[];bs.forEach(b=>{const ok=nmHas(b,t);b.classList.toggle('srh',!ok);if(ok)m.push(b)});if(enter&&t&&m.length===1){inp.blur();m[0].click()}});inp.style.display='block'});
-  const groups=new Map();root.querySelectorAll('input[type=checkbox]').forEach(c=>{if(!isSid(c.value)&&!Object.values(c.dataset).some(isSid))return;const l=c.closest('label:not(:has(.row))')||c.closest('.row,tr');const g=l?.parentElement;if(!g||g.dataset.srch)return;if(!groups.has(g))groups.set(g,new Set());groups.get(g).add(l)});
+  const groups=new Map();root.querySelectorAll('input[type=checkbox]').forEach(c=>{if(Object.keys(c.dataset).some(k=>k.startsWith('pk'))||!isSid(c.value)&&!dsSid(c))return;const l=c.closest('label:not(:has(.row))')||c.closest('.row,tr');const g=l?.parentElement;if(!g||g.dataset.srch)return;if(!groups.has(g))groups.set(g,new Set());groups.get(g).add(l)});
   groups.forEach((ls0,g)=>{const ls=[...ls0];if(ls.length<2)return;g.dataset.srch='1';const inp=srchBox(g,t=>{ls.forEach(l=>l.classList.toggle('srh',!nmHas(l,t)))});inp.style.display='block'})}
 let srchQ=0;const srchRun=()=>{if(srchQ)return;srchQ=requestAnimationFrame(()=>{srchQ=0;stuSearch($('#view'));stuSearch($('#box'))})};
 ['#view','#box'].forEach(k=>{const el=$(k);el&&new MutationObserver(srchRun).observe(el,{childList:true,subtree:true})});
