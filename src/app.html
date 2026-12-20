@@ -545,12 +545,15 @@ function testDetail(id,me){qRe=()=>testDetail(id,me);
    <div class="bar" style="margin-top:14px"><button class="btn ghost" data-close>닫기</button></div>`);
 }
 function vHw(){
-  const hs=byDate(S.hw).filter(cidMatch);
-  if(!hs.length)return `<div class="empty">과제가 아직 없어요. 수업이 끝나면 위에서 반별 과제를 입력하세요.</div>`;
+  const all=byDate(S.hw).filter(cidMatch);
+  if(!all.length)return `<div class="empty">과제가 아직 없어요. 수업이 끝나면 위에서 반별 과제를 입력하세요.</div>`;
+  // period filter by 수업일 (default: this month)
+  const F=PB.thw.F,hs=all.filter(h=>pbIn(F,h.date)),bar=`<div class="sec" style="padding:10px 12px">${pbBar('thw')}<span class="note">${pbLbl(F)} 수업 과제 ${hs.length}개</span></div>`;
+  if(!hs.length)return bar+`<div class="empty">${pbLbl(F)}에 수업한 과제가 없어요.</div>`;
   const cAvg=cid=>{const L=hs.filter(h=>h.cid===cid),R=L.flatMap(h=>studs().filter(s=>forHw(h,s)).map(s=>hwResZ(h,s.id)).filter(Boolean));const A=R.filter(r=>r.auto);return{n:L.length,done:avg(L.flatMap(hwDones)),rate:A.length?avg(A.map(r=>r.rate)):null}};
   const cids=[...new Set(hs.map(h=>h.cid).filter(c=>c&&S.classes[c]))];
   const top=cids.length?`<div class="sec"><h2>반별 평균 과제 완성도</h2><div class="kpis">${cids.map(c=>{const a=cAvg(c);return `<div class="kpi"><b>${pctTxt(a.done)}</b><span>${esc(cName(c))} 평균 완성도 · 과제 ${a.n}개${a.rate!=null?' · 정답률 '+pctTxt(a.rate):''}</span></div>`}).join('')}</div></div>`:'';
-  return top+`<div class="list">${hs.map(h=>{const ss=studs().filter(s=>forHw(h,s));const rs=ss.map(s=>hwRes(h,s.id)).filter(Boolean);const it=hasItems(h);
+  return bar+top+`<div class="list">${hs.map(h=>{const ss=studs().filter(s=>forHw(h,s));const rs=ss.map(s=>hwRes(h,s.id)).filter(Boolean);const it=hasItems(h);
    return `<div class="row"><div class="t"><b>${esc(h.title)}</b><small>${md(h.date)} 수업 · ${esc(cName(h.cid)||'전체')}${h.due?' · 마감 '+dueTxt(h.due):''}${it?' · '+h.items.length+'문항 자동채점':''} · ${it?'제출':'검사'} ${rs.length}/${ss.length}명 · <b>${esc(cName(h.cid)||'전체')} 평균 완성도 ${pctTxt(hwCAvg(h))}</b>${it?' · 평균 정답률 '+pctTxt(avg(ss.map(s=>hwResZ(h,s.id)?.rate||0))):''}</small>${h.desc?`<small style="display:block">${esc(h.desc)}</small>`:''}</div>
    <button class="btn ghost sm" data-items="hw" data-id="${h.id}">문항 설정</button>${it?`<button class="btn sm" data-hwst="${h.id}">제출 현황</button>`:`<button class="btn sm" data-rec="${h.id}">완성도·성취도</button>`}<button class="btn ghost sm" data-edhw="${h.id}">수정</button></div>`}).join('')}</div>`;
 }
@@ -1120,7 +1123,7 @@ function trendSvg(L){const W=320,H=150,l=30,r=14,t=16,b=26,pw=W-l-r,ph=H-t-b,n=L
    ${lab.map(i=>`<text x="${X(i)}" y="${H-8}" text-anchor="${n===1?'middle':i===0?'start':i===n-1?'end':'middle'}" font-size="10" fill="var(--mute)">${md(L[i].d)}</text>`).join('')}</svg>`}
 let trF={m:today().slice(0,7),f:'',t:''},trX={},trN=0;
 // month / date-range filter bar: picking a date only remembers it, the 확인 button applies it
-const PB={tr:{get F(){return trF},set F(v){trF=v},re:()=>trRe()},hw:{F:{m:today().slice(0,7),f:'',t:''},re:()=>render()},rp:{F:{m:today().slice(0,7),f:'',t:''},re:()=>render()},lec:{F:{m:today().slice(0,7),f:'',t:''},re:()=>render()}},pbP={};
+const PB={tr:{get F(){return trF},set F(v){trF=v},re:()=>trRe()},hw:{F:{m:today().slice(0,7),f:'',t:''},re:()=>render()},rp:{F:{m:today().slice(0,7),f:'',t:''},re:()=>render()},lec:{F:{m:today().slice(0,7),f:'',t:''},re:()=>render()},thw:{F:{m:today().slice(0,7),f:'',t:''},re:()=>render()}},pbP={};
 const pbIn=(F,d)=>F.f||F.t?(!F.f||(d||'')>=F.f)&&(!F.t||(d||'')<=F.t):F.m?(d||'').startsWith(F.m):true;
 const pbLbl=F=>{const [Y,M]=(F.m||today().slice(0,7)).split('-').map(Number);return F.f||F.t?`${F.f?md(F.f):'처음'} ~ ${F.t?md(F.t):'오늘'}`:F.m?`${Y}년 ${M}월`:'전체 기간'};
 function pbBar(ns){const F=PB[ns].F,[Y,M]=(F.m||today().slice(0,7)).split('-').map(Number),mv=n=>{const d=new Date(Y,M-1+n,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
