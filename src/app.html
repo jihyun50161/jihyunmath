@@ -1595,8 +1595,8 @@ async function parseHwpx(buf,mode){
   paras.forEach((p,k)=>{if(isA.has(k))return;const m=txt(p.el).replace(/\s+/g,' ').trim().match(/^#\s*\d{1,3}\s*[|｜]\s*(.*)$/);if(!m)return;
     let name=m[1].trim(),e=k;while(mode!=='end'&&e+1<paras.length&&!isA.has(e+1)&&e-k<2){const t=txt(paras[e+1].el).replace(/\s+/g,' ').trim();if(!t||t.length>30||/^#\s*\d/.test(t))break;name+=(name?' ':'')+t;e++}
     if(name)heads.push({s:k,e,name:name.slice(0,60)})});
-  // answer-key or solution pages ("빠른 정답", "정답 및 해설") are never part of a problem
-  const stops=[];paras.forEach((p,k)=>{if(isA.has(k))return;const t=txt(p.el).replace(/\s+/g,'');if(/^(빠른정답|빠른답|정답(및|과)?해설|정답과풀이|정답표|정답)$/.test(t))stops.push(k)});
+  // answer-key or solution pages ("빠른 정답", "정답 및 해설", or answer lines like "1) 정답 ④" after the problems) are never part of a problem
+  const stops=[];paras.forEach((p,k)=>{if(isA.has(k))return;const t=txt(p.el).replace(/\s+/g,'');if(/^(빠른정답|빠른답|정답(및|과)?해설|정답과풀이|정답표|정답)$/.test(t)||t.length<=40&&/^(\(?\d{1,3}[).]?)?정답[:：]?[①-⑤\d(]/.test(t))stops.push(k)});
   const typeAt=k=>{let n='';for(const h of heads){if(h.s<k)n=h.name;else break}return n};
   const probs=anchors.map((a,i)=>{
     let from=mode==='end'?(i?anchors[i-1].k+1:0):st[i], to=mode==='end'?a.k:(i+1<anchors.length?st[i+1]-1:paras.length-1);
