@@ -133,7 +133,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='068c4e2-1797762261'</script><script src="app.js?v=068c4e2-1797762261"></script>
+<script>window.APPV='f130983-1797762802'</script><script src="app.js?v=f130983-1797762802"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -1966,32 +1966,39 @@ const scHash=(sid,c)=>sha('jhm-att:'+sid+':'+String(c).trim());
 async function sha(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 /* ---------- random review test from textbooks ---------- */
 let RT=null;
-function rtPool(){const r=RT;return r.bids.flatMap(bid=>(S.books[bid]?.probs||[]).map((p,i)=>({bid,no:+(p.no||i+1),ans:p.ans,unit:p.unit||'',type:p.type||'',diff:p.diff||'',pv:p.pv||''})))
-  .filter(x=>x.ans&&(!r.a||x.no>=r.a)&&(!r.b||x.no<=r.b)&&(!r.us.length||r.us.includes(x.unit))&&(!r.ds.length||r.ds.includes(x.diff)))}
-function rtSheet(){const r=RT,bks=booksOf(['교재']),pool=rtPool(),units=[...new Set(r.bids.flatMap(b=>(S.books[b]?.probs||[]).map(p=>p.unit).filter(Boolean)))];
+function rtPool(noD){const r=RT;return r.bids.flatMap(bid=>(S.books[bid]?.probs||[]).map((p,i)=>({bid,no:+(p.no||i+1),ans:p.ans,unit:p.unit||'',type:p.type||'',diff:p.diff||'',pv:p.pv||''})))
+  .filter(x=>x.ans&&(!r.a||x.no>=r.a)&&(!r.b||x.no<=r.b)&&(!r.us.length||r.us.includes(x.unit))&&(noD||!r.ds.length||r.ds.includes(x.diff)))}
+const DORD=['최상','상','중상','중','중하','하','최하'];
+// per-difficulty counts: when any is filled, they replace 문항 수 and the 난이도 checkboxes
+const rtDnSum=(r,dfs)=>{const dn=rtDN(r);return dn.length?`합계 ${dn.reduce((a,[,n])=>a+n,0)}문항${dn.some(([d,n])=>n>(dfs.find(x=>x[0]===d)?.[1]||0))?' · <span style="color:var(--bad)">문항이 모자란 난이도가 있어요</span>':''}`:''};
+const rtDN=r=>Object.entries(r.dn||{}).filter(([d,n])=>n>0),rtDiffs=p=>{const m={};p.forEach(x=>{const d=x.diff||'';m[d]=(m[d]||0)+1});return Object.entries(m).sort((a,b)=>{const i=DORD.indexOf(a[0]),j=DORD.indexOf(b[0]);return (i<0?99:i)-(j<0?99:j)})};
+function rtSheet(){const r=RT,bks=booksOf(['교재']),dn=rtDN(r),all=rtPool(1),dfs=rtDiffs(all),pool=dn.length?all:rtPool(),units=[...new Set(r.bids.flatMap(b=>(S.books[b]?.probs||[]).map(p=>p.unit).filter(Boolean)))];
   openSheet(`<h2 style="margin:0 0 8px">${r.re?'교재에서 랜덤 재시험':'교재에서 랜덤 복습테스트'}</h2>${r.re?`<p class="note" style="margin:0 0 8px"><b>${esc(S.tests[r.re.tid]?.title||'')}</b> 재시험 · ${esc(r.re.sids.map(i=>S.students[i]?.name).filter(Boolean).join(', '))}${r.re.due?' · 기한 '+esc(kDT(r.re.due)):''}</p>`:''}
    <div class="f"><div class="bar" style="gap:8px;margin:0"><label style="flex:1 1 140px">반<select id="rtC">${clsList().map(c=>`<option value="${c.id}" ${c.id===r.cid?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label><label style="flex:0 0 auto">날짜<input type="date" id="rtD" value="${esc(r.date)}"></label><label style="flex:0 0 auto">문항 수<input type="number" id="rtN" min="1" value="${r.n}" style="width:80px"></label></div>
    <label>테스트 이름<input id="rtT" value="${esc(r.title)}"></label>
    <p class="note" style="margin:4px 0 0">교재 고르기 (여러 권 가능 · 정답이 있는 문항만 뽑아요)</p><div class="pills">${bks.map(b=>`<button type="button" class="pill ${r.bids.includes(b.id)?'on':''}" data-rtb="${b.id}">${gsTag(b.gs)}${esc(b.name)} <span class="note">${(b.probs||[]).length}</span></button>`).join('')||'<span class="note">올린 교재가 없어요</span>'}</div>
    <div class="bar" style="gap:8px;margin:0;align-items:end"><label style="flex:0 0 auto">문항 번호 범위<span style="display:flex;gap:4px;align-items:center"><input type="number" id="rtA" min="1" value="${r.a||''}" placeholder="처음" style="width:80px">~<input type="number" id="rtB" min="1" value="${r.b||''}" placeholder="끝" style="width:80px"></span></label>
     <span style="display:flex;gap:6px;align-items:center">난이도 ${['상','중','하'].map(d=>`<label style="display:inline-flex;gap:3px;align-items:center"><input type="checkbox" data-rtd="${d}" ${r.ds.includes(d)?'checked':''} style="width:auto">${d}</label>`).join('')}</span></div>
+   ${dfs.length?`<div style="border:1px solid var(--line);border-radius:10px;padding:8px 10px"><b style="font-size:13px">난이도별 문항 수</b> <span class="note">칸을 채우면 위의 문항 수와 난이도 체크 대신 이 수만큼 뽑아요</span><div class="bar" style="gap:10px;margin:6px 0 0">${dfs.map(([d,n])=>`<label style="display:flex;align-items:center;gap:4px;font-size:13px;flex:0 0 auto">${d?esc(d):'난이도 없음'} <span class="note">(${n})</span><input type="number" min="0" max="${n}" inputmode="numeric" data-rtdn="${esc(d)}" value="${r.dn?.[d]||''}" placeholder="0" style="width:64px;min-height:34px"></label>`).join('')}</div><p class="note" id="rtDnSum" style="margin:6px 0 0">${rtDnSum(r,dfs)}</p></div>`:''}
    ${units.length?`<p class="note" style="margin:4px 0 0">단원 (고르지 않으면 전체)</p><div class="pills">${units.map(u=>`<button type="button" class="pill ${r.us.includes(u)?'on':''}" data-rtu="${esc(u)}">${esc(u)}</button>`).join('')}</div>`:''}
-   <p style="margin:6px 0 0"><b>뽑을 수 있는 문항 ${pool.length}개</b>${pool.length<r.n?` <span class="tag no">${r.n}문항보다 적어요</span>`:''}</p>
+   <p style="margin:6px 0 0"><b>뽑을 수 있는 문항 ${pool.length}개</b>${!dn.length&&pool.length<r.n?` <span class="tag no">${r.n}문항보다 적어요</span>`:''}</p>
    <div class="bar" style="margin:0"><button type="button" class="btn ghost" id="rtPick">${r.pick?'다시 뽑기':'뽑기'}</button></div>
    ${r.pick?`<div class="scroll"><table><thead><tr><th>번호</th><th>교재</th><th>교재 번호</th><th>단원</th><th>난이도</th><th>정답</th></tr></thead><tbody>${r.pick.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(S.books[x.bid]?.name||'')}</td><td>${x.no}번</td><td>${esc(x.unit)}</td><td>${esc(x.diff)}</td><td>${esc(x.ans)}</td></tr>`).join('')}</tbody></table></div>
    <div class="bar" style="margin:0"><button type="button" class="btn" id="rtSave">이 문항으로 테스트 만들기</button>${r.pick.every(x=>S.books[x.bid]?.asset)?'<button type="button" class="btn ghost" id="rtFile">시험지 한글 파일 받기</button>':''}</div>`:''}
    <div class="bar" style="margin:0"><button type="button" class="btn ghost" data-close>닫기</button></div></div>`)}
-function rtRead(){const r=RT;r.cid=$('#rtC')?.value||r.cid;r.date=$('#rtD')?.value||r.date;r.n=Math.max(1,+($('#rtN')?.value)||10);r.title=$('#rtT')?.value??r.title;r.a=+($('#rtA')?.value)||0;r.b=+($('#rtB')?.value)||0;r.ds=[...document.querySelectorAll('[data-rtd]:checked')].map(i=>i.dataset.rtd)}
+function rtRead(){const r=RT;r.cid=$('#rtC')?.value||r.cid;r.date=$('#rtD')?.value||r.date;r.n=Math.max(1,+($('#rtN')?.value)||10);r.title=$('#rtT')?.value??r.title;r.a=+($('#rtA')?.value)||0;r.b=+($('#rtB')?.value)||0;r.ds=[...document.querySelectorAll('[data-rtd]:checked')].map(i=>i.dataset.rtd);const q=[...document.querySelectorAll('#box [data-rtdn]')];if(q.length){r.dn={};q.forEach(i=>{const v=Math.max(0,Math.floor(+i.value||0));if(v)r.dn[i.dataset.rtdn]=v})}}
 const rtTitle=r=>`${(r.date||today()).replace(/-/g,'').slice(2)} ${cName(r.cid)} 복습테스트`;
 document.addEventListener('change',e=>{if(!RT||!e.target.closest?.('#box'))return;const id=e.target.id;if(['rtC','rtD','rtN','rtA','rtB'].includes(id)||e.target.dataset.rtd){const auto=RT.title===rtTitle(RT);rtRead();if(auto)RT.title=rtTitle(RT);if(id!=='rtN'&&id!=='rtC'&&id!=='rtD')RT.pick=null;rtSheet()}},true);
+document.addEventListener('input',e=>{if(!RT||e.target.dataset?.rtdn==null||!e.target.closest('#box'))return;rtRead();RT.pick=null;const el=$('#rtDnSum');if(el)el.innerHTML=rtDnSum(RT,rtDiffs(rtPool(1)))},true);
 document.addEventListener('click',async e=>{const b=e.target.closest('#rndTest,[data-rtb],[data-rtu],#rtPick,#rtSave,#rtFile');if(!b||!teacher())return;e.stopPropagation();
-  if(b.id==='rndTest'){const c0=cls&&S.classes[cls]?cls:clsList()[0]?.id||'',o=RT||{};RT={re:null,cid:c0,date:today(),n:o.n||10,bids:(o.bids||[]).filter(k=>S.books[k]),us:o.us||[],ds:o.ds||[],a:o.a||0,b:o.b||0,pick:null};RT.title=rtTitle(RT);rtSheet();return}
+  if(b.id==='rndTest'){const c0=cls&&S.classes[cls]?cls:clsList()[0]?.id||'',o=RT||{};RT={re:null,cid:c0,date:today(),n:o.n||10,bids:(o.bids||[]).filter(k=>S.books[k]),us:o.us||[],ds:o.ds||[],dn:o.dn||{},a:o.a||0,b:o.b||0,pick:null};RT.title=rtTitle(RT);rtSheet();return}
   rtRead();
   if(b.dataset.rtb){const k=b.dataset.rtb;RT.bids=RT.bids.includes(k)?RT.bids.filter(x=>x!==k):[...RT.bids,k];RT.us=[];RT.pick=null;rtSheet();return}
   if(b.dataset.rtu!=null){const u=b.dataset.rtu;RT.us=RT.us.includes(u)?RT.us.filter(x=>x!==u):[...RT.us,u];RT.pick=null;rtSheet();return}
-  if(b.id==='rtPick'){const pool=rtPool();if(!pool.length){toast('뽑을 문항이 없어요. 교재와 범위를 확인해 주세요');return}
+  if(b.id==='rtPick'){const dn=rtDN(RT),pool=dn.length?rtPool(1):rtPool();if(!pool.length){toast('뽑을 문항이 없어요. 교재와 범위를 확인해 주세요');return}
     for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}
-    RT.pick=pool.slice(0,RT.n).sort((x,y)=>RT.bids.indexOf(x.bid)-RT.bids.indexOf(y.bid)||x.no-y.no);rtSheet();return}
+    const short=dn.filter(([d,n])=>pool.filter(x=>(x.diff||'')===d).length<n);if(short.length)toast(`${short.map(([d])=>d||'난이도 없음').join(', ')} 문항이 모자라서 있는 만큼만 뽑았어요`);
+    RT.pick=(dn.length?dn.flatMap(([d,n])=>pool.filter(x=>(x.diff||'')===d).slice(0,n)):pool.slice(0,RT.n)).sort((x,y)=>RT.bids.indexOf(x.bid)-RT.bids.indexOf(y.bid)||x.no-y.no);rtSheet();return}
   if(b.id==='rtSave'){if(!RT.cid){toast('반을 골라 주세요');return}const t={kind:RT.re?'재시험':'복습테스트',...(RT.re?{rt:RT.re.tid,sids:RT.re.sids,due:RT.re.due||''}:{}),title:(RT.title||rtTitle(RT)).trim(),date:RT.date,cid:RT.cid,gs:S.books[RT.pick[0].bid]?.gs||S.tests[RT.re?.tid]?.gs||'',rnd:1,items:RT.pick.map(x=>({ans:plainAns(x.ans),pts:10,bid:x.bid,no:x.no,unit:x.unit,type:x.type,diff:x.diff}))};
     const same=new Set(Object.values(S.tests).map(x=>x.title));if(same.has(t.title)){let k=2;while(same.has(`${t.title} (${k})`))k++;t.title=`${t.title} (${k})`}
     b.disabled=true;if(await save('tests/'+uid(),t)){RT.pick=null;closeSheet();if(cls!=='all'&&cls!==t.cid&&S.classes[t.cid])cls=t.cid;render();toast(`'${t.title}' ${t.items.length}문항을 만들었어요. 목록에서 확인하세요`);RT.re=null}else b.disabled=false;return}
