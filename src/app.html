@@ -642,7 +642,7 @@ function itemSheet(col,id){
   const units=[...new Set(allIt.map(i=>i.unit).filter(Boolean))],types=[...new Set(allIt.map(i=>i.type).filter(Boolean))];
   const draw=()=>{$('#itRows').innerHTML=rows.map((r,i)=>`<tr><td>${esc(r.no||i+1)}${r.pv?`<div class="note" style="max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.pv)}</div>`:''}</td><td><input data-i="${i}" data-f="ans" value="${esc(r.ans)}" style="width:60px"></td><td><select data-i="${i}" data-f="diff" style="width:64px;padding-left:6px;padding-right:2px">${['','상','중','하'].map(d=>`<option value="${d}" ${r.diff===d?'selected':''}>${d||'-'}</option>`).join('')}</select></td><td><input data-i="${i}" data-f="unit" list="uList" value="${esc(r.unit)}" style="width:100%;min-width:120px"></td><td><input data-i="${i}" data-f="type" list="tList" value="${esc(r.type)}" style="width:100%;min-width:110px"></td><td><input data-i="${i}" data-f="pts" type="number" step="any" value="${esc(r.pts??'')}" style="width:70px" placeholder="${defP}"></td></tr>`).join('')};
   openSheet(`<form class="f" id="itf"><h2 style="margin:0">${esc(o.title||o.name)} 문항 ${col==='books'?'정보':'설정'}</h2>${col==='tests'&&booksOf(['복습테스트','주간테스트']).length?`<div class="bar"><select id="itBook" style="width:auto">${booksOf(['복습테스트','주간테스트']).map(b=>`<option value="${b.id}">${esc(b.kind)} · ${esc(b.name)} (${(b.probs||[]).length}문항)</option>`).join('')}</select><button type="button" class="btn ghost sm" id="itImport">올린 시험지에서 문항 가져오기</button></div>`:''}
-   ${col==='books'&&o.asset?'<div class="bar"><button type="button" class="btn ghost sm" id="itRe">원본 파일로 다시 나누기</button><span class="note" id="itReMsg">문제 나누기·미리보기·미주 정답을 원본에서 다시 읽어요. 단원·유형·난이도는 그대로 둬요.</span></div>':''}
+   ${col==='books'&&o.asset?'<div class="bar"><button type="button" class="btn ghost sm" id="itRe">원본 파일로 다시 나누기</button><span class="note" id="itReMsg">문제 나누기·미리보기·미주 정답을 원본에서 다시 읽어요. 교재에 "#01 | 유형명" 같은 유형 제목이 있으면 유형도 채워요. 단원·난이도는 그대로 둬요.</span></div>':''}
    <div class="bar"><label style="flex:0 0 auto">문항 수<input id="itN" type="number" min="0" value="${rows.length}" style="width:100px"></label><button type="button" class="btn ghost sm" id="itApply" style="align-self:end">적용</button></div>
    <details open style="border:1px solid var(--line);border-radius:10px;padding:8px 10px"><summary><b>빠른 정답 붙여넣기</b> <span class="note">미주 정답이 잘못 읽혔을 때</span></summary><p class="note">교재의 빠른 정답을 그대로 복사해 붙여넣으세요. "1 ③ 2 ⑤", "1) 3 2) 12", 번호 줄과 정답 줄로 된 표, 정답만 순서대로 적은 것 모두 읽어요. 첫 줄에 "1번~645번"처럼 범위를 적고 그 아래에 한 줄에 하나씩 정답을 붙여넣어도 돼요. 단원·유형·배점은 그대로 두고 정답만 바꿔요.</p><textarea id="qkPaste" rows="4" placeholder="예: 1 ③ 2 ⑤ 3 12 4 ②"></textarea><div class="bar"><button type="button" class="btn ghost sm" id="qkGo">정답 바꾸기</button><span class="note" id="qkMsg"></span></div></details>
    <details open style="border:1px solid var(--line);border-radius:10px;padding:8px 10px"><summary><b>범위로 한꺼번에 설정</b> <span class="note">문항 번호 범위를 정해 단원·유형·난이도를 한 번에 넣어요</span></summary>
@@ -659,7 +659,7 @@ function itemSheet(col,id){
   document.getElementById('itImport')?.addEventListener('click',()=>{const bid=$('#itBook').value,b=S.books[bid];rows=(b.probs||[]).map((p,i)=>({ans:p.ans,unit:p.unit,type:p.type,diff:p.diff,pts:'',pv:p.pv,bid,no:i+1}));$('#itN').value=rows.length;draw();toast(rows.length+'문항을 가져왔어요')});
   $('#itApply').addEventListener('click',()=>{const n=Math.max(0,Math.floor(+$('#itN').value||0));while(rows.length<n){const p=rows[rows.length-1]||{};rows.push({ans:'',unit:p.unit||'',type:'',diff:'중',pts:p.pts||''})}rows.length=n;draw()});
   document.getElementById('itRe')?.addEventListener('click',async()=>{const m=$('#itReMsg');m.textContent='원본을 읽는 중…';try{const raw=await FB.bytes(o.asset);const{probs}=await parseHwpx(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength),o.mode||'start');
-    rows=probs.map((p,i)=>({...p,unit:rows[i]?.unit||'',type:rows[i]?.type||'',diff:rows[i]?.diff||'',pts:rows[i]?.pts||'',ans:p.ans||rows[i]?.ans||''}));$('#itN').value=rows.length;draw();m.textContent=`${rows.length}문항으로 다시 나눴어요 · 정답 읽음 ${rows.filter(r=>r.ans).length}개 · 저장을 눌러야 반영돼요`}catch(e){m.textContent='읽지 못했어요: '+(e.message||e)}});
+    rows=probs.map((p,i)=>({...p,unit:rows[i]?.unit||'',type:p.type||rows[i]?.type||'',diff:rows[i]?.diff||'',pts:rows[i]?.pts||'',ans:p.ans||rows[i]?.ans||''}));$('#itN').value=rows.length;draw();m.textContent=`${rows.length}문항으로 다시 나눴어요 · 정답 읽음 ${rows.filter(r=>r.ans).length}개 · 저장을 눌러야 반영돼요`}catch(e){m.textContent='읽지 못했어요: '+(e.message||e)}});
   $('#qkGo').addEventListener('click',()=>{const m=parseQuick($('#qkPaste').value),ks=Object.keys(m).map(Number).filter(n=>n>0).sort((a,b)=>a-b);if(!ks.length){$('#qkMsg').textContent='정답을 찾지 못했어요';return}
     const pos=n=>{const j=rows.findIndex(r=>+r.no===n);return j>=0?j:n-1};let ch=0,add=0;
     ks.forEach(n=>{const j=pos(n);while(rows.length<=j){const p=rows[rows.length-1]||{};rows.push({ans:'',unit:p.unit||'',type:'',diff:'중',pts:p.pts||'',no:rows.length+1});add++}if(String(rows[j].ans||'')!==m[n]){rows[j].ans=m[n];ch++}});
@@ -1585,12 +1585,20 @@ async function parseHwpx(buf,mode){
   // in "start" mode, empty or picture-only paragraphs right before a problem (number badges, spacing) belong to that problem
   const blank=p=>!txt(p.el).trim()&&![...p.el.getElementsByTagName('*')].some(e=>['tbl','equation','rect','container'].includes(ln(e)));
   const st=anchors.map((a,i)=>{let f=a.k;if(mode!=='end'){const lo=i?anchors[i-1].k+1:0;let n=0;while(f>lo&&n<3&&blank(paras[f-1])&&paras[f-1].si===paras[a.k].si){f--;n++}}return f});
+  // type headings such as "#01 | 다항식의 계산" (a long title may wrap onto the next line) name the type of the problems below them
+  const isA=new Set(anchors.map(a=>a.k)),heads=[];
+  paras.forEach((p,k)=>{if(isA.has(k))return;const m=txt(p.el).replace(/\s+/g,' ').trim().match(/^#\s*\d{1,3}\s*[|｜]\s*(.*)$/);if(!m)return;
+    let name=m[1].trim(),e=k;while(mode!=='end'&&e+1<paras.length&&!isA.has(e+1)&&e-k<2){const t=txt(paras[e+1].el).replace(/\s+/g,' ').trim();if(!t||t.length>30||/^#\s*\d/.test(t))break;name+=(name?' ':'')+t;e++}
+    if(name)heads.push({s:k,e,name:name.slice(0,60)})});
+  const typeAt=k=>{let n='';for(const h of heads){if(h.s<k)n=h.name;else break}return n};
   const probs=anchors.map((a,i)=>{
-    const from=mode==='end'?(i?anchors[i-1].k+1:0):st[i], to=mode==='end'?a.k:(i+1<anchors.length?st[i+1]-1:paras.length-1);
+    let from=mode==='end'?(i?anchors[i-1].k+1:0):st[i], to=mode==='end'?a.k:(i+1<anchors.length?st[i+1]-1:paras.length-1);
+    // keep the heading out of the problem itself
+    heads.forEach(h=>{if(mode==='end'){if(h.s>=from&&h.e<a.k)from=Math.max(from,h.e+1)}else if(h.s>a.k&&h.s<=to)to=Math.min(to,h.s-1)});
     const note=a.en.map(txtEq).join(' ').replace(/\s+/g,' ').trim();
     const body=paras.slice(from,to+1).map(p=>{const c=p.el.cloneNode(true);[...c.getElementsByTagName('*')].filter(e=>ln(e)==='endNote').forEach(e=>e.remove());return txtEq(c)}).join(' ').replace(/\s+/g,' ').trim();
     const ans=ansFrom(note);
-    return{ans,unit:'',type:'',diff:'',pts:1,pv:body.slice(0,60),note:note.slice(0,140),seg:[paras[from].si,paras[from].pi,paras[to].si,paras[to].pi]};
+    return{ans,unit:'',type:typeAt(a.k),diff:'',pts:1,pv:body.slice(0,60),note:note.slice(0,140),seg:[paras[from].si,paras[from].pi,paras[to].si,paras[to].pi]};
   });
   return{probs,secs:secs.length};
 }
