@@ -133,7 +133,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='740950f-1797763537'</script><script src="app.js?v=740950f-1797763537"></script>
+<script>window.APPV='4e75ebd-1797763763'</script><script src="app.js?v=4e75ebd-1797763763"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -777,7 +777,7 @@ function itemSheet(col,id){
     let n=0;rows.forEach((r,i)=>{const no=+(r.no||i+1);if(no>=a&&no<=b){if(u)r.unit=u;if(t)r.type=t;if(d)r.diff=d;n++}});draw();
     $('#bkMsg').textContent=n?`${a}~${b}번 ${n}문항에 ${[u&&'단원 '+u,t&&'유형 '+t,d&&'난이도 '+d].filter(Boolean).join(', ')}을(를) 넣었어요 · 저장을 눌러야 반영돼요`:'그 범위에 해당하는 문항이 없어요'});
   $('#itPasteGo').addEventListener('click',()=>{const ls=$('#itPaste').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);rows=ls.map(l=>{const c=l.split(/\t|,/).map(x=>x.trim());return{ans:c[0]||'',unit:c[1]||'',type:c[2]||'',diff:c[3]||'',pts:c[4]||''}});$('#itN').value=rows.length;draw()});
-  $('#itf').addEventListener('submit',async e=>{e.preventDefault();const items=rows.map(r=>({...(col==='books'?{pv:r.pv||'',note:r.note||'',seg:r.seg}:{}),...(r.bid?{bid:r.bid,no:+r.no||0}:{}),ans:plainAns(r.ans),unit:String(r.unit??'').trim(),type:String(r.type??'').trim(),diff:r.diff||'',pts:+r.pts||defP}));
+  $('#itf').addEventListener('submit',async e=>{e.preventDefault();const items=rows.map(r=>({...(col==='books'?{pv:r.pv||'',note:r.note||'',seg:r.seg,...(r.m?{m:r.m}:{})}:{}),...(r.bid?{bid:r.bid,no:+r.no||0}:{}),ans:plainAns(r.ans),unit:String(r.unit??'').trim(),type:String(r.type??'').trim(),diff:r.diff||'',pts:+r.pts||defP}));
     if(await save(col+'/'+id,{...S[col][id],[KEY]:items})){closeSheet();toast(items.length+'문항을 저장했어요');syncBook(col,id,items)}});
 }
 function wrongTable(h,answers,isTest,fix,qs){qs=qs||[];
@@ -976,6 +976,7 @@ function vTLib(){vMedia();
   const ss=studs().filter(s=>!cls||cls==='all'||inC(s,cls));if(tlSid&&!ss.some(s=>s.id===tlSid))tlSid='';const st=tlSid&&ss.find(s=>s.id===tlSid);
   return `<div class="sec"><h2>학생별 개별 오답노트 만들기</h2><div class="bar" style="gap:8px;margin:0 0 8px"><span class="note">위에서 반을 고르고 학생을 선택하세요</span><select id="tlSid" data-srch="1" style="width:auto"><option value="">학생 선택</option>${ss.map(s=>`<option value="${s.id}" ${s.id===tlSid?'selected':''}>${esc(s.name)}${cls&&cls!=='all'?'':' ('+esc(s.cids.map(cName).join(', '))+')'}</option>`).join('')}</select></div>${st?pickHtml(st):''}</div>
    <h2>자료실</h2>${vMedia.fsec('file')}`}
+document.addEventListener('click',async e=>{const b=e.target.closest('#anaAll');if(!b||!teacher())return;e.stopPropagation();b.disabled=true;const say=t=>{anaTxt=t;const x=$('#anaMsg');if(x)x.textContent=t};try{const{nb,nt}=await anaAll(say);say(`끝났어요 · 파일 ${nb}개, 테스트·과제 ${nt}개를 채웠어요`);toast('유형·난이도 분석을 마쳤어요')}catch(er){say('멈췄어요: '+(er.message||er))}const bb=$('#anaAll');if(bb)bb.disabled=false},true);
 document.addEventListener('change',e=>{if(e.target.id!=='tlSid')return;tlSid=e.target.value;e.target.blur();render()},true);
 function lecTeacher(){return lecView(null);const A=lecs();if(!A.length)return '<div class="empty">아직 강의 영상이 없어요. 위의 "+ 강의 영상 추가"로 유튜브 링크를 올려 주세요.</div>';const{bar,L}=lecFilter(A);
   return bar+(L.length?'':'<p class="note">조건에 맞는 강의가 없어요.</p>')+LCAT.map(c=>{const ms=L.filter(m=>(m.cat||'정규')===c);if(!ms.length)return '';return `<div class="sec"><h2>${c} 강의 <span class="note">${ms.length}개</span></h2><div class="list">${ms.map(m=>{const who=lecWho(m),seen=who.filter(st=>isSeen(st.id,m)),not=who.filter(st=>!isSeen(st.id,m));
@@ -1714,8 +1715,10 @@ async function parseHwpx(buf,mode){
     heads.forEach(h=>{if(mode==='end'){if(h.s>=from&&h.e<a.k)from=Math.max(from,h.e+1)}else if(h.s>a.k&&h.s<=to)to=Math.min(to,h.s-1)});
     const note=a.en.map(txtEq).join(' ').replace(/\s+/g,' ').trim();
     const body=paras.slice(from,to+1).map(p=>{const c=p.el.cloneNode(true);[...c.getElementsByTagName('*')].filter(e=>ln(e)==='endNote').forEach(e=>e.remove());return txtEq(c)}).join(' ').replace(/\s+/g,' ').trim();
-    const ans=ansFrom(note);
-    return{ans,unit:'',type:typeAt(a.k),diff:'',pts:1,pv:body.slice(0,60),note:note.slice(0,140),seg:[paras[from].si,paras[from].pi,paras[to].si,paras[to].pi]};
+    const ans=ansFrom(note),cnt=(L,nm)=>L.reduce((c,e)=>c+[...e.getElementsByTagName('*')].filter(x=>ln(x)===nm).length,0),bp=paras.slice(from,to+1).map(p=>p.el);
+    // size of the problem and of its solution (in the endnote): used to estimate difficulty
+    const m={b:body.length,n:note.length,e:cnt(bp,'equation'),g:cnt(bp,'pic')};
+    return{ans,unit:'',type:typeAt(a.k),diff:'',m,pts:1,pv:body.slice(0,60),note:note.slice(0,140),seg:[paras[from].si,paras[from].pi,paras[to].si,paras[to].pi]};
   });
   return{probs,secs:secs.length};
 }
@@ -1735,7 +1738,8 @@ const plusBtn=(k,f)=>`<button type="button" class="btn sm" data-bplus="${k}" ${f
 function vFiles(){
   const bs=booksOf();
   if(!fvK||!BKINDS.includes(fvK))return `<div class="list">${BKINDS.map(k=>{const L=bs.filter(b=>b.kind===k),F=bfList(k);return `<div class="row"><button type="button" data-fvk="${k}" style="all:unset;cursor:pointer;flex:1;min-width:0"><b style="font-size:17px">${k}</b><br><small class="note">폴더 ${F.length}개 · 파일 ${L.length}개</small></button>${plusBtn(k)}<button type="button" class="btn ghost sm" data-fvk="${k}">열기 ›</button></div>`}).join('')}</div>
-   <p class="note">＋를 누르면 폴더를 고르거나 새로 만든 뒤 한글(HWPX) 파일을 올려요. 종류를 누르면 폴더별 파일 목록이 나와요.</p>`;
+   <p class="note">＋를 누르면 폴더를 고르거나 새로 만든 뒤 한글(HWPX) 파일을 올려요. 종류를 누르면 폴더별 파일 목록이 나와요.</p>
+   <div class="sec"><h2>유형·난이도 자동 분석</h2><p class="note" style="margin:0 0 8px">올린 모든 교재와 시험지를 원본에서 다시 읽어 비어 있는 유형(#01 | 유형명 제목)과 난이도를 채우고, 그 파일로 만든 테스트·과제 문항에도 넣어요. 이미 넣은 값은 바꾸지 않아요. 난이도는 풀이(미주) 길이, 문제 길이, 수식·그림 수로 추정해요.</p><button type="button" class="btn sm" id="anaAll">모든 교재·테스트 분석하기</button> <span class="note" id="anaMsg">${esc(anaTxt)}</span></div>`;
   const k=fvK,L=bs.filter(b=>b.kind===k),F=bfList(k),loose=L.filter(b=>!b.bf||!S.bfold[b.bf]);
   [...bkSel].forEach(id=>{if(!S.books[id]||S.books[id].kind!==k)bkSel.delete(id)});
   return `<div class="bar"><button type="button" class="btn ghost sm" data-fvk="">← 문제 파일</button><h2 class="grow" style="margin:0">${k}</h2>${plusBtn(k)}</div>
@@ -1810,6 +1814,22 @@ async function syncBook(col,id,items){
   if(col==='books'){for(const c of ['hw','tests'])for(const [oid,o] of Object.entries(S[c])){if(!hasItems(o)||!o.items.some(it=>it.bid===id))continue;const ni=o.items.map(it=>it.bid===id&&items[it.no-1]?{...it,...pick(items[it.no-1])}:it);if(JSON.stringify(ni)!==JSON.stringify(o.items))await save(c+'/'+oid,{...o,items:ni})}}
   else{const by={};items.forEach(it=>{if(it.bid&&S.books[it.bid])(by[it.bid]=by[it.bid]||[]).push(it)});for(const [bid,L] of Object.entries(by)){const P=(S.books[bid].probs||[]).map(p=>({...p}));L.forEach(it=>{if(P[it.no-1])Object.assign(P[it.no-1],pick(it))});await save('books/'+bid,{...S.books[bid],probs:P})}}
 }
+// estimated difficulty: a longer solution, a longer problem and more formulas mean harder; compared with every textbook problem analysed so far
+function autoDiff(probs,force){const ref=Object.values(S.books).filter(b=>b.kind==='교재').flatMap(b=>(b.probs||[]).map(p=>p.m).filter(Boolean)).concat(probs.map(p=>p.m).filter(Boolean));if(ref.length<5)return probs;
+  const col=k=>ref.map(m=>m[k]||0).sort((a,b)=>a-b),C={b:col('b'),n:col('n'),e:col('e'),g:col('g')};
+  const pr=(k,v)=>{const A=C[k];let lo=0,hi=0;for(const x of A){if(x<v)lo++;else if(x===v)hi++}return (lo+hi/2)/A.length};
+  return probs.map(p=>{if(!p.m||(p.diff&&!force))return p;const sc=.45*pr('n',p.m.n)+.25*pr('b',p.m.b)+.2*pr('e',p.m.e)+.1*pr('g',p.m.g);return{...p,diff:sc>=.67?'상':sc<.33?'하':'중',ad:1}})}
+// one pass over every uploaded file: re-read the original for 유형 headings and sizes, fill empty 유형·난이도, then copy them into tests and homework made from those files
+let anaTxt='';
+async function anaAll(say){let nb=0,nt=0;const books=Object.entries(S.books).filter(([,b])=>b.asset).sort(([,a],[,b])=>(a.kind==='교재'?0:1)-(b.kind==='교재'?0:1));
+  for(let i=0;i<books.length;i++){const[bid,bk]=books[i];say(`${i+1}/${books.length} ${bk.name} 읽는 중…`);
+    try{const raw=await FB.bytes(bk.asset),{probs}=await parseHwpx(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength),bk.mode||'start');const old=bk.probs||[];if(probs.length!==old.length)continue;
+      let P=old.map((p,j)=>({...p,m:probs[j].m,seg:probs[j].seg,type:p.type||probs[j].type||''}));
+      if(bk.kind!=='교재')P=srcMatch(P,'*').probs.map(({src,...x})=>x);
+      P=autoDiff(P);if(JSON.stringify(P)!==JSON.stringify(old)){S.books[bid]={...bk,probs:P};if(await save('books/'+bid,{...bk,probs:P}))nb++}}catch(e){}}
+  say('테스트·과제에 넣는 중…');const ws=[];
+  for(const c of ['tests','hw'])for(const[id,o]of Object.entries(S[c])){if(!hasItems(o))continue;let ch=0;const it=o.items.map(x=>{const P=x.bid&&S.books[x.bid]?.probs?.[(+x.no||0)-1];if(!P)return x;const y={...x,unit:x.unit||P.unit||'',type:x.type||P.type||'',diff:x.diff||P.diff||''};if(y.unit!==x.unit||y.type!==x.type||y.diff!==x.diff)ch=1;return y});if(ch){ws.push([c+'/'+id,{...o,items:it}]);nt++}}
+  for(let i=0;i<ws.length;i+=200)await saveMany(ws.slice(i,i+200));return{nb,nt}}
 // review tests copy textbook problems as they are: find each problem in the textbooks by its text and take its 단원·유형·난이도
 const pvKey=t=>String(t||'').replace(/\s+/g,'').replace(/^[\d.)\]번]+/,'');
 const bigr=t=>{const m=new Map();for(let i=0;i<t.length-1;i++){const g=t.slice(i,i+2);m.set(g,(m.get(g)||0)+1)}return m};
@@ -1824,7 +1844,7 @@ const srcSel=(nm='src')=>`<label>유형·난이도 가져올 교재<select name=
 async function doUpload(file,kind,name,mode,bf,gs,src){
   if(!file||!file.size)throw new Error('파일을 골라 주세요');
   if(file.size>30*1024*1024)throw new Error('30MB 이하 파일만 올릴 수 있어요');
-  const buf=await file.arrayBuffer(),r0=await parseHwpx(buf,mode),{probs,hit}=kind!=='교재'&&src?srcMatch(r0.probs,src):{probs:r0.probs,hit:0};
+  const buf=await file.arrayBuffer(),r0=await parseHwpx(buf,mode),r1=kind!=='교재'&&src?srcMatch(r0.probs,src):{probs:r0.probs,hit:0},hit=r1.hit,probs=autoDiff(r1.probs);
   const as=await claude.use('assets');if(!as)throw new Error('이 화면에서는 파일을 올릴 수 없어요');
   const a=await as.upload(new Blob([buf],{type:'application/hwp+zip'}));
   const bid=uid();if(!await save('books/'+bid,{kind,name,mode,file:file.name,asset:a.id,probs,bf:bf||'',gs:gs||'',at:today()+'T'+nowHMS()}))throw new Error('저장하지 못했어요');
