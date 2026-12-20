@@ -49,7 +49,7 @@ const kTime=t=>{if(!t)return'';const[h,m,s]=t.split(':');return (+h)+'시'+m+'�
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const okUrl=u=>/^https:\/\//.test(u||'');
 const ACH=['상','중','하'];
-const COLS=['classes','students','pw','codes','checkins','att','tests','hw','hwsub','media','checks','config','school','qna','folders','vreq','notes','notices','watch','books','bfold','plan','tsub','lfold'];
+const COLS=['classes','students','pw','codes','checkins','att','tests','hw','hwsub','media','checks','config','school','qna','folders','vreq','notes','notices','watch','books','bfold','plan','tsub','lfold','sup'];
 const S={};COLS.forEach(k=>S[k]={});S.priv={};S.cons={};const RAW={students:{}};window.__S=()=>S;
 const live={};
 let db=null,canEdit=false,mode='loading',tab='home',cls='',attDate=today(),me=null,role=null,lgRole='student',pending=false;
@@ -83,7 +83,9 @@ const sign=()=>cfg().sign||'';
 const lateMin=()=>+(cfg().late??5);
 const missMin=()=>+(cfg().miss??10);
 const clsList=()=>Object.entries(S.classes).map(([id,c])=>({id,...c})).sort((a,b)=>(a.order??99)-(b.order??99)||(a.name||'').localeCompare(b.name||''));
-const cName=id=>id==='clinic'?'클리닉':(S.classes[id]?.name||'');
+const cName=id=>id==='clinic'?'클리닉':id==='sup'?'보충':(S.classes[id]?.name||'');const xSess=c=>c==='clinic'||c==='sup';
+const supOf=(sid,date)=>Object.values(S.sup||{}).filter(x=>x.date===date&&(x.sids||[]).includes(sid)&&/^\d{1,2}:\d{2}$/.test(x.start||'')).sort((a,b)=>(a.start||'').localeCompare(b.start||''))[0];
+const hasSup=sid=>Object.values(S.sup||{}).some(x=>(x.sids||[]).includes(sid));
 const studs=()=>Object.entries(S.students).map(([id,s])=>({id,...s,cids:s.cids||[]})).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
 const inC=(s,cid)=>s.cids.includes(cid);
 const forS=(itemCid,s)=>!itemCid||s.cids.includes(itemCid);
@@ -100,6 +102,7 @@ function sessions(s,date){
   const d=dow(date),out=[];
   s.cids.forEach(cid=>{const c=S.classes[cid];if(c&&!isOff(cid,date)&&!(s.start?.[cid]&&date<s.start[cid]))parseSched(c.sched).filter(x=>x.day===d).forEach(x=>out.push({sess:cid,name:c.name,...x}))});
   parseSched(s.clinic).filter(x=>x.day===d).forEach(x=>out.push({sess:'clinic',name:'클리닉',...x}));
+  const sp=supOf(s.id,date);if(sp)out.push({sess:'sup',name:'보충',day:d,start:sp.start.padStart(5,'0'),end:(sp.end||'23:59').padStart(5,'0')});
   return out.sort((a,b)=>a.start.localeCompare(b.start));
 }
 const aKey=(date,sess,sid)=>date+'_'+sess+'_'+sid;
@@ -292,7 +295,7 @@ function stats(s){
 }
 const topAch=c=>{const m=Math.max(c.상,c.중,c.하);return m?ACH.find(a=>c[a]===m):'–'};
 const kTime2=t=>{if(!t)return'';const[h,m,x]=t.split(':');return `${+h}시 ${m}분 ${x||'00'}초`};
-const smsCls=c=>c==='clinic'?'클리닉':c&&c!=='all'?cName(c)||'':'',smsC=c=>{const n=smsCls(c);return n?n+' ':''};
+const smsCls=c=>c==='clinic'?'클리닉':c==='sup'?'보충':c&&c!=='all'?cName(c)||'':'',smsC=c=>{const n=smsCls(c);return n?n+' ':''};
 const msgIn=(s,t,st='출석',ds=attDate,c=cls)=>`${s.name}학생 ${md(ds)}일 ${smsC(c)}${st==='지각'?'지각':'출석'}입니다.${t?'\n등원시각 '+kTime2(t):''}\n${sign()}`.trim();
 const msgMiss=(s,ds=attDate,c=cls)=>`${s.name}학생 ${md(ds)}일 ${smsC(c)}결석입니다. 확인 부탁드립니다.\n${sign()}`.trim();
 const smsHref=(ph,body)=>`sms:${String(ph||'').replace(/[^0-9+]/g,'')}?&body=${encodeURIComponent(body)}`;
@@ -317,7 +320,7 @@ function drawChrome(){
 }
 function clsPills(all){
   const cs=clsList();if(!cls||(!all&&cls==='all'))cls=all?'all':(cs[0]?.id||'');
-  return `<div class="pills">${all?`<button class="pill ${cls==='all'?'on':''}" data-cls="all">전체</button>`:''}${cs.map(c=>`<button class="pill ${c.id===cls?'on':''}" data-cls="${esc(c.id)}">${esc(c.name)}</button>`).join('')}${!all&&tab==='att'?`<button class="pill ${cls==='clinic'?'on':''}" data-cls="clinic">클리닉</button>`:''}</div>`;
+  return `<div class="pills">${all?`<button class="pill ${cls==='all'?'on':''}" data-cls="all">전체</button>`:''}${cs.map(c=>`<button class="pill ${c.id===cls?'on':''}" data-cls="${esc(c.id)}">${esc(c.name)}</button>`).join('')}${!all&&tab==='att'?`<button class="pill ${cls==='clinic'?'on':''}" data-cls="clinic">클리닉</button><button class="pill ${cls==='sup'?'on':''}" data-cls="sup">보충</button>`:''}</div>`;
 }
 function drawTools(){
   const T=$('#tools');
@@ -354,7 +357,7 @@ function vHome(){
    ${['복습테스트','주간테스트'].map(k=>{const o=lastAvg(k,cls,ss);return `<div class="kpi"><b>${scT(o.v)}</b><span>최근 ${k} 평균${o.lt?' · '+esc(o.lt.title):''}</span></div>`}).join('')}
    <div class="kpi"><b>${pctTxt(avg(st.map(o=>o.x.hw).filter(v=>v!=null)))}</b><span>과제 평균 완성도</span></div>
    <div class="kpi"><b>${pctTxt(avg(st.map(o=>o.x.seenP).filter(v=>v!=null)))}</b><span>강의실 확인률</span></div></div>
-  ${cls==='all'?clsStat(td):`<h2>${esc(cls==='clinic'?'클리닉':cName(cls))} 학생별 현황 <button type="button" class="btn ghost sm" data-cls="all">← 반별 현황</button></h2>
+  ${cls==='all'?clsStat(td):`<h2>${esc(cName(cls))} 학생별 현황 <button type="button" class="btn ghost sm" data-cls="all">← 반별 현황</button></h2>
   <table class="stack"><thead><tr><th>학생</th><th>출석률</th><th>복습테스트 평균</th><th>주간테스트 평균</th><th>과제 완성도</th><th>성취도</th><th>강의실 확인</th></tr></thead><tbody>
   ${st.map(({s,x})=>`<tr><td>${nmBtn(s)} <span class="note">${esc(s.cids.map(cName).join(', '))}</span></td><td>${pctTxt(x.att)}${x.late?` <span class="tag">지각 ${x.late}</span>`:''}${x.absent?` <span class="tag no">결석 ${x.absent}</span>`:''}${x.video?` <span class="tag" style="background:#e8f0fe;color:#1a73e8">영상 ${x.video}</span>`:''}</td><td>${scT(x.scR)}</td><td>${scT(x.scW)}</td><td><div class="meter"><i style="width:${x.hw??0}%"></i></div><span class="note">${pctTxt(x.hw)}</span></td><td>${topAch(x.achC)}</td><td>${x.seen}/${x.media.length}</td></tr>`).join('')}
   </tbody></table>`}`;
@@ -376,28 +379,28 @@ let attCc='',attSc='';const atC=()=>attSc||cls;
 const clsOrd=s=>{const c=(s.cids||[]).map(id=>S.classes[id]).filter(Boolean).sort((a,b)=>(+a.order||99)-(+b.order||99)||(a.name||'').localeCompare(b.name||''))[0];return c?c.name:'~'};
 const byClsName=L=>[...L].sort((a,b)=>clsOrd(a).localeCompare(clsOrd(b),'ko',{numeric:true})||(a.name||'').localeCompare(b.name||''));
 function attCal(ss){
-  let cpills='';if(cls==='clinic'){ss=byClsName(ss);const cc=[...new Set(ss.flatMap(x=>(x.cids||[]).filter(c=>S.classes[c])))].sort((a,b)=>cName(a).localeCompare(cName(b),'ko',{numeric:true}));if(attCc&&!cc.includes(attCc))attCc='';
+  let cpills='';if(xSess(cls)){ss=byClsName(ss);const cc=[...new Set(ss.flatMap(x=>(x.cids||[]).filter(c=>S.classes[c])))].sort((a,b)=>cName(a).localeCompare(cName(b),'ko',{numeric:true}));if(attCc&&!cc.includes(attCc))attCc='';
     cpills=`<div class="pills" style="margin-bottom:6px"><button type="button" class="pill ${!attCc?'on':''}" data-attcc="">모든 반</button>${cc.map(c=>`<button type="button" class="pill ${attCc===c?'on':''}" data-attcc="${c}">${esc(cName(c))}</button>`).join('')}</div>`;
     if(attCc)ss=ss.filter(x=>(x.cids||[]).includes(attCc))}
   if(!ss.length)return cpills+'<div class="empty">이 반에 클리닉 학생이 없어요.</div>';
   const s=ss.find(x=>x.id===attSid)||ss[0];attSid=s.id;
-  const SS0=[...new Set([...(s.cids||[]).filter(c=>S.classes[c]),...(parseSched(s.clinic).length?['clinic']:[])])];if(attSc&&!SS0.includes(attSc))attSc='';
+  const SS0=[...new Set([...(s.cids||[]).filter(c=>S.classes[c]),...(parseSched(s.clinic).length?['clinic']:[]),...(hasSup(s.id)?['sup']:[])])];if(attSc&&!SS0.includes(attSc))attSc='';
   const [Y,M]=attM.split('-').map(Number),days=new Date(Y,M,0).getDate(),lead=new Date(Y,M-1,1).getDay(),td=today(),cells=[];
   for(let i=0;i<lead;i++)cells.push('<div></div>');const cnt={출석:0,지각:0,결석:0,영상:0,미처리:0};
-  const SS=attSc?[attSc]:[...new Set([...(s.cids||[]).filter(c=>S.classes[c]),...(parseSched(s.clinic).length?['clinic']:[])])],multi=SS.length>1,ac=atC();
+  const SS=attSc?[attSc]:SS0,multi=SS.length>1,ac=atC();
   for(let d=1;d<=days;d++){const ds=attM+'-'+pad(d),ses=sessions(s,ds).filter(x=>SS.includes(x.sess)),rs=SS.map(o=>({o,r:rec(ds,o,s.id)})).filter(x=>x.r),w=new Date(Y,M-1,d).getDay();
     rs.forEach(x=>{if(cnt[x.r.status]!=null)cnt[x.r.status]++});if(ds<=td)cnt.미처리+=ses.filter(x=>!rs.some(y=>y.o===x.sess)).length;
-    const pre=!multi&&s.start?.[ac]&&ds<s.start[ac]&&parseSched(S.classes[ac]?.sched).some(x=>x.day===dow(ds)),lab=o=>o==='clinic'?'클':esc((cName(o)||'').slice(0,4));
+    const pre=!multi&&s.start?.[ac]&&ds<s.start[ac]&&parseSched(S.classes[ac]?.sched).some(x=>x.day===dow(ds)),lab=o=>o==='clinic'?'클':o==='sup'?'보':esc((cName(o)||'').slice(0,4));
     cells.push(`<button type="button" data-attd="${ds}" style="all:unset;box-sizing:border-box;cursor:pointer;min-height:64px;padding:4px;border:1px solid ${ds===td?'var(--blue2)':'var(--line)'};border-radius:8px;background:${ses.length?'var(--card)':'var(--bg)'};display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0">
      <span style="font-size:12px;font-weight:700;align-self:flex-start;color:${w===0?'var(--bad)':w===6?'var(--blue2)':'var(--ink)'}">${d}</span>${pre?'<span class="note" style="font-size:10px">등원 전</span>':rs.map(x=>`<span title="${esc((x.o==='clinic'?'클리닉':cName(x.o))+' '+x.r.status)}" style="display:inline-flex;align-items:center;gap:2px">${aDot(x.r.status,multi?18:22)}${multi?`<span class="note" style="font-size:10px">${lab(x.o)}</span>`:''}</span>`).join('')+ses.filter(x=>!rs.some(y=>y.o===x.sess)).map(x=>ds<=td?`<span title="미처리" style="display:inline-flex;align-items:center;gap:2px"><span style="width:${multi?18:22}px;height:${multi?18:22}px;border-radius:50%;border:2px dashed var(--line);box-sizing:border-box"></span>${multi?`<span class="note" style="font-size:10px">${lab(x.sess)}</span>`:''}</span>`:`<span class="note" style="font-size:10px">${multi?lab(x.sess)+' ':''}수업</span>`).join('')}</button>`)}
   const mv=n=>{const d=new Date(Y,M-1+n,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
   const spills=SS0.length>1?`<div class="pills" style="margin-bottom:8px"><button type="button" class="pill ${!attSc?'on':''}" data-attsc="">모든 반</button>${SS0.map(o=>`<button type="button" class="pill ${attSc===o?'on':''}" data-attsc="${esc(o)}">${esc(o==='clinic'?'클리닉':cName(o))}</button>`).join('')}</div>`:'';
-  return `<div class="sec">${cpills}<div class="pills" style="margin-bottom:8px">${ss.map(x=>`<button type="button" class="pill ${x.id===s.id?'on':''}" data-atts="${x.id}">${cls==='clinic'&&!attCc?esc(clsOrd(x)==='~'?'반 없음':clsOrd(x))+' · ':''}${esc(x.name)}</button>`).join('')}</div>
+  return `<div class="sec">${cpills}<div class="pills" style="margin-bottom:8px">${ss.map(x=>`<button type="button" class="pill ${x.id===s.id?'on':''}" data-atts="${x.id}">${xSess(cls)&&!attCc?esc(clsOrd(x)==='~'?'반 없음':clsOrd(x))+' · ':''}${esc(x.name)}</button>`).join('')}</div>
    ${spills}
    <div class="bar" style="margin-bottom:8px"><button type="button" class="btn ghost sm" data-attm="${mv(-1)}" aria-label="이전 달">‹</button><h2 class="grow" style="margin:0;text-align:center">${esc(s.name)} · ${Y}년 ${M}월${attSc?' · '+esc(attSc==='clinic'?'클리닉':cName(attSc)):''}</h2><button type="button" class="btn ghost sm" data-attm="${mv(1)}" aria-label="다음 달">›</button>${attM!==td.slice(0,7)?`<button type="button" class="btn ghost sm" data-attm="${td.slice(0,7)}">이번 달</button>`:''}</div>
    <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px">${DAY.map((x,i)=>`<div style="text-align:center;font-size:12px;font-weight:700;color:${i===0?'var(--bad)':i===6?'var(--blue2)':'var(--mute)'}">${x}</div>`).join('')}${cells.join('')}</div>
    <p class="note" style="margin:8px 0 0;display:flex;flex-wrap:wrap;gap:10px;align-items:center">${['출석','지각','결석','영상'].map(k=>`<span style="display:inline-flex;gap:4px;align-items:center">${aDot(k,18)} ${k==='영상'?'영상 시청':k} ${cnt[k]}</span>`).join('')}<span>미처리 ${cnt.미처리}</span></p>
-   <p class="note" style="margin:4px 0 0">날짜를 누르면 ${esc(atC()==='clinic'?'클리닉':cName(atC()))} 출결을 바꿀 수 있어요. 지난 날짜도 고칠 수 있어요.</p></div>`;
+   <p class="note" style="margin:4px 0 0">날짜를 누르면 ${esc(cName(atC()))} 출결을 바꿀 수 있어요. 지난 날짜도 고칠 수 있어요.</p></div>`;
 }
 let dayPend=null;
 function attDay(ds,keep){const s=S.students[attSid]&&{id:attSid,...S.students[attSid],cids:S.students[attSid].cids||[]};if(!s)return;if(s.start?.[atC()]&&ds<s.start[atC()]){openSheet(`<h2 style="margin:0 0 6px">${esc(s.name)} · ${md(ds)} ${dow(ds)}요일 출결</h2><p style="margin:0 0 10px;color:var(--bad);font-weight:700">첫 등원일(${md(s.start[atC()])}) 전이라 출결을 기록하지 않아요.</p><p class="note">첫 등원일은 반·학생 탭에서 반을 열어 학생 옆의 첫 등원일 칸에서 바꿀 수 있어요.</p><div class="bar"><button type="button" class="btn ghost" data-close>닫기</button></div>`);return}if(!keep)dayPend=null;const r0=rec(ds,atC(),s.id),se=sessions(s,ds).find(x=>x.sess===atC()),ef=dayPend==='__del'?null:dayPend||r0?.status,r=r0&&!dayPend?r0:ef?{...(r0||{}),status:ef,note:r0?.note||'',time:r0?.time||''}:null;
@@ -410,27 +413,41 @@ function attDay(ds,keep){const s=S.students[attSid]&&{id:attSid,...S.students[at
 }
 function vAtt(){
   const vt=`<div class="pills" style="margin-bottom:10px"><button type="button" class="pill ${attV==='day'?'on':''}" data-attv="day">날짜별 출석 체크</button><button type="button" class="pill ${attV==='stu'?'on':''}" data-attv="stu">학생별 출결 현황</button></div>`;
-  if(attV==='stu'){const ss=studs().filter(s=>cls==='clinic'?parseSched(s.clinic).length:inC(s,cls));return vt+(ss.length?attCal(ss):`<div class="empty">${cls==='clinic'?'클리닉이 있는 학생이 없어요.':'이 반에 배정된 학생이 없어요.'}</div>`)}
+  if(attV==='stu'){const ss=studs().filter(s=>cls==='clinic'?parseSched(s.clinic).length:cls==='sup'?hasSup(s.id):inC(s,cls));return vt+(ss.length?attCal(ss):`<div class="empty">${cls==='clinic'?'클리닉이 있는 학생이 없어요.':cls==='sup'?'보충 일정이 있는 학생이 없어요.':'이 반에 배정된 학생이 없어요.'}</div>`)}
   return vt+vAttDay()}
+// 보충: extra make-up lessons, one schedule per date (time + students); attendance is kept under the session 'sup'
+function supBox(){const L=Object.entries(S.sup||{}).map(([id,x])=>({id,...x})).filter(x=>x.date===attDate).sort((a,b)=>(a.start||'').localeCompare(b.start||''));
+  const up=Object.entries(S.sup||{}).map(([id,x])=>({id,...x})).filter(x=>x.date>today()).sort((a,b)=>a.date.localeCompare(b.date)||(a.start||'').localeCompare(b.start||'')).slice(0,8);
+  const row=x=>`<div class="row"><div class="t"><b>${md(x.date)} ${dow(x.date)} · ${esc(hm(x.start||''))}${x.end?'–'+esc(hm(x.end)):''}</b><small>${esc((x.sids||[]).map(i=>S.students[i]?.name).filter(Boolean).join(', ')||'학생 없음')}${x.note?' · '+esc(x.note):''}</small></div><button type="button" class="btn ghost sm" data-supd="${x.date}">보기</button><button type="button" class="btn ghost sm" data-suped="${x.id}">수정</button></div>`;
+  return `<div class="sec"><h2 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="grow">${md(attDate)} ${dow(attDate)}요일 보충 일정</span><button type="button" class="btn sm" data-supnew="1">+ 보충 일정 추가</button></h2>
+   ${L.length?`<div class="list">${L.map(row).join('')}</div>`:'<p class="note" style="margin:0">이날 보충 일정이 없어요.</p>'}
+   ${up.length?`<details style="margin-top:8px"><summary style="cursor:pointer"><b>다가오는 보충</b> <span class="note">${up.length}건</span></summary><div class="list" style="margin-top:6px">${up.map(row).join('')}</div></details>`:''}
+   <p class="note" style="margin:8px 0 0">보충 학생은 출석 비밀번호로 등원 체크할 수 있고, 시작 시각이 지나면 출석부처럼 자동 결석 처리돼요.</p></div>`}
+function supForm(id){const x=id?{...S.sup[id]}:{date:attDate,start:'',end:'',sids:[],note:''};
+  form(id?'보충 일정 수정':'보충 일정 추가',[{k:'date',l:'날짜',t:'date',req:1},{k:'start',l:'시작 시각',t:'time',req:1},{k:'end',l:'끝 시각',t:'time'},{k:'cid',l:'반으로 학생 거르기',t:'select',o:cidOpts},{k:'sids',l:'보충 받을 학생',t:'sids'},{k:'note',l:'내용 (선택)',ph:'예: 12/18 결석 보충, 3단원'}],{...x,cid:''},o=>{if(!o.start){toast('시작 시각을 넣어 주세요');return false}if(!o.sids.length){toast('보충 받을 학생을 골라 주세요');return false}const{cid,...v}=o;
+    if(Object.entries(S.sup||{}).some(([k,y])=>k!==id&&y.date===v.date&&(y.sids||[]).some(z=>v.sids.includes(z)))){toast('같은 날 이미 보충 일정이 있는 학생이 있어요');return false}attDate=v.date;return save('sup/'+(id||uid()),v)},id?async()=>{await del('sup/'+id)}:null)}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-supnew],[data-suped],[data-supd]');if(!b||!teacher())return;e.stopPropagation();
+  if(b.dataset.supnew)supForm(null);else if(b.dataset.suped)supForm(b.dataset.suped);else{attDate=b.dataset.supd;render()}},true);
 function vAttDay(){
   const code=S.codes[attDate]?.code||'';
   const isToday=attDate===today();
   let top=`<div class="sec"><h2>${md(attDate)} ${dow(attDate)}요일 출석 비밀번호</h2>
    <div class="bar"><input id="codeIn" class="big" inputmode="numeric" maxlength="6" value="${esc(code)}" placeholder="----"><button class="btn" id="codeSave">저장</button><button class="btn ghost" id="codeRand">새로 만들기</button></div>
    <p class="note" style="margin:0">학생이 앱에서 이 번호를 입력하면 등원 시각이 기록돼요. 수업 시작 ${lateMin()?lateMin()+'분 후':''}까지는 출석, 그 뒤는 지각이에요. 학생별 번호가 있는 학생은 자기 번호로만, 학생별 번호가 없는 학생은 오늘의 전체 번호로 출석해요.</p></div>`;
-  let ss=studs().filter(s=>cls==='clinic'?sessions(s,attDate).some(x=>x.sess==='clinic'):inC(s,cls)&&!(s.start?.[cls]&&attDate<s.start[cls]));if(cls==='clinic')ss=byClsName(ss);
+  let ss=studs().filter(s=>xSess(cls)?sessions(s,attDate).some(x=>x.sess===cls):inC(s,cls)&&!(s.start?.[cls]&&attDate<s.start[cls]));if(xSess(cls))ss=byClsName(ss);
+  if(cls==='sup')top=supBox()+top;
   const own=ss.filter(x=>S.codes['s_'+x.id]).length;
   const per=ss.length?`<details class="sec" ${own?'':''}><summary><b>학생별 출석 비밀번호</b> <span class="note">${own}/${ss.length}명 설정 · 비워 두면 위의 오늘 번호를 써요</span></summary>
    <div class="list" style="margin-top:8px">${ss.map(x=>`<div class="row"><div class="t"><b>${esc(x.name)}</b></div><input data-scode="${x.id}" inputmode="numeric" maxlength="6" value="${esc(S.priv['sc_'+x.id]?.code||'')}" placeholder="없음" style="width:110px"></div>`).join('')}</div>
    <div class="bar" style="margin-top:8px"><button type="button" class="btn sm" id="scSave">학생별 번호 저장</button><button type="button" class="btn ghost sm" id="scRand">빈 칸 번호 자동 만들기</button><button type="button" class="btn ghost sm" id="scClear" style="color:var(--bad)">모두 지우기</button></div></details>`:'';
   top+=per;
-  if(!ss.length)return top+`<div class="empty">${cls==='clinic'?'이날 클리닉이 있는 학생이 없어요.':'이 반에 배정된 학생이 없어요.'}</div>`;
+  if(!ss.length)return top+`<div class="empty">${cls==='clinic'?'이날 클리닉이 있는 학생이 없어요.':cls==='sup'?'이날 보충 일정이 없어요. 위에서 보충 일정을 추가하세요.':'이 반에 배정된 학생이 없어요.'}</div>`;
   const now=nowMin();
   const rows=ss.map(s=>{
     const se=sessions(s,attDate).find(x=>x.sess===cls);
     const r=rec(attDate,cls,s.id),pd=attPend[s.id],ef=pd==='__del'?null:pd||r?.status;
     const miss=isToday&&se&&!r&&now>=mins(se.start)+missMin();
-    return `<div class="row"><div class="t"><b>${cls==='clinic'?`<span class="tag">${esc(clsOrd(s)==='~'?'반 없음':clsOrd(s))}</span>`:''}${esc(s.name)}</b><small>${se?esc(se.day+' '+hm(se.start)+'–'+hm(se.end)):'이날 수업 없음'}${r&&r.time?' · 등원 '+esc(kTime(r.time)):''}${r?' · '+r.by+' 처리':''}${miss?' · <b style="color:var(--bad)">미등원</b>':''}</small></div>
+    return `<div class="row"><div class="t"><b>${xSess(cls)?`<span class="tag">${esc(clsOrd(s)==='~'?'반 없음':clsOrd(s))}</span>`:''}${esc(s.name)}</b><small>${se?esc(se.day+' '+hm(se.start)+'–'+hm(se.end)):'이날 수업 없음'}${r&&r.time?' · 등원 '+esc(kTime(r.time)):''}${r?' · '+r.by+' 처리':''}${miss?' · <b style="color:var(--bad)">미등원</b>':''}</small></div>
      <div class="seg">${['출석','지각','결석','영상'].map(k=>`<button data-att="${s.id}" data-s="${k}" class="${ef===k?'on':''}" style="${ef===k?aBtnOn(k):''}" aria-pressed="${ef===k}">${k}</button>`).join('')}</div>${pd?`<span class="tag" style="background:#fff4e5;color:#b06000">저장 전</span>`:''}
      ${ef==='결석'?`<div class="bar" style="flex-basis:100%;gap:6px;margin:0"><input class="reason" data-reason="${s.id}" placeholder="결석 사유 입력" value="${esc(attNote[s.id]??r?.note??'')}" style="flex:1"></div>`:''}
      ${r&&r.status!=='결석'&&r.status!=='영상'?`<div class="msg">${esc(msgIn(s,r.time,r.status))}${smsBtns(s,'in',msgIn(s,r.time,r.status),aKey(attDate,cls,s.id))}</div>`:''}
@@ -1194,7 +1211,7 @@ function stEditSheet(sid){const st=studs().find(x=>x.id===sid);if(!st)return;
     $('#sxBtn').disabled=true;if(await save('students/'+sid,nn)){toast('저장했어요');setTimeout(()=>{consOpen=false;stInfo(sid)},150)}else $('#sxBtn').disabled=false});
 }
 function stNew(){
-  const cur=cls&&cls!=='all'&&cls!=='clinic'?[cls]:[];
+  const cur=cls&&cls!=='all'&&!xSess(cls)?[cls]:[];
   openSheet(`<form class="f" id="snf"><h2 style="margin:0">신규생 등록</h2>
    <div id="snRows">${snRow(1)}</div>
    <button type="button" class="btn ghost" id="snMore">+ 학생 한 명 더</button>
@@ -1412,7 +1429,7 @@ function stEditAll(){
 }
 function lecToggle(){const c=$('#frm [name=cat]'),d=$('#frm [name=date]');if(!c||!d)return;const f=()=>{const sup=c.value==='보충';d.closest('label').style.display=sup?'none':'';if(sup)d.value=''};c.addEventListener('change',f);f()}
 function edit(kind,col,id,pre){
-  const cur=cls&&cls!=='all'&&cls!=='clinic'?cls:'';
+  const cur=cls&&cls!=='all'&&!xSess(cls)?cls:'';
   const v=id?{...S[col][id]}:{date:today(),max:'100',kind:kind==='test'?'주간테스트':'video',fid:fList()[0]?.id||'',cid:cur,cids:cur?[cur]:[],order:String(clsList().length+1),...(pre||{})};
   const nm={lec:'강의 영상',st:'학생',test:'테스트',hw:'과제',media:'영상·자료',cls:'반',folder:'폴더'}[kind];
   if(kind==='lec'&&!id){v.cat='정규';v.cids=[];v.sids=[]}
@@ -1811,7 +1828,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-snbd],[dat
 document.addEventListener('input',e=>{if(e.target.id==='bkTxt')bulkCount()},true);
 document.addEventListener('change',e=>{if(e.target.dataset?.rcp==='bk')bulkCount()},true);
 document.addEventListener('click',async e=>{const b=e.target.closest('#bulkSms,[data-bkc],[data-bkall],#bkGo');if(!b||!teacher())return;e.stopPropagation();
-  if(b.id==='bulkSms'){bulkC=cls&&cls!=='clinic'?[cls]:[];bulkSheet();return}
+  if(b.id==='bulkSms'){bulkC=cls&&!xSess(cls)?[cls]:[];bulkSheet();return}
   if(b.dataset.bkc){const c=b.dataset.bkc;bulkC=bulkC.includes(c)?bulkC.filter(x=>x!==c):[...bulkC,c];bulkSheet(1);return}
   if(b.dataset.bkall!=null){const t=b.dataset.bkall,L=[...document.querySelectorAll('[data-rcp="bk"]')].filter(i=>!i.disabled);
     // 학부모 모두 / 학생 모두 each turn their own group on (or off when it is already all on), so both can be picked together
@@ -1917,7 +1934,7 @@ document.addEventListener('click',async e=>{
     if(want===null||(want===sv&&S.att[k]?.status))delete attPend[d.att];else if(want==='__del'&&!sv)delete attPend[d.att];else attPend[d.att]=want;render();
     if(want==='결석')setTimeout(()=>{const i=document.querySelector(`[data-reason="${d.att}"]`);i&&i.focus()},100);return}
   if(b.id==='attSms'){if(Object.keys(attPend).length){toast('먼저 출결 저장을 눌러 주세요');return}
-    const ss=studs().filter(s=>cls==='clinic'?sessions(s,attDate).some(x=>x.sess==='clinic'):inC(s,cls)),L=[];
+    const ss=studs().filter(s=>xSess(cls)?sessions(s,attDate).some(x=>x.sess===cls):inC(s,cls)),L=[];
     ss.forEach(s=>{const r=rec(attDate,cls,s.id);if(!r||!s.phone||r.status==='영상')return;const key=aKey(attDate,cls,s.id);L.push({s,key,body:r.status==='결석'?msgMiss(s):msgIn(s,r.time,r.status),sent:!!S.notes['sms_'+key]})});
     if(!L.length){toast('보낼 수 있는 출결 문자가 없어요 (출결 기록과 학부모 연락처가 필요해요)');return}
     openSheet(`<h2 style="margin:0 0 8px">출결 문자를 보낼까요?</h2><p class="note" style="margin:0 0 6px">${md(attDate)} · 체크한 학생에게 보내요. 이미 보낸 학생은 체크가 풀려 있어요.</p>
@@ -1998,7 +2015,7 @@ document.addEventListener('submit',async e=>{
 setInterval(()=>{if(teacher()&&tab==='att')render()},60000);
 // auto absence: no check-in by class start + absMin minutes (runs while a teacher screen is open)
 // records of a deleted class, and automatic absences of a student who has left that class, are removed
-async function attClean(){const ws=[];for(const c of ['att','checkins'])for(const [k,v] of Object.entries(S[c]||{})){if(c==='checkins'&&v&&!v.sess&&!v.sid){ws.push([c+'/'+k,null]);continue}if(!v||!v.sess||v.sess==='clinic')continue;const st=S.students[v.sid];
+async function attClean(){const ws=[];for(const c of ['att','checkins'])for(const [k,v] of Object.entries(S[c]||{})){if(c==='checkins'&&v&&!v.sess&&!v.sid){ws.push([c+'/'+k,null]);continue}if(!v||!v.sess||xSess(v.sess))continue;const st=S.students[v.sid];
   if(!S.classes[v.sess]||(st?.start?.[v.sess]&&v.date<st.start[v.sess])||(c==='att'&&v.auto&&v.status==='결석'&&st&&!(st.cids||[]).includes(v.sess)))ws.push([c+'/'+k,null])}
   if(ws.length)await saveMany(ws)}
 let absRun=false;async function autoAbs(){if(absRun||!teacher())return;absRun=true;try{if(Object.keys(S.classes).length)await attClean();const td=today(),now=nowMin(),lim=absMin(),ws=[];

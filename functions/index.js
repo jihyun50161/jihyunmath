@@ -40,7 +40,7 @@ async function sendSms(to, text) {
 }
 
 // class name for the text ('clinic' is 클리닉)
-async function clsName(sess) { if (!sess) return ''; if (sess === 'clinic') return '클리닉'; return (await db.doc('classes/' + sess).get()).data()?.name || ''; }
+async function clsName(sess) { if (!sess) return ''; if (sess === 'clinic') return '클리닉'; if (sess === 'sup') return '보충'; return (await db.doc('classes/' + sess).get()).data()?.name || ''; }
 
 // send once per (day, class, student, kind)
 async function notify(key, kind, sid, makeText) {
@@ -79,7 +79,7 @@ exports.smsAbsent = onDocumentWritten('att/{id}', async e => {
 // every minute: no attendance by class start + N minutes -> absent (server side)
 exports.autoAbsent = onSchedule({schedule: 'every 1 minutes', timeZone: 'Asia/Seoul'}, async () => {
   const c = await cfg(), lim = +(c.abs ?? 15), now = kst();
-  const [cls, studs, plans] = await Promise.all([db.collection('classes').get(), db.collection('students').get(), db.collection('plan').where('date', '==', now.date).get()]);
+  const [cls, studs, plans, sups] = await Promise.all([db.collection('classes').get(), db.collection('students').get(), db.collection('plan').where('date', '==', now.date).get(), db.collection('sup').where('date', '==', now.date).get()]);
   const C = {}; cls.forEach(d => C[d.id] = d.data());
   plans.forEach(d => { const p = d.data(); if (p.off && C[p.cid]) delete C[p.cid]; }); // 휴강: no session today
   const jobs = [];
@@ -88,6 +88,8 @@ exports.autoAbsent = onSchedule({schedule: 'every 1 minutes', timeZone: 'Asia/Se
     const ses = [];
     (s.cids || []).forEach(cid => { if (C[cid] && !(s.start?.[cid] && now.date < s.start[cid])) parseSched(C[cid].sched).filter(x => x.day === now.dow).forEach(x => ses.push({sess: cid, ...x})); });
     parseSched(s.clinic).filter(x => x.day === now.dow).forEach(x => ses.push({sess: 'clinic', ...x}));
+    const sp = sups.docs.map(x => x.data()).find(x => (x.sids || []).includes(sid) && /^\d{1,2}:\d{2}$/.test(x.start || '')); // 보충
+    if (sp) ses.push({sess: 'sup', start: sp.start.padStart(5, '0'), end: (sp.end || '23:59').padStart(5, '0')});
     for (const z of ses) {
       if (now.min < mins(z.start) + lim || now.min >= mins(z.end) || now.min >= mins(z.start) + lim + 30) continue; // no late catch-up texts
       const k = now.date + '_' + z.sess + '_' + sid;
