@@ -133,7 +133,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='f130983-1797762802'</script><script src="app.js?v=f130983-1797762802"></script>
+<script>window.APPV='740950f-1797763537'</script><script src="app.js?v=740950f-1797763537"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -748,6 +748,7 @@ function itemSheet(col,id){
   const units=[...new Set(allIt.map(i=>i.unit).filter(Boolean))],types=[...new Set(allIt.map(i=>i.type).filter(Boolean))];
   const draw=()=>{$('#itRows').innerHTML=rows.map((r,i)=>`<tr><td>${esc(r.no||i+1)}${r.pv?`<div class="note" style="max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.pv)}</div>`:''}</td><td><input data-i="${i}" data-f="ans" value="${esc(r.ans)}" style="width:60px"></td><td><select data-i="${i}" data-f="diff" style="width:64px;padding-left:6px;padding-right:2px">${['','상','중','하'].map(d=>`<option value="${d}" ${r.diff===d?'selected':''}>${d||'-'}</option>`).join('')}</select></td><td><input data-i="${i}" data-f="unit" list="uList" value="${esc(r.unit)}" style="width:100%;min-width:120px"></td><td><input data-i="${i}" data-f="type" list="tList" value="${esc(r.type)}" style="width:100%;min-width:110px"></td><td><input data-i="${i}" data-f="pts" type="number" step="any" value="${esc(r.pts??'')}" style="width:70px" placeholder="${defP}"></td></tr>`).join('')};
   openSheet(`<form class="f" id="itf"><h2 style="margin:0">${esc(o.title||o.name)} 문항 ${col==='books'?'정보':'설정'}</h2>${col==='tests'&&booksOf(['복습테스트','주간테스트']).length?`<div class="bar"><select id="itBook" style="width:auto">${booksOf(['복습테스트','주간테스트']).map(b=>`<option value="${b.id}">${esc(b.kind)} · ${esc(b.name)} (${(b.probs||[]).length}문항)</option>`).join('')}</select><button type="button" class="btn ghost sm" id="itImport">올린 시험지에서 문항 가져오기</button></div>`:''}
+   ${col==='books'&&o.kind!=='교재'?`<div class="bar"><select id="itSrc" style="width:auto"><option value="*">모든 교재에서 찾기</option>${bookGroups('')}</select><button type="button" class="btn ghost sm" id="itSrcGo">교재에서 유형·난이도 가져오기</button><span class="note" id="itSrcMsg">비어 있는 칸만 채워요</span></div>`:''}
    ${col==='books'&&o.asset?'<div class="bar"><button type="button" class="btn ghost sm" id="itRe">원본 파일로 다시 나누기</button><span class="note" id="itReMsg">문제 나누기·미리보기·미주 정답을 원본에서 다시 읽어요. 교재에 "#01 | 유형명" 같은 유형 제목이 있으면 유형도 채워요. 단원·난이도는 그대로 둬요.</span></div>':''}
    <div class="bar"><label style="flex:0 0 auto">문항 수<input id="itN" type="number" min="0" value="${rows.length}" style="width:100px"></label><button type="button" class="btn ghost sm" id="itApply" style="align-self:end">적용</button></div>
    <details open style="border:1px solid var(--line);border-radius:10px;padding:8px 10px"><summary><b>빠른 정답 붙여넣기</b> <span class="note">미주 정답이 잘못 읽혔을 때</span></summary><p class="note">교재의 빠른 정답을 그대로 복사해 붙여넣으세요. "1 ③ 2 ⑤", "1) 3 2) 12", 번호 줄과 정답 줄로 된 표, 정답만 순서대로 적은 것 모두 읽어요. 첫 줄에 "1번~645번"처럼 범위를 적고 그 아래에 한 줄에 하나씩 정답을 붙여넣어도 돼요. 단원·유형·배점은 그대로 두고 정답만 바꿔요.</p><textarea id="qkPaste" rows="4" placeholder="예: 1 ③ 2 ⑤ 3 12 4 ②"></textarea><div class="bar"><button type="button" class="btn ghost sm" id="qkGo">정답 바꾸기</button><span class="note" id="qkMsg"></span></div></details>
@@ -764,6 +765,7 @@ function itemSheet(col,id){
   $('#itRows').addEventListener('change',e=>{const t=e.target;if(t.dataset.i!=null)rows[+t.dataset.i][t.dataset.f]=t.value});
   document.getElementById('itImport')?.addEventListener('click',()=>{const bid=$('#itBook').value,b=S.books[bid];rows=(b.probs||[]).map((p,i)=>({ans:p.ans,unit:p.unit,type:p.type,diff:p.diff,pts:'',pv:p.pv,bid,no:i+1}));$('#itN').value=rows.length;draw();toast(rows.length+'문항을 가져왔어요')});
   $('#itApply').addEventListener('click',()=>{const n=Math.max(0,Math.floor(+$('#itN').value||0));while(rows.length<n){const p=rows[rows.length-1]||{};rows.push({ans:'',unit:p.unit||'',type:'',diff:'중',pts:p.pts||''})}rows.length=n;draw()});
+  document.getElementById('itSrcGo')?.addEventListener('click',()=>{const{probs,hit}=srcMatch(rows,$('#itSrc').value);rows=probs;draw();$('#itSrcMsg').textContent=`${rows.length}문항 중 ${hit}문항을 교재에서 찾았어요 · 저장을 눌러야 반영돼요`});
   document.getElementById('itRe')?.addEventListener('click',async()=>{const m=$('#itReMsg');m.textContent='원본을 읽는 중…';try{const raw=await FB.bytes(o.asset);const{probs}=await parseHwpx(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength),o.mode||'start');
     rows=probs.map((p,i)=>({...p,unit:rows[i]?.unit||'',type:p.type||rows[i]?.type||'',diff:rows[i]?.diff||'',pts:rows[i]?.pts||'',ans:p.ans||rows[i]?.ans||''}));$('#itN').value=rows.length;draw();m.textContent=`${rows.length}문항으로 다시 나눴어요 · 정답 읽음 ${rows.filter(r=>r.ans).length}개 · 저장을 눌러야 반영돼요`}catch(e){m.textContent='읽지 못했어요: '+(e.message||e)}});
   $('#qkGo').addEventListener('click',()=>{const m=parseQuick($('#qkPaste').value),ks=Object.keys(m).map(Number).filter(n=>n>0).sort((a,b)=>a-b);if(!ks.length){$('#qkMsg').textContent='정답을 찾지 못했어요';return}
@@ -1485,7 +1487,8 @@ const bookIco=(sz=12)=>`<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fi
 const planProg=(cid,d)=>{const p=S.plan[cid+'_'+d];if(!p)return '';return [p.done||p.exp||'',...pBooks(p).map(x=>(S.books[x.bid]?.name||x.name||'교재')+(x.rng?' '+x.rng:''))].filter(Boolean).join(' / ')};
 const pBooks=p=>(p&&Array.isArray(p.books)?p.books:[]).filter(x=>x&&(x.bid||x.rng));
 const pBookTxt=x=>`${esc(S.books[x.bid]?.name||x.name||'교재')}${x.rng?' · '+esc(x.rng):''}`;
-const bookRow=(x={})=>`<div class="bar plb" style="gap:6px;margin:0"><select name="pb" style="flex:1 1 160px"><option value="">교재 선택</option>${(()=>{const G={};booksOf(['교재']).forEach(b=>{const f=b.bf&&S.bfold?.[b.bf];(G[f?'📁 '+bfPath(f):'폴더 없음']=G[f?'📁 '+bfPath(f):'폴더 없음']||[]).push(b)});return Object.keys(G).sort((a,c)=>a==='폴더 없음'?1:c==='폴더 없음'?-1:a.localeCompare(c,'ko',{numeric:true})).map(g=>`<optgroup label="${esc(g)}">${G[g].map(b=>`<option value="${b.id}" ${b.id===x.bid?'selected':''}>${esc(b.name)}</option>`).join('')}</optgroup>`).join('')})()}${x.bid&&!S.books[x.bid]?`<option value="${esc(x.bid)}" selected>${esc(x.name||'지운 교재')}</option>`:''}</select><input name="pr" value="${esc(x.rng||'')}" placeholder="예: 25-40번, p.12~15" style="flex:1 1 160px"></div>`;
+const bookGroups=sel=>{const G={};booksOf(['교재']).forEach(b=>{const f=b.bf&&S.bfold?.[b.bf],g=f?'📁 '+bfPath(f):'폴더 없음';(G[g]=G[g]||[]).push(b)});return Object.keys(G).sort((a,c)=>a==='폴더 없음'?1:c==='폴더 없음'?-1:a.localeCompare(c,'ko',{numeric:true})).map(g=>`<optgroup label="${esc(g)}">${G[g].map(b=>`<option value="${b.id}" ${b.id===sel?'selected':''}>${esc(b.name)}</option>`).join('')}</optgroup>`).join('')};
+const bookRow=(x={})=>`<div class="bar plb" style="gap:6px;margin:0"><select name="pb" style="flex:1 1 160px"><option value="">교재 선택</option>${bookGroups(x.bid)}${x.bid&&!S.books[x.bid]?`<option value="${esc(x.bid)}" selected>${esc(x.name||'지운 교재')}</option>`:''}</select><input name="pr" value="${esc(x.rng||'')}" placeholder="예: 25-40번, p.12~15" style="flex:1 1 160px"></div>`;
 function dayHw(ds,cid){const st=!teacher()&&meS()?{...meS(),id:me,cids:meS().cids||[]}:null;const hs=byDate(S.hw).filter(h=>h.date===ds&&(!h.cid||h.cid===cid)&&(!st||forHw(h,st)));
   return `<div class="sec" style="margin-top:12px"><h2 style="margin:0 0 6px">오늘의 과제 <span class="note">${hs.length}개</span></h2>${hs.length?`<div class="list">${hs.map(h=>st?hwRow(h,st,!parent()):`<div class="row"><div class="t"><b>${esc(h.title)}</b><small>${hasItems(h)?h.items.length+'문항':''}${h.due?' · 마감 '+dueTxt(h.due):''}${h.desc?' · '+esc(h.desc):''}</small></div>${hasItems(h)?`<button type="button" class="btn ghost sm" data-hwst="${h.id}">제출 현황</button>`:''}<button type="button" class="btn ghost sm" data-items="hw" data-id="${h.id}">문항 설정</button><button type="button" class="btn sm" data-edhw="${h.id}">수정</button></div>`).join('')}</div>`:'<p class="note" style="margin:0">이 수업일에 낸 과제가 없어요.</p>'}${st?'':`<button type="button" class="btn ghost sm" data-addhw="${ds}" data-cid="${cid}" style="margin-top:8px">+ 이 날 과제 추가</button>`}</div>`}
 function planSheet(ds){const cid=planCid(),k=cid+'_'+ds,p=S.plan[k]||{};
@@ -1762,11 +1765,12 @@ function upSheet(k,bf){
    <label>이름<input name="name" required placeholder="${k==='교재'?'예: 쎈 중2-1':k==='주간테스트'?'예: 주간테스트 3회':'예: 일차함수 복습테스트'}"></label>
    <label>학년/과목<select name="gs">${gsOpts('')}</select></label>
    <label>미주 위치<select name="mode"><option value="start">문제 시작(번호 옆)에 미주가 있어요</option><option value="end">문제 끝에 미주가 있어요</option></select></label>
+   ${k!=='교재'?srcSel():''}
    <label>HWPX 파일<input name="file" type="file" accept=".hwpx" required></label>
    <p class="note" style="margin:0">미주를 기준으로 문제를 나눠요. 미주에 "정답 ③"처럼 적혀 있으면 정답도 자동으로 읽어요. 30MB 이하 HWPX만 올릴 수 있어요.</p>
    <div class="bar"><button class="btn" id="usBtn">올리고 문제 나누기</button><button type="button" class="btn ghost" data-close>취소</button></div></form>`);
   $('#usf').addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(e.target),btn=$('#usBtn');btn.disabled=true;btn.textContent='문제를 나누는 중…';
-    try{const{bid,probs}=await doUpload(fd.get('file'),k,String(fd.get('name')||'').trim(),fd.get('mode'),bf,fd.get('gs')||'');fvK=k;closeSheet();toast(`${probs.length}문항으로 나눴어요`);render();setTimeout(()=>itemSheet('books',bid),300)}
+    try{const src=fd.get('src');const{bid,probs,hit}=await doUpload(fd.get('file'),k,String(fd.get('name')||'').trim(),fd.get('mode'),bf,fd.get('gs')||'',src);fvK=k;closeSheet();toast(`${probs.length}문항으로 나눴어요`+(src?` · 교재에서 ${hit}문항을 찾아 유형·난이도를 채웠어요`:''));render();setTimeout(()=>itemSheet('books',bid),300)}
     catch(err){toast(err.message||String(err));btn.disabled=false;btn.textContent='올리고 문제 나누기'}});
 }
 function bfEdit(id){const f=S.bfold[id];if(!f)return;
@@ -1806,14 +1810,25 @@ async function syncBook(col,id,items){
   if(col==='books'){for(const c of ['hw','tests'])for(const [oid,o] of Object.entries(S[c])){if(!hasItems(o)||!o.items.some(it=>it.bid===id))continue;const ni=o.items.map(it=>it.bid===id&&items[it.no-1]?{...it,...pick(items[it.no-1])}:it);if(JSON.stringify(ni)!==JSON.stringify(o.items))await save(c+'/'+oid,{...o,items:ni})}}
   else{const by={};items.forEach(it=>{if(it.bid&&S.books[it.bid])(by[it.bid]=by[it.bid]||[]).push(it)});for(const [bid,L] of Object.entries(by)){const P=(S.books[bid].probs||[]).map(p=>({...p}));L.forEach(it=>{if(P[it.no-1])Object.assign(P[it.no-1],pick(it))});await save('books/'+bid,{...S.books[bid],probs:P})}}
 }
-async function doUpload(file,kind,name,mode,bf,gs){
+// review tests copy textbook problems as they are: find each problem in the textbooks by its text and take its 단원·유형·난이도
+const pvKey=t=>String(t||'').replace(/\s+/g,'').replace(/^[\d.)\]번]+/,'');
+const bigr=t=>{const m=new Map();for(let i=0;i<t.length-1;i++){const g=t.slice(i,i+2);m.set(g,(m.get(g)||0)+1)}return m};
+const dice=(A,B)=>{let n=0,a=0,b=0;A.forEach(v=>a+=v);B.forEach(v=>b+=v);A.forEach((v,g)=>{n+=Math.min(v,B.get(g)||0)});return a+b?2*n/(a+b):0};
+function srcMatch(probs,src){const bids=src==='*'?Object.keys(S.books).filter(k=>S.books[k].kind==='교재'):[].concat(src||[]).filter(k=>S.books[k]);if(!bids.length)return{probs,hit:0};
+  const pool=bids.flatMap(bid=>(S.books[bid].probs||[]).map((p,i)=>({bid,no:i+1,p,k:pvKey(p.pv)}))).filter(x=>x.k.length>=6),ex=new Map();pool.forEach(x=>{if(!ex.has(x.k))ex.set(x.k,x)});
+  let hit=0;const out=probs.map(q=>{const k=pvKey(q.pv);if(k.length<6)return q;let m=ex.get(k);
+    if(!m){const B=bigr(k);let best=0;pool.forEach(x=>{if(Math.abs(x.k.length-k.length)>20)return;const d=dice(B,x.bg||(x.bg=bigr(x.k)));if(d>best){best=d;m=x}});if(best<0.8)m=null}
+    if(!m)return q;hit++;const P=m.p;return{...q,unit:q.unit||P.unit||'',type:q.type||P.type||'',diff:q.diff||P.diff||'',ans:q.ans||P.ans||'',src:m.bid+':'+m.no}});
+  return{probs:out,hit}}
+const srcSel=(nm='src')=>`<label>유형·난이도 가져올 교재<select name="${nm}"><option value="*">모든 교재에서 찾기</option><option value="">가져오지 않음</option>${bookGroups('')}</select></label><p class="note" style="margin:-4px 0 0">시험지 문제를 교재에서 글자로 찾아, 교재에 넣어 둔 단원·유형·난이도를 그대로 채워요.</p>`;
+async function doUpload(file,kind,name,mode,bf,gs,src){
   if(!file||!file.size)throw new Error('파일을 골라 주세요');
   if(file.size>30*1024*1024)throw new Error('30MB 이하 파일만 올릴 수 있어요');
-  const buf=await file.arrayBuffer(),{probs}=await parseHwpx(buf,mode);
+  const buf=await file.arrayBuffer(),r0=await parseHwpx(buf,mode),{probs,hit}=kind!=='교재'&&src?srcMatch(r0.probs,src):{probs:r0.probs,hit:0};
   const as=await claude.use('assets');if(!as)throw new Error('이 화면에서는 파일을 올릴 수 없어요');
   const a=await as.upload(new Blob([buf],{type:'application/hwp+zip'}));
   const bid=uid();if(!await save('books/'+bid,{kind,name,mode,file:file.name,asset:a.id,probs,bf:bf||'',gs:gs||'',at:today()+'T'+nowHMS()}))throw new Error('저장하지 못했어요');
-  return{bid,probs};
+  return{bid,probs,hit};
 }
 function bookSheet(){
   openSheet(`<form class="f" id="bkf"><h2 style="margin:0">교재 올리기</h2>
@@ -1832,13 +1847,14 @@ function paperSheet(id){
   openSheet(`<form class="f" id="ppf"><h2 style="margin:0">${esc(t.title)} 시험지 올리기</h2>
    ${bk?`<p class="note" style="margin:0">지금 연결된 시험지: ${esc(bk.file||bk.name)} (${(bk.probs||[]).length}문항). 새로 올리면 문항 설정이 새 시험지로 바뀌어요.</p>`:''}
    <label>미주 위치<select name="mode"><option value="start">문제 시작(번호 옆)에 미주가 있어요</option><option value="end">문제 끝에 미주가 있어요</option></select></label>
+   ${srcSel()}
    <label>시험지 HWPX 파일<input name="file" type="file" accept=".hwpx" required></label>
-   <p class="note" style="margin:0">미주로 문제를 나누고, 미주의 정답으로 자동 채점을 설정해요. 단원·유형·난이도는 올린 뒤 "문항 설정"에서 넣어 주세요.</p>
+   <p class="note" style="margin:0">미주로 문제를 나누고, 미주의 정답으로 자동 채점을 설정해요. 교재에서 찾지 못한 문항의 단원·유형·난이도는 올린 뒤 "문항 설정"에서 넣어 주세요.</p>
    <div class="bar"><button class="btn" id="ppBtn">올리고 문항 설정하기</button><button type="button" class="btn ghost" data-close>취소</button></div></form>`);
   $('#ppf').addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(e.target),btn=$('#ppBtn');btn.disabled=true;btn.textContent='문제를 나누는 중…';
-    try{const{bid,probs}=await doUpload(fd.get('file'),t.kind||'복습테스트',t.title,fd.get('mode'));
+    try{const src=fd.get('src');const{bid,probs,hit}=await doUpload(fd.get('file'),t.kind||'복습테스트',t.title,fd.get('mode'),'','',src);
       const old=t.items||[],items=probs.map((p,i)=>({ans:p.ans||old[i]?.ans||'',unit:p.unit||old[i]?.unit||'',type:p.type||old[i]?.type||'',diff:p.diff||old[i]?.diff||'',pts:old[i]?.pts||((t.kind||'복습테스트')==='복습테스트'?10:1),bid,no:i+1}));
-      if(await save('tests/'+id,{...S.tests[id],bid,items})){closeSheet();toast(`${items.length}문항으로 나눠 문항 설정에 넣었어요`);setTimeout(()=>itemSheet('tests',id),300)}}
+      if(await save('tests/'+id,{...S.tests[id],bid,items})){closeSheet();toast(`${items.length}문항으로 나눠 문항 설정에 넣었어요`+(src?` · 교재에서 ${hit}문항 찾음`:''));setTimeout(()=>itemSheet('tests',id),300)}}
     catch(err){toast(err.message||String(err));btn.disabled=false;btn.textContent='올리고 문항 설정하기'}});
 }
 async function uploadBook(f){
