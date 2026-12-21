@@ -309,6 +309,8 @@ const smsHref=(ph,body)=>`sms:${String(ph||'').replace(/[^0-9+]/g,'')}?&body=${e
 const smsQ={};
 const smsBtns=(s,kind,body,key)=>{const sent=S.notes['sms_'+key];smsQ[key]={sid:s.id,body};return `<br>${s.phone?`<button type="button" class="btn sm" data-smssend="${key}">${sent?'문자 다시 보내기':'문자 보내기'}</button> `:''}<button class="btn ghost sm" data-copy="${kind}" data-sid="${s.id}">문구 복사</button> <span class="note">${esc(s.phone||'학부모 연락처 없음')}${sent?' · '+esc(kTime2(sent.at?.slice(11)))+' 보냄':''}</span>`};
 const absMin=()=>+(cfg().abs??15);
+// 출석 marked today after class start + absMin minutes becomes 지각
+let lateCnt=0;const lateFix=(sid,date,sess,st)=>{if(st!=='출석'||date!==today())return st;const s=S.students[sid];const z=s&&sessions({id:sid,...s,cids:s.cids||[]},date).find(x=>x.sess===sess);if(z&&/^\d{1,2}:\d{2}/.test(z.start||'')&&nowMin()>=mins(z.start)+absMin()){lateCnt++;return '지각'}return st};
 
 /* ---------- chrome ---------- */
 const teacher=()=>canEdit&&role==='teacher';
@@ -2075,9 +2077,9 @@ document.addEventListener('click',async e=>{
   if(d.attm){attM=d.attm;render();return}
   if(d.attd){attDay(d.attd);return}
   if(d.attset){const ds=d.d,k=aKey(ds,atC(),attSid),sv=rec(ds,atC(),attSid)?.status,ef=dayPend==='__del'?null:dayPend||sv;let w=d.attset==='__del'?'__del':ef===d.attset?(sv?'__del':null):d.attset;if((w===sv&&S.att[k]?.status)||(w==='__del'&&!sv))w=null;dayPend=w;attDay(ds,1);return}
-  if(d.attsave){const ds=d.attsave,k=aKey(ds,atC(),attSid),nv=$('#attNote')?.value.trim();let w=null;
-    if(dayPend==='__del'){if(await saveMany(attClr(k,attSid,ds,atC()))){dayPend=null;toast('출결을 지웠어요');render();setTimeout(()=>{if($('#sheet').classList.contains('open'))attDay(ds)},350)}return}else if(dayPend)w={sid:attSid,date:ds,sess:atC(),status:dayPend,note:dayPend==='결석'?(nv??S.att[k]?.note??''):''};else if(S.att[k]&&nv!=null&&nv!==(S.att[k].note||''))w={...S.att[k],note:nv};else{toast('바뀐 출결이 없어요');return}
-    if(await saveMany([['att/'+k,w]])){dayPend=null;toast('출결을 저장했어요');render();setTimeout(()=>{if($('#sheet').classList.contains('open'))attDay(ds)},350)}return}
+  if(d.attsave){lateCnt=0;const ds=d.attsave,k=aKey(ds,atC(),attSid),nv=$('#attNote')?.value.trim();let w=null;
+    if(dayPend==='__del'){if(await saveMany(attClr(k,attSid,ds,atC()))){dayPend=null;toast('출결을 지웠어요');render();setTimeout(()=>{if($('#sheet').classList.contains('open'))attDay(ds)},350)}return}else if(dayPend)w={sid:attSid,date:ds,sess:atC(),status:lateFix(attSid,ds,atC(),dayPend),note:dayPend==='결석'?(nv??S.att[k]?.note??''):''};else if(S.att[k]&&nv!=null&&nv!==(S.att[k].note||''))w={...S.att[k],note:nv};else{toast('바뀐 출결이 없어요');return}
+    if(await saveMany([['att/'+k,w]])){dayPend=null;toast(lateCnt?`수업 시작 ${absMin()}분이 지나 지각으로 저장했어요`:'출결을 저장했어요');render();setTimeout(()=>{if($('#sheet').classList.contains('open'))attDay(ds)},350)}return}
   if(d.att){const k=aKey(attDate,cls,d.att),sv=rec(attDate,cls,d.att)?.status,pd=attPend[d.att],ef=pd==='__del'?null:pd||sv;
     const want=ef===d.s?(sv?'__del':null):d.s;document.querySelectorAll('[data-reason]').forEach(i=>attNote[i.dataset.reason]=i.value);
     if(want===null||(want===sv&&S.att[k]?.status))delete attPend[d.att];else if(want==='__del'&&!sv)delete attPend[d.att];else attPend[d.att]=want;render();
@@ -2092,9 +2094,9 @@ document.addEventListener('click',async e=>{
     $('#asOk').addEventListener('click',async()=>{const pick=[...$('#box').querySelectorAll('[data-asi]')].filter(c=>c.checked).map(c=>L[+c.dataset.asi]);if(!pick.length){toast('보낼 학생을 체크해 주세요');return}$('#asOk').disabled=true;const at=today()+'T'+nowHMS();
       if(await saveMany(pick.map(o=>['smsq/'+uid(),{sid:o.s.id,text:o.body,key:o.key,at}]))){closeSheet();toast(pick.length+'명에게 출결 문자를 보냈어요')}else $('#asOk').disabled=false});return}
   if(b.id==='attUndo'){attPend={};attNote={};render();return}
-  if(b.id==='attSaveAll'){document.querySelectorAll('[data-reason]').forEach(i=>attNote[i.dataset.reason]=i.value.trim());const ws=Object.entries(attPend).flatMap(([sid,st])=>{const k=aKey(attDate,cls,sid);return st==='__del'?attClr(k,sid,attDate,cls):[['att/'+k,{sid,date:attDate,sess:cls,status:st,note:st==='결석'?(attNote[sid]??S.att[k]?.note??''):''}]]});
+  if(b.id==='attSaveAll'){lateCnt=0;document.querySelectorAll('[data-reason]').forEach(i=>attNote[i.dataset.reason]=i.value.trim());const ws=Object.entries(attPend).flatMap(([sid,st])=>{const k=aKey(attDate,cls,sid);return st==='__del'?attClr(k,sid,attDate,cls):[['att/'+k,{sid,date:attDate,sess:cls,status:lateFix(sid,attDate,cls,st),note:st==='결석'?(attNote[sid]??S.att[k]?.note??''):''}]]});
     for(const [sid,v] of Object.entries(attNote)){const k=aKey(attDate,cls,sid);if(!attPend[sid]&&S.att[k]&&S.att[k].status==='결석'&&(S.att[k].note||'')!==v)ws.push(['att/'+k,{...S.att[k],note:v}])}
-    if(!ws.length){toast('바뀐 출결이 없어요');return}b.disabled=true;if(await saveMany(ws)){attPend={};attNote={};document.activeElement?.blur?.();render();toast(`${ws.length}명 출결을 저장했어요`)}else b.disabled=false;return}
+    if(!ws.length){toast('바뀐 출결이 없어요');return}b.disabled=true;if(await saveMany(ws)){attPend={};attNote={};document.activeElement?.blur?.();render();toast(`${ws.length}명 출결을 저장했어요`+(lateCnt?` · 수업 시작 ${absMin()}분이 지나 ${lateCnt}명은 지각으로 저장했어요`:''))}else b.disabled=false;return}
   if(d.copy){const s={id:d.sid,...S.students[d.sid]};const rr=rec(attDate,cls,d.sid);copy(d.copy==='in'?msgIn(s,rr?.time||nowHMS(),rr?.status):msgMiss(s));return}
   if(d.score){scoreSheet(d.score);return}
   if(d.items){itemSheet(d.items,d.id);return}
@@ -2153,7 +2155,7 @@ document.addEventListener('submit',async e=>{
     // a student with their own number checks in only with it; everyone else uses today's number
     if(sc?.h?(await scHash(s.id,inp))!==sc.h:inp!==all){toast(sc?.h?'내 출석 번호가 맞지 않아요':'출석 비밀번호가 맞지 않아요');return}
     const now=nowMin(),ses=sessions(s,td),z=ses.find(x=>(!rec(td,x.sess,s.id)||S.att[aKey(td,x.sess,s.id)]?.auto&&S.att[aKey(td,x.sess,s.id)]?.status==='결석'&&!S.checkins[aKey(td,x.sess,s.id)])&&now<mins(x.end));/* an automatic absence can still be turned into 지각 by checking in */if(!z){const off=(s.cids||[]).filter(c=>isOff(c,td)).map(cName);toast(off.length&&!ses.length?`오늘 ${off.join(', ')} 수업은 휴강이에요`:ses.length&&ses.every(x=>rec(td,x.sess,s.id))?'오늘 수업은 이미 출결 처리됐어요':'지금 출석할 수 있는 수업이 없어요');return}
-    const t=nowHMS(),st=now<=mins(z.start)+lateMin()?'출석':'지각';
+    const t=nowHMS(),st=now<=mins(z.start)+lateMin()&&now<mins(z.start)+absMin()?'출석':'지각';
     if(await save('checkins/'+aKey(td,z.sess,s.id),{sid:s.id,date:td,sess:z.sess,time:t,status:st})){toast(st+' 처리됐어요 · '+kTime(t));$('#ckCode')?.blur();setTimeout(render,80)}return}
   if(f.id==='pwForm'){e.preventDefault();const m=$('#pwMsg'),a=$('#pw0').value.trim(),b1=$('#pw1').value.trim(),b2=$('#pw2').value.trim();
     if(a!==curPw(me,parent())){m.textContent='지금 비밀번호가 맞지 않아요.';return}
