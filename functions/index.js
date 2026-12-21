@@ -67,21 +67,13 @@ exports.smsCheckin = onDocumentCreated('checkins/{id}', async e => {
 });
 
 // checked in after the automatic absence: clear that absence (the check-in becomes the record)
+// attendance the teacher sets is never texted automatically; the teacher sends it from 출결 when they choose
 exports.checkinClearsAbsent = onDocumentCreated('checkins/{id}', async e => {
   const v = e.data?.data(); if (!v || !v.sid || (v.status !== '출석' && v.status !== '지각')) return;
   const ref = db.doc('att/' + e.params.id), a = (await ref.get()).data();
   if (a && a.status === '결석' && a.auto) await ref.set({sid: v.sid, date: v.date, sess: v.sess, status: '', note: '', cleared: 1, wasAuto: 1});
 });
 
-// the teacher marks 출석/지각 over an automatic absence (today): send the attendance text too
-exports.smsAfterAbsent = onDocumentWritten('att/{id}', async e => {
-  const a = e.data?.after?.data(), b = e.data?.before?.data();
-  if (!a || !b || b.status !== '결석' || !b.auto) return;
-  if (a.status !== '출석' && a.status !== '지각') return;
-  if (a.date !== kst().date) return;
-  const cn = await clsName(a.sess), t = kst().hms;
-  await notify(e.params.id, 'in', a.sid, (nm, sign) => `${nm}학생 ${md(a.date)}일 ${cn ? cn + ' ' : ''}${a.status}입니다.\n등원시각 ${kTime(t)}\n${sign}`);
-});
 
 // absence (set by the teacher or automatically)
 exports.smsAbsent = onDocumentWritten('att/{id}', async e => {
