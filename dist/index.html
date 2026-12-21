@@ -133,7 +133,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='2f11221-1797832103'</script><script src="app.js?v=2f11221-1797832103"></script>
+<script>window.APPV='0dc0a5a-1797832425'</script><script src="app.js?v=0dc0a5a-1797832425"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -620,15 +620,19 @@ document.addEventListener('change',e=>{const x=e.target;if(!x.dataset||!x.datase
 let tdF={f:'',t:''};
 document.addEventListener('change',e=>{const x=e.target;if(!x.dataset||!x.dataset.tdf)return;tdF[x.dataset.tdf]=x.value;x.blur();render()},true);
 function vTests(){
-  const all=byDate(S.tests).filter(cidMatch),ts=all.filter(t=>(!tdF.f||(t.date||'')>=tdF.f)&&(!tdF.t||(t.date||'')<=tdF.t));
-  const bar=`<div class="bar" style="margin-bottom:10px;gap:6px"><b style="font-size:14px">테스트 기간</b><input type="date" data-tdf="f" value="${esc(tdF.f)}" style="width:auto;min-height:36px">~<input type="date" data-tdf="t" value="${esc(tdF.t)}" style="width:auto;min-height:36px">${tdF.f||tdF.t?`<span class="note">${ts.length}개</span><button type="button" class="btn ghost sm" data-tdfx="1">기간 지우기</button>`:''}</div>`;
+  // same layout as the 과제 tab: period (default this month) · class averages · list
+  const F=PB.tts.F,all=byDate(S.tests).filter(cidMatch),ts=all.filter(t=>pbIn(F,t.date));
+  const bar=`<div class="sec" style="padding:10px 12px">${pbBar('tts')}<span class="note">${pbLbl(F)} 테스트 ${ts.length}개</span></div>`;
   if(!all.length)return `<div class="empty">테스트가 아직 없어요. 위에서 추가하세요.</div>`;
-  if(!ts.length)return bar+`<div class="empty">이 기간에 본 테스트가 없어요.</div>`;
+  if(!ts.length)return bar+`<div class="empty">${pbLbl(F)}에 본 테스트가 없어요.</div>`;
+  const cids0=[...new Set(ts.filter(t=>t.kind!=='재시험').map(t=>t.cid).filter(c=>c&&S.classes[c]))];
+  const cAv=cid=>{const L=ts.filter(t=>t.cid===cid&&t.kind!=='재시험'),P=L.flatMap(t=>testTable(t).rs.map(o=>o.r.mx?o.r.sc/o.r.mx*100:null).filter(v=>v!=null));return{n:L.length,p:P.length?avg(P):null}};
+  const top=cids0.length?`<div class="sec"><h2>반별 평균 성적 <span class="note">${pbLbl(F)} · 테스트 ${ts.filter(t=>t.kind!=='재시험').length}개 기준 · 만점 대비 %</span></h2><div class="kpis">${cids0.map(c=>{const a=cAv(c);return `<div class="kpi"><b>${pctTxt(a.p==null?null:Math.round(a.p))}</b><span>${esc(cName(c))} 평균 · 테스트 ${a.n}개</span></div>`}).join('')}</div></div>`:'';
   const tRow=t=>{const tb=testTable(t),mx=hasItems(t)?grade(t.items,[]).mx:(+t.max||100);
    return `<div class="row trow"><button type="button" class="t" data-tdetail="${t.id}" style="all:unset;cursor:pointer;flex:1;min-width:0;display:grid;gap:2px"><b><span class="tag">${esc(t.kind||'테스트')}</span>${gsTag(t.gs||S.books[t.bid]?.gs)}${esc(t.title)} <span class="note" style="font-weight:400">›</span></b><small>${md(t.date)} · ${esc(cName(t.cid)||'전체')} · ${hasItems(t)?t.items.length+'문항 · ':''}만점 ${mx} · 응시 ${tb.n}명 · 반평균 ${tb.avgSc??'–'}점${tb.n?' · 최고 '+tb.rs[0].r.sc+' · 최저 '+tb.rs[tb.n-1].r.sc:''}</small></button>
    ${(t.sids||[]).length?`<small style="flex-basis:100%;order:-1" class="note">배정 ${(t.sids||[]).length}명 · 제출 ${(t.sids||[]).filter(x=>tAns(t,x)).length}명${t.due?' · 기한 '+kDT(t.due):''}</small>`:''}${t.bid&&S.books[t.bid]?`<button class="btn sm" data-score="${t.id}">답안 입력·채점</button><button class="btn ghost sm" data-items="tests" data-id="${t.id}">문항 설정</button>`:`<button class="btn sm" data-items="tests" data-id="${t.id}">문항 직접 설정</button><button class="btn ghost sm" data-score="${t.id}">${hasItems(t)?'답안 입력·채점':'점수 입력'}</button>`}<button class="btn ghost sm" data-tdetail="${t.id}">분석</button><button class="btn ghost sm" data-edtest="${t.id}">수정</button></div>`};
   const main=ts.filter(t=>t.kind!=='재시험'),rts=ts.filter(t=>t.kind==='재시험'),cand=reCand(all).length;
-  return bar+`<div class="list">${main.map(tRow).join('')}</div>`+(cand||rts.length?`<div class="sec" style="border:2px solid var(--acc);margin-top:14px"><h2 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="grow">재시험 <span class="note">${rts.length}개${cand?' · 재시험 대상 '+cand+'명':''}</span></span>${cand?'<button type="button" class="btn sm" data-remk="1">재시험 대상 골라 시험 만들기</button>':''}</h2>${rts.length?`<div class="list">${rts.map(tRow).join('')}</div>`:'<p class="note" style="margin:0">아직 만든 재시험이 없어요.</p>'}</div>`:'');
+  return bar+top+`<h2 style="margin:4px 0 8px">${pbLbl(F)} 테스트 목록</h2><div class="list">${main.map(tRow).join('')}</div>`+(cand||rts.length?`<div class="sec" style="border:2px solid var(--acc);margin-top:14px"><h2 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="grow">재시험 <span class="note">${rts.length}개${cand?' · 재시험 대상 '+cand+'명':''}</span></span>${cand?'<button type="button" class="btn sm" data-remk="1">재시험 대상 골라 시험 만들기</button>':''}</h2>${rts.length?`<div class="list">${rts.map(tRow).join('')}</div>`:'<p class="note" style="margin:0">아직 만든 재시험이 없어요.</p>'}</div>`:'');
 }
 // item table order: 기본 (item order) / 오답률 높은 순 / 2번 이상 오답률 높은 순
 let qSort='base',qRe=null;
@@ -663,8 +667,10 @@ function vHw(){
   const cids=[...new Set(hs.map(h=>h.cid).filter(c=>c&&S.classes[c]))];
   const top=cids.length?`<div class="sec"><h2>반별 평균 과제 완성도 <span class="note">${pbLbl(F)} · 과제 ${hs.length}개 기준</span></h2><div class="kpis">${cids.map(c=>{const a=cAvg(c);return `<div class="kpi"><b>${pctTxt(a.done)}</b><span>${esc(cName(c))} 평균 완성도 · 과제 ${a.n}개${a.rate!=null?' · 정답률 '+pctTxt(a.rate):''}</span></div>`}).join('')}</div></div>`:'';
   return bar+top+`<h2 style="margin:4px 0 8px">${pbLbl(F)} 과제 목록</h2><div class="list">${hs.map(h=>{const ss=studs().filter(s=>forHw(h,s));const rs=ss.map(s=>hwRes(h,s.id)).filter(Boolean);const it=hasItems(h);
-   return `<div class="row"><div class="t"><b>${esc(h.title)}</b><small>${md(h.date)} 수업 · ${esc(cName(h.cid)||'전체')}${h.due?' · 마감 '+dueTxt(h.due):''}${it?' · '+h.items.length+'문항 자동채점':''} · ${it?'제출':'검사'} ${rs.length}/${ss.length}명 · <b>${esc(cName(h.cid)||'전체')} 평균 완성도 ${pctTxt(hwCAvg(h))}</b>${it?' · 평균 정답률 '+pctTxt(avg(ss.map(s=>hwResZ(h,s.id)?.rate||0))):''}</small>${h.desc?`<small style="display:block">${esc(h.desc)}</small>`:''}</div>
-   <button class="btn ghost sm" data-items="hw" data-id="${h.id}">문항 설정</button>${it?`<button class="btn sm" data-hwst="${h.id}">제출 현황</button>`:`<button class="btn sm" data-rec="${h.id}">완성도·성취도</button>`}<button class="btn ghost sm" data-edhw="${h.id}">수정</button></div>`}).join('')}</div>`;
+   // same layout as a test row: title opens the analysis, then 답안 입력 · 문항 설정 · 분석 · 수정
+   const an=it?`data-hwst="${h.id}"`:`data-rec="${h.id}"`;
+   return `<div class="row trow"><button type="button" class="t" ${an} style="all:unset;cursor:pointer;flex:1;min-width:0;display:grid;gap:2px"><b><span class="tag">과제</span>${gsTag(h.gs||S.books[h.bid]?.gs)}${esc(h.title)} <span class="note" style="font-weight:400">›</span></b><small>${md(h.date)} · ${esc(cName(h.cid)||'전체')} · ${it?h.items.length+'문항 · ':''}${h.due?'마감 '+dueTxt(h.due)+' · ':''}${it?'제출':'검사'} ${rs.length}/${ss.length}명 · 평균 완성도 ${pctTxt(hwCAvg(h))}${it?' · 평균 정답률 '+pctTxt(avg(ss.map(s=>hwResZ(h,s.id)?.rate||0))):''}</small>${h.desc?`<small class="note">${esc(h.desc)}</small>`:''}</button>
+   ${it?`<button class="btn sm" data-hwbulk="${h.id}">답안 입력·채점</button><button class="btn ghost sm" data-items="hw" data-id="${h.id}">문항 설정</button>`:`<button class="btn sm" data-items="hw" data-id="${h.id}">문항 직접 설정</button><button class="btn ghost sm" data-rec="${h.id}">완성도·성취도 입력</button>`}<button class="btn ghost sm" ${an}>분석</button><button class="btn ghost sm" data-edhw="${h.id}">수정</button></div>`}).join('')}</div>`;
 }
 function hwView(id,sid){const h={...S.hw[id],id},sb=S.hwsub[id+'_'+sid],st=S.students[sid];if(!sb||!st)return;
   openSheet(`<div class="bar" style="margin-bottom:6px"><button type="button" class="btn ghost sm" data-hwst="${id}">← 제출 현황</button><b>${esc(st.name)}</b></div><div id="gaBox"></div>`);
@@ -1239,7 +1245,7 @@ function trendSvg(L){const W=320,H=150,l=30,r=14,t=16,b=26,pw=W-l-r,ph=H-t-b,n=L
    ${lab.map(i=>`<text x="${X(i)}" y="${H-8}" text-anchor="${n===1?'middle':i===0?'start':i===n-1?'end':'middle'}" font-size="10" fill="var(--mute)">${md(L[i].d)}</text>`).join('')}</svg>`}
 let trF={m:today().slice(0,7),f:'',t:''},trX={},trN=0;
 // month / date-range filter bar: picking a date only remembers it, the 확인 button applies it
-const PB={tr:{get F(){return trF},set F(v){trF=v},re:()=>trRe()},hw:{F:{m:today().slice(0,7),f:'',t:''},re:()=>render()},rp:{F:{m:today().slice(0,7),f:'',t:''},re:()=>render()},lec:{F:{m:today().slice(0,7),f:'',t:''},re:()=>render()},thw:{F:{m:today().slice(0,7),f:'',t:''},re:()=>render()}},pbP={};
+const PB={tr:{get F(){return trF},set F(v){trF=v},re:()=>trRe()},hw:{F:{m:today().slice(0,7),f:'',t:''},re:()=>render()},rp:{F:{m:today().slice(0,7),f:'',t:''},re:()=>render()},lec:{F:{m:today().slice(0,7),f:'',t:''},re:()=>render()},thw:{F:{m:today().slice(0,7),f:'',t:''},re:()=>render()},tts:{F:{m:today().slice(0,7),f:'',t:''},re:()=>render()}},pbP={};
 const pbIn=(F,d)=>F.f||F.t?(!F.f||(d||'')>=F.f)&&(!F.t||(d||'')<=F.t):F.m?(d||'').startsWith(F.m):true;
 const pbLbl=F=>{const [Y,M]=(F.m||today().slice(0,7)).split('-').map(Number);return F.f||F.t?`${F.f?md(F.f):'처음'} ~ ${F.t?md(F.t):'오늘'}`:F.m?`${Y}년 ${M}월`:'전체 기간'};
 function pbBar(ns){const F=PB[ns].F,[Y,M]=(F.m||today().slice(0,7)).split('-').map(Number),mv=n=>{const d=new Date(Y,M-1+n,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
@@ -1643,6 +1649,36 @@ function ansSheet(id){
     ss.forEach(s=>{const a=t.items.map((_,i)=>plainAns($(`#af [data-as="${s.id}"][data-ai="${i}"]`)?.value||''));if(a.every(x=>!x))delete answers[s.id];else answers[s.id]=a});
     const fw=Object.keys(FX).map(sid=>{const f=t.items.map((_,i)=>plainAns($(`#af [data-fs="${sid}"][data-ai="${i}"]`)?.value||''));return JSON.stringify(f)!==JSON.stringify(FX[sid].map(x=>plainAns(x??'')))?['tsub/'+id+'_'+sid,{...(S.tsub?.[id+'_'+sid]||{tid:id,sid,answers:A[sid],at:today()+'T'+nowHMS()}),fix:f,fixAt:today()+'T'+nowHMS()}]:null}).filter(Boolean);
     if(await save('tests/'+id,{...S.tests[id],answers})&&(!fw.length||await saveMany(fw))){closeSheet();toast('채점해서 저장했어요')}});
+}
+// teacher enters homework answers for the whole class, same boxes as the test answer sheet
+// first answers are graded (completion, accuracy); the second row holds the corrected answers
+function hwAnsSheet(id){
+  const h={...S.hw[id],id},ss=studs().filter(s=>forHw(h,s)),SB=Object.fromEntries(ss.map(s=>[s.id,S.hwsub[id+'_'+s.id]]).filter(x=>x[1])),n=h.items.length;
+  const A=Object.fromEntries(Object.entries(SB).map(([k,x])=>[k,x.first||x.answers||[]]));
+  const FX=Object.fromEntries(Object.entries(SB).filter(([k,x])=>grade(h.items,A[k],x.qs).wrong.length||x.first&&JSON.stringify(x.first)!==JSON.stringify(x.answers)).map(([k,x])=>[k,x.answers||A[k]]));
+  const cst=(it,v)=>norm(v)===''?SKY:isOk(it,v)?'border:2px solid var(--ok);background:#e8f5ec;color:var(--ok);font-weight:700':'border:2px solid var(--acc);background:#fdecea;color:var(--acc);font-weight:700';
+  const fx3=(it,i,sid,v)=>A[sid]&&!isOk(it,A[sid][i]??'')&&norm(v)!==''&&isOk(it,v),fxS=(it,i,sid,v)=>fx3(it,i,sid,v)?'border:2px solid #e0a100;background:#fff6d6;color:#8a6400;font-weight:700':cst(it,v);
+  const sum=sid=>{const a=h.items.map((_,i)=>$(`#haf [data-as="${sid}"][data-ai="${i}"]`)?.value||'');if(a.every(x=>!x.trim()))return '미제출';const g=grade(h.items,a,SB[sid]?.qs);return `완성도 ${Math.round(g.ans/g.n*100)}% · 정답률 ${Math.round(g.ok/g.n*100)}% · 틀림 ${g.wrong.length-(g.n-g.ans)} · 미응답 ${g.n-g.ans}`};
+  const box=(sid,i,it,v,attr,st)=>`<label style="display:grid;gap:2px;font-size:12px;color:var(--mute)">${esc(it.no||i+1)}번${(SB[sid]?.qs||[]).includes(i)?' <b style="color:#8e44ad">질문</b>':''}<input ${attr}="${sid}" data-ai="${i}" value="${esc(v)}" autocomplete="off" style="min-height:36px;padding:4px 6px;${st}"></label>`;
+  openSheet(`<form class="f" id="haf"><h2 style="margin:0">${esc(h.title)} 답안 입력</h2><p class="note">${n}문항 · 학생마다 문항 칸에 답을 적어요. 맞으면 초록, 틀리면 빨강으로 바로 보여요. 모르는 문항은 비워 두면 미응답이에요. 모든 칸이 비어 있으면 미제출이에요. 객관식 답은 "한 줄 입력"에 붙여넣어도 돼요 (예: 3 5 2 4 1 또는 35241).</p>
+   <div class="list">${ss.map(s=>{const a=A[s.id]||[];return `<div class="row" style="display:grid;gap:6px"><div class="bar" style="margin:0;gap:8px"><b>${esc(s.name)}</b><span class="note" id="hpv_${s.id}"></span><input data-line="${s.id}" placeholder="한 줄 입력" autocomplete="off" style="margin-left:auto;width:160px;min-height:32px"></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px">${h.items.map((it,i)=>box(s.id,i,it,String(a[i]??''),'data-as',cst(it,String(a[i]??'')))).join('')}</div>
+    ${FX[s.id]?`<small style="color:var(--mute);margin-top:4px"><b style="color:var(--ink)">고친 답</b> · 오답 완료 확인에 쓰여요 (완성도·정답률은 위의 처음 답으로 매겨요)</small><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px">${h.items.map((it,i)=>{const v=String(FX[s.id][i]??'');return box(s.id,i,it,v,'data-fs',fxS(it,i,s.id,v))}).join('')}</div>`:''}</div>`}).join('')||'<p class="note">이 과제를 받는 학생이 없어요.</p>'}</div>
+   <div class="bar"><button class="btn">채점하고 저장</button><button type="button" class="btn ghost" data-close>취소</button></div></form>`,1);
+  ss.forEach(s=>{const e=$('#hpv_'+s.id);if(e)e.textContent=sum(s.id)});
+  $('#haf').addEventListener('input',e=>{const x=e.target;
+    if(x.dataset.fs){const i=+x.dataset.ai;x.style.cssText='min-height:36px;padding:4px 6px;'+fxS(h.items[i],i,x.dataset.fs,x.value);return}
+    if(x.dataset.as){x.style.cssText='min-height:36px;padding:4px 6px;'+cst(h.items[+x.dataset.ai],x.value);$('#hpv_'+x.dataset.as).textContent=sum(x.dataset.as);return}
+    if(x.dataset.line){const sid=x.dataset.line,a=parseAns(x.value,n)||[];h.items.forEach((it,i)=>{const b=$(`#haf [data-as="${sid}"][data-ai="${i}"]`);if(b){b.value=a[i]??'';b.style.cssText='min-height:36px;padding:4px 6px;'+cst(it,b.value)}});$('#hpv_'+sid).textContent=sum(sid)}});
+  $('#haf').addEventListener('keydown',e=>{const x=e.target;if(e.key==='Enter'&&(x.dataset.as||x.dataset.fs)){e.preventDefault();const nx=x.closest('label').nextElementSibling?.querySelector('input');(nx||x).focus()}});
+  $('#haf').addEventListener('submit',async e=>{e.preventDefault();const at=today()+'T'+nowHMS(),ws=[];
+    ss.forEach(s=>{const k=id+'_'+s.id,old=SB[s.id],a=h.items.map((_,i)=>plainAns($(`#haf [data-as="${s.id}"][data-ai="${i}"]`)?.value||''));
+      if(a.every(x=>!x)){if(old)ws.push(['hwsub/'+k,null]);return}
+      const f=FX[s.id]?h.items.map((_,i)=>plainAns($(`#haf [data-fs="${s.id}"][data-ai="${i}"]`)?.value||'')):a;
+      const cur=f.some(x=>x)?f:a;if(old&&JSON.stringify(old.first||old.answers)===JSON.stringify(a)&&JSON.stringify(old.answers)===JSON.stringify(cur))return;
+      ws.push(['hwsub/'+k,{...(old||{}),hid:id,sid:s.id,first:a,answers:cur,blank:blankNos(h.items,a),at:old?.at||at,...(old?{}:{by:'t'})}])});
+    if(!ws.length){closeSheet();toast('바뀐 답안이 없어요');return}
+    if(await saveMany(ws)){closeSheet();toast(`${ws.length}명 답안을 채점해서 저장했어요`)}});
 }
 function scoreSheet(id){
   if(hasItems(S.tests[id]))return ansSheet(id);
@@ -2202,6 +2238,7 @@ document.addEventListener('click',async e=>{
     if(!ws.length){toast('바뀐 출결이 없어요');return}b.disabled=true;if(await saveMany(ws)){attPend={};attNote={};document.activeElement?.blur?.();render();toast(`${ws.length}명 출결을 저장했어요`+(lateCnt?` · 수업 시작 ${absMin()}분이 지나 ${lateCnt}명은 지각으로 저장했어요`:''))}else b.disabled=false;return}
   if(d.copy){const s={id:d.sid,...S.students[d.sid]};const rr=rec(attDate,cls,d.sid);copy(d.copy==='in'?msgIn(s,rr?.time||nowHMS(),rr?.status):msgMiss(s));return}
   if(d.score){scoreSheet(d.score);return}
+  if(d.hwbulk){hwAnsSheet(d.hwbulk);return}
   if(d.items){itemSheet(d.items,d.id);return}
   if(d.tdfx){tdF={f:'',t:''};render();return}
   if(d.tdetail){testDetail(d.tdetail,teacher()?null:(d.sid||'__none'));return}
