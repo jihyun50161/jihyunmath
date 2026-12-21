@@ -2152,7 +2152,7 @@ document.addEventListener('submit',async e=>{
     if(!code){toast('오늘 출석 비밀번호가 아직 없어요. 선생님께 말씀드리세요');return}
     // a student with their own number checks in only with it; everyone else uses today's number
     if(sc?.h?(await scHash(s.id,inp))!==sc.h:inp!==all){toast(sc?.h?'내 출석 번호가 맞지 않아요':'출석 비밀번호가 맞지 않아요');return}
-    const now=nowMin(),ses=sessions(s,td),z=ses.find(x=>!rec(td,x.sess,s.id)&&now<mins(x.end));if(!z){const off=(s.cids||[]).filter(c=>isOff(c,td)).map(cName);toast(off.length&&!ses.length?`오늘 ${off.join(', ')} 수업은 휴강이에요`:ses.length&&ses.every(x=>rec(td,x.sess,s.id))?'오늘 수업은 이미 출결 처리됐어요':'지금 출석할 수 있는 수업이 없어요');return}
+    const now=nowMin(),ses=sessions(s,td),z=ses.find(x=>(!rec(td,x.sess,s.id)||S.att[aKey(td,x.sess,s.id)]?.auto&&S.att[aKey(td,x.sess,s.id)]?.status==='결석'&&!S.checkins[aKey(td,x.sess,s.id)])&&now<mins(x.end));/* an automatic absence can still be turned into 지각 by checking in */if(!z){const off=(s.cids||[]).filter(c=>isOff(c,td)).map(cName);toast(off.length&&!ses.length?`오늘 ${off.join(', ')} 수업은 휴강이에요`:ses.length&&ses.every(x=>rec(td,x.sess,s.id))?'오늘 수업은 이미 출결 처리됐어요':'지금 출석할 수 있는 수업이 없어요');return}
     const t=nowHMS(),st=now<=mins(z.start)+lateMin()?'출석':'지각';
     if(await save('checkins/'+aKey(td,z.sess,s.id),{sid:s.id,date:td,sess:z.sess,time:t,status:st})){toast(st+' 처리됐어요 · '+kTime(t));$('#ckCode')?.blur();setTimeout(render,80)}return}
   if(f.id==='pwForm'){e.preventDefault();const m=$('#pwMsg'),a=$('#pw0').value.trim(),b1=$('#pw1').value.trim(),b2=$('#pw2').value.trim();
