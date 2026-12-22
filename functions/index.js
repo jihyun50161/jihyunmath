@@ -214,6 +214,7 @@ async function hwText(cid, date) {
 async function syncLesson(tok, id, sc, date) {
   const p = (await db.doc(`plan/${sc.cid}_${date}`).get()).data();
   if (!p || p.off || !String(p.done || '').trim()) return 'skip';
+  { const [y, m, dd] = date.split('-').map(Number), w = DAY[new Date(Date.UTC(y, m - 1, dd)).getUTCDay()]; if (!parseSched(sc.c.sched).some(x => x.day === w)) return 'skip (보강일)'; } // 정규 수업일만; rows already written are left as they are
   const rows = await getVals(tok, id, TAB_P, 'A1:G2000'), d = yymmdd(date), C = i => String(rows[i]?.[2] || '').trim(), D = i => String(rows[i]?.[3] || '').trim();
   const hwT = await hwText(sc.cid, date), vals = [[d, String(p.done || '').trim(), String(p.next || '').trim()]];
   let at = rows.findIndex((r, i) => C(i) === sc.name && D(i) === d);
@@ -235,10 +236,9 @@ async function syncMonth(tok, id, sc, ym) {
   const [Y, M] = ym.split('-').map(Number), n = new Date(Date.UTC(Y, M, 0)).getUTCDate(), days = new Set(parseSched(sc.c.sched).map(x => x.day));
   if (!days.size) return 'no sched';
   const pq = await db.collection('plan').where('cid', '==', sc.cid).get(), off = {};
-  const extra = new Set(); // a lesson written on a day off the timetable (보강) counts too
-  pq.docs.forEach(d => { const p = d.data(); if (!String(p.date || '').startsWith(ym)) return; if (p.off) off[p.date] = p.offWhy || ''; else if (String(p.done || p.exp || '').trim()) extra.add(p.date); });
+    pq.docs.forEach(d => { const p = d.data(); if (!String(p.date || '').startsWith(ym)) return; if (p.off) off[p.date] = p.offWhy || ''; /* 보강일 (off the timetable) are not added to 회차표 */ });
   const ds = [], offs = [];
-  for (let d = 1; d <= n; d++) { const s = `${ym}-${pad(d)}`, w = DAY[new Date(Date.UTC(Y, M - 1, d)).getUTCDay()]; if (!days.has(w) && !extra.has(s)) continue; if (s in off) offs.push(`${M}/${d}${off[s] ? ' ' + off[s] : ''} 휴강`); else ds.push(String(d)); }
+  for (let d = 1; d <= n; d++) { const s = `${ym}-${pad(d)}`, w = DAY[new Date(Date.UTC(Y, M - 1, d)).getUTCDay()]; if (!days.has(w)) continue; if (s in off) offs.push(`${M}/${d}${off[s] ? ' ' + off[s] : ''} 휴강`); else ds.push(String(d)); }
   const rows = await getVals(tok, id, TAB_R, 'A1:V1000'), A = i => String(rows[i]?.[0] || '').trim(), E = i => String(rows[i]?.[4] || '').trim();
   const wk = WEEK.filter(w => days.has(w)).join(''), F = i => String(rows[i]?.[5] || '').trim(), C = i => String(rows[i]?.[2] || '').trim();
   let at = rows.findIndex((r, i) => A(i).startsWith(ym) && E(i) === sc.name), fresh = false;
