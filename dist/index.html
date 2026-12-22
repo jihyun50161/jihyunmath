@@ -133,7 +133,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='53fc55d-1797919453'</script><script src="app.js?v=53fc55d-1797919453"></script>
+<script>window.APPV='67e95b3-1797933785'</script><script src="app.js?v=67e95b3-1797933785"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -152,7 +152,7 @@ const kTime=t=>{if(!t)return'';const[h,m,s]=t.split(':');return (+h)+'시'+m+'�
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const okUrl=u=>/^https:\/\//.test(u||'');
 const ACH=['상','중','하'];
-const COLS=['classes','students','pw','codes','checkins','att','tests','hw','hwsub','media','checks','config','school','qna','folders','vreq','notes','notices','watch','books','bfold','plan','tsub','lfold','sup'];
+const COLS=['classes','students','pw','codes','checkins','att','tests','hw','hwsub','media','checks','config','school','qna','folders','vreq','notes','notices','watch','books','bfold','plan','tsub','lfold','sup','ann'];
 const S={};COLS.forEach(k=>S[k]={});S.priv={};S.cons={};const RAW={students:{}};window.__S=()=>S;
 const live={};
 let db=null,canEdit=false,mode='loading',tab='home',cls='',attDate=today(),me=null,role=null,lgRole='student',pending=false;
@@ -169,10 +169,10 @@ students:'<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4
 me:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7"/>',
 plan:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M7 13h4M7 17h7"/>',
 cons:'<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>'};
-const TT={home:'홈',att:'출결',tests:'테스트',hw:'과제',notice:'알림장',satt:'출결',sgr:'테스트',shw:'과제',files:'문제 파일',nbox:'알림장함',snb:'알림장',media:'강의실',tlib:'자료실',rep:'리포트',qna:'Q&A',students:'반·학생',cons:'상담',plan:'진도표',splan:'진도표',shome:'홈',lec:'강의실',lib:'자료실',me:'마이'};
+const TT={home:'홈',att:'출결',tests:'테스트',hw:'과제',notice:'알림장',satt:'출결',sgr:'테스트',shw:'과제',files:'문제 파일',nbox:'알림장함',snb:'알림장',media:'강의실',tlib:'자료실',rep:'리포트',qna:'Q&A',students:'반·학생',cons:'상담',ann:'공지사항',sann:'공지사항',plan:'진도표',splan:'진도표',shome:'홈',lec:'강의실',lib:'자료실',me:'마이'};
 ICON.notice='<path d="M5 3h11l3 3v15H5z"/><path d="M8 9h8M8 13h8M8 17h5"/>';ICON.lec=ICON.media;ICON.satt=ICON.att;ICON.shw=ICON.hw;ICON.sgr='<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>';ICON.files='<path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 14l3-3 3 3M12 11v7"/>';ICON.nbox='<path d="M3 7l3-4h12l3 4v13H3z"/><path d="M3 7h18M9 12h6"/>';ICON.snb=ICON.notice;ICON.lib='<path d="M3 6h6l2 2h10v11H3z"/>';ICON.tlib=ICON.lib;ICON.rep='<path d="M4 20V4M4 20h16"/><path d="M8 16l4-5 3 3 5-7"/>';
 ICON.qna='<path d="M4 4h16v12H8l-4 4z"/><path d="M9 9h6M9 12h4"/>';
-ICON.shome=ICON.home;ICON.splan=ICON.plan;
+ICON.ann='<path d="M3 10v4h3l7 5V5L6 10z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/>';ICON.sann=ICON.ann;ICON.shome=ICON.home;ICON.splan=ICON.plan;
 
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2400)}
 const PF=['phone','sphone','school','grade'];
@@ -421,7 +421,7 @@ let lateCnt=0;const lateFix=(sid,date,sess,st)=>{if(st!=='출석'||date!==today(
 const teacher=()=>canEdit&&role==='teacher';
 const parent=()=>role==='parent';
 const meS=()=>!teacher()&&(role==='student'||role==='parent')&&me&&S.students[me]?{id:me,...S.students[me],cids:S.students[me].cids||[]}:null;
-function tabsFor(){return teacher()?['home','att','tests','hw','plan','notice','files','media','tlib','rep','qna','cons','students']:(meS()?(parent()?['shome','satt','sgr','shw','rep','splan','lec','lib','snb','me']:['shome','satt','sgr','shw','rep','splan','lec','lib','snb','qna','me']):[])}
+function tabsFor(){return teacher()?['home','att','tests','hw','plan','ann','notice','files','media','tlib','rep','qna','cons','students']:(meS()?(parent()?['shome','sann','satt','sgr','shw','rep','splan','lec','lib','snb','me']:['shome','sann','satt','sgr','shw','rep','splan','lec','lib','snb','qna','me']):[])}
 function drawChrome(){
   const s=meS();
   $('#ttl').textContent=teacher()?'jhyunmath':(s?s.name+(parent()?' 학생 학부모님':' 학생'):'jhyunmath');
@@ -439,7 +439,7 @@ function clsPills(all){
 function drawTools(){
   const T=$('#tools');
   if(!teacher()){T.innerHTML='';return}
-  const add={tests:'+ 테스트 추가',hw:'+ 과제 입력',media:'+ 강의 영상 추가',students:'+ 신규생 등록'}[tab];
+  const add={ann:'+ 공지 올리기',tests:'+ 테스트 추가',hw:'+ 과제 입력',media:'+ 강의 영상 추가',students:'+ 신규생 등록'}[tab];
   T.innerHTML=`<div class="bar"><h2 class="grow" style="margin:0">${TT[tab]}</h2>${tab==='att'||tab==='notice'?`<input type="date" id="attDate" value="${attDate}" style="width:auto">`:''}${tab==='tlib'?'<button class="btn ghost" id="addFolder">+ 자료실 폴더</button><button class="btn ghost" id="addFile">+ 자료 올리기</button>':''}${tab==='hw'?'<button class="btn ghost" id="addBook">+ 교재 올리기</button>':''}${tab==='notice'?'<button class="btn ghost" id="nbHist">지난 알림장</button><button class="btn ghost" id="bulkSms">단체 문자</button>':''}${tab==='tests'?'<button class="btn ghost" id="rndTest">교재에서 랜덤 복습테스트</button>':''}${tab==='students'?`<button class="btn ghost" id="cfgBtn">학원 설정</button><button class="btn ghost" id="clsWipe" style="color:var(--bad)">반 기록 지우기</button><button class="btn ghost" id="addCls">+ 반 추가</button><button class="btn ${stView==='status'?'':'ghost'}" id="stStatus">${stView==='status'?'← 반 목록':'학생 현황'}</button>`:''}${add?`<button class="btn" id="add">${add}</button>`:''}</div>${tab!=='students'&&tab!=='media'&&tab!=='files'&&tab!=='cons'?clsPills(tab!=='att'&&tab!=='notice'&&tab!=='plan'&&tab!=='rep'):''}`;
 }
 function render(){
@@ -448,8 +448,8 @@ function render(){
   if(a&&$('#view').contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)){pending=true;return}
   pending=false;
   const v=$('#view');
-  if(teacher())v.innerHTML=({home:vHome,att:vAtt,tests:vTests,hw:vHw,notice:vNotice,files:vFiles,nbox:vNbox,media:vMedia,tlib:vTLib,rep:vRep,qna:vQna,cons:vCons,plan:vPlan,students:vStudents}[tab]||vHome)();
-  else v.innerHTML=meS()?(tab==='me'?vMy():tab==='qna'?vQna():tab==='snb'?vNbox():tab==='satt'?vSAtt():tab==='sgr'?vSGr():tab==='shw'?vSHw():tab==='splan'?vPlan(true):tab==='lec'?vLec('video'):tab==='lib'?vLec('file'):tab==='rep'?vRep():vSHome()):vLogin();
+  if(teacher())v.innerHTML=({home:vHome,att:vAtt,tests:vTests,hw:vHw,notice:vNotice,files:vFiles,nbox:vNbox,media:vMedia,tlib:vTLib,rep:vRep,qna:vQna,cons:vCons,ann:vAnn,plan:vPlan,students:vStudents}[tab]||vHome)();
+  else v.innerHTML=meS()?(tab==='me'?vMy():tab==='qna'?vQna():tab==='snb'?vNbox():tab==='sann'?vAnn():tab==='satt'?vSAtt():tab==='sgr'?vSGr():tab==='shw'?vSHw():tab==='splan'?vPlan(true):tab==='lec'?vLec('video'):tab==='lib'?vLec('file'):tab==='rep'?vRep():vSHome()):vLogin();
 }
 document.addEventListener('focusout',()=>setTimeout(()=>{if(pending)render()},50));
 function full(){drawChrome();drawTools();render()}
@@ -1227,7 +1227,8 @@ function vSHome(){
   // 2 오늘의 과제
   // today's homework plus every homework whose due date has not passed
   const hwT=x.hws.filter(h=>h.date===td),hwOpen=x.hws.filter(h=>h.date!==td&&h.due&&hwEnd(h)>=nowDT()),hwShow=hwT.length||hwOpen.length?[...hwT,...hwOpen]:x.hws.slice(0,2);
-  return `${parent()?'':`<div class="chk"><h2>오늘 출석 체크</h2>
+  const an=annList().filter(a=>a.pin||(a.at&&Date.now()-new Date(a.at).getTime()<7*864e5)).slice(0,3),anB=an.length?`<div class="sec"><h2 style="display:flex;align-items:center;gap:8px"><span class="grow">공지사항</span><button class="btn ghost sm" data-tab="sann">전체 보기</button></h2><div class="list">${an.map(a=>annCard(a)).join('')}</div></div>`:'';
+  return anB+`${parent()?'':`<div class="chk"><h2>오늘 출석 체크</h2>
    ${open?`<p class="note" style="margin:0 0 10px">${esc(open.name)} ${hm(open.start)} 시작 · 선생님이 알려준 출석 비밀번호를 입력하세요</p><form class="bar" id="ckForm" style="margin:0"><input id="ckCode" class="big" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="----"><button class="btn">출석하기</button></form>`:`<p class="note" style="margin:0">${se.length?'오늘 체크할 수업이 더 없어요.':(s.cids||[]).some(c=>isOff(c,td))?`오늘 ${esc((s.cids||[]).filter(c=>isOff(c,td)).map(cName).join(', '))} 수업은 휴강이에요.`:'오늘은 수업이 없어요.'}</p>`}
    ${done.map(({z,r})=>`<p style="margin:8px 0 0">${esc(z.name)} · <b>${esc(r.status)}</b>${r.time?' · 등원 '+esc(kTime(r.time)):''}</p>`).join('')}</div>`}<div class="cols">
   <div class="sec"><h2><span class="n">1</span>시간표</h2><div class="sched">${sched.map(c=>`<div><b>${esc(c.name)}</b><span>${c.list.map(z=>z.day+' '+hm(z.start)+'–'+hm(z.end)).join(' / ')||'미정'}</span></div>`).join('')||'<p class="note">시간표가 아직 없어요.</p>'}</div></div>
@@ -1293,6 +1294,19 @@ function schoolSheet(sid){
     SEM.forEach(([k])=>{const sc=String(fd.get(k+'_s')||'').trim(),g=fd.get(k+'_g');if(sc||g)o[k]={score:sc===''?'':+sc,grade:g?+g:''}});
     if(await save('school/'+sid,o)){closeSheet();toast('학교시험성적을 저장했어요')}});
 }
+/* ---------- 공지사항: per-class notices (no classes picked = every class) ---------- */
+const annFor=(a,s)=>!(a.cids||[]).length||(s.cids||[]).some(c=>a.cids.includes(c));
+const annList=()=>{const t=teacher(),s=meS();return Object.entries(S.ann||{}).map(([id,a])=>({id,...a})).filter(a=>t?(cls==='all'||!cls||!(a.cids||[]).length||a.cids.includes(cls)):annFor(a,s)).sort((a,b)=>(b.pin?1:0)-(a.pin?1:0)||String(b.at||'').localeCompare(String(a.at||'')))};
+const annCard=(a,full)=>{const nw=a.at&&(Date.now()-new Date(a.at).getTime())<3*864e5;return `<div class="sec" style="margin:0;${a.pin?'border:2px solid var(--acc)':''}"><h2 style="font-size:18px;margin-bottom:4px;display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="grow">${a.pin?'<span class="tag no">📌 고정</span>':''}${nw?'<span class="tag ok">새 공지</span>':''}${esc(a.title)}</span></h2>
+  <p class="note" style="margin:0 0 6px">${esc((a.cids||[]).length?a.cids.map(cName).filter(Boolean).join(', '):'전체 반')} · ${esc(md(String(a.at||'').slice(0,10)))} ${esc(String(a.at||'').slice(11,16))}</p>
+  ${full?`<p style="margin:0;white-space:pre-wrap">${esc(a.body||'')}</p>`:`<p style="margin:0;white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">${esc(a.body||'')}</p>`}
+  ${teacher()?`<div class="bar" style="margin:8px 0 0"><button class="btn ghost sm" data-annedit="${a.id}">수정</button><button class="btn ghost sm" data-annpin="${a.id}">${a.pin?'고정 풀기':'위에 고정'}</button></div>`:''}</div>`};
+function vAnn(){const L=annList(),t=teacher();
+  return (t?clsPills(1)+'<p class="note">반을 고르지 않고 올린 공지는 모든 반 학생·학부모에게 보여요.</p>':'<p class="note">선생님이 올린 공지사항이에요.</p>')+(L.length?`<div class="list">${L.map(a=>annCard(a,1)).join('')}</div>`:'<div class="empty">아직 공지사항이 없어요.</div>')}
+function annForm(id){const a=id?S.ann[id]:{cids:cls&&cls!=='all'&&S.classes[cls]?[cls]:[],pin:''};
+  form(id?'공지 수정':'공지 올리기',[{k:'cids',l:'보일 반 (고르지 않으면 전체 반)',t:'cids'},{k:'title',l:'제목',req:1},{k:'body',l:'내용',t:'area'},{k:'pin',l:'위에 고정',t:'select',o:v=>[['','고정 안 함'],['1','맨 위에 고정']].map(([x,y])=>`<option value="${x}" ${String(v||'')===x?'selected':''}>${y}</option>`).join('')}],{...a},
+   o=>{if(!o.title){toast('제목을 넣어 주세요');return false}const {id:_,...r}=o;return save('ann/'+(id||uid()),{...r,pin:o.pin?1:'',at:a.at||today()+'T'+nowHMS(),...(id?{ed:today()+'T'+nowHMS()}:{})})},id?()=>del('ann/'+id):null)}
+document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-annedit],[data-annpin]');if(!b||!teacher())return;e.stopPropagation();const d=b.dataset;if(d.annedit){annForm(d.annedit);return}const a=S.ann[d.annpin];if(a&&await save('ann/'+d.annpin,{...a,pin:a.pin?'':1}))render()},true);
 function vQna(){
   const t=teacher(),s=meS();
   const list=byDate(S.qna,'at').filter(q=>t?(cls==='all'||!cls||q.cid===cls):s.cids.includes(q.cid));
@@ -2161,6 +2175,7 @@ document.addEventListener('click',async e=>{
   if(d.role){lgRole=d.role;render();return}
 
   if(b.id==='lo'){if(role==='teacher'){FB.teacherLogout();canEdit=false;(tSubs||[]).forEach(u=>u&&u());tSubs=null;S.priv={};S.cons={};mergePriv()}me=null;role=null;setLS('acad.me',null);setLS('acad.role',null);tab='shome';closeSheet();full();window.scrollTo(0,0);return}
+  if(b.id==='add'&&tab==='ann'){annForm(null);return}
   if(b.id==='add'&&tab==='students'){stNew();return}
   if(b.id==='add'&&tab==='media'){lecForm(null);return}
   if(b.id==='addFile'){edit('media','media',null,{kind:'file',fid:fList('file')[0]?.id||''});return}
