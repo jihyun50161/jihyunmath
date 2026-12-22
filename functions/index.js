@@ -92,6 +92,7 @@ exports.autoAbsent = onSchedule({schedule: 'every 1 minutes', timeZone: 'Asia/Se
   const [cls, studs, plans, sups] = await Promise.all([db.collection('classes').get(), db.collection('students').get(), db.collection('plan').where('date', '==', now.date).get(), db.collection('sup').where('date', '==', now.date).get()]);
   const C = {}; cls.forEach(d => C[d.id] = d.data());
   plans.forEach(d => { const p = d.data(); if (p.off && C[p.cid]) delete C[p.cid]; }); // 휴강: no session today
+  Object.keys(C).forEach(k => { if (!inTerm(C[k], now.date)) delete C[k]; }); // before 개강일 / after 종강일
   const jobs = [];
   for (const d of studs.docs) {
     const s = d.data(), sid = d.id;
@@ -180,6 +181,7 @@ const SHEET_ID = '1izPszXSIK4ErHzaaWeRLwCk0Ui5GeMIT1ZIj2AM5mwY', TAB_R = '송지
 //   26SKY1 → 고1SKY (고1), 26SKY예1 → 예비고1SKY (중3), 26SKY2 → 고2SKY; from March 2027 the same class is one grade up
 //   27W미적1특강2 → 미적분1특강 (고2, 특강), 27W대수특강1 → 대수특강 (고1, 특강)
 const NO_SHEET = ['mxtjyqaw8uou']; // 26SKY2: not written to the sheet (지현 님 요청); a class's own 'nosheet' setting wins
+const inTerm = (c, d) => !!c && (!c.from || d >= c.from) && (!c.to || d <= c.to);
 const schoolYY = date => { const [y, m] = String(date).split('-').map(Number); return (m >= 3 ? y : y - 1) % 100; };
 function sheetName(name, date) {
   name = String(name || '').trim(); let m = name.match(/^(\d{2})SKY(예)?(\d)$/);
@@ -214,7 +216,7 @@ async function hwText(cid, date) {
 async function syncLesson(tok, id, sc, date) {
   const p = (await db.doc(`plan/${sc.cid}_${date}`).get()).data();
   if (!p || p.off || !String(p.done || '').trim()) return 'skip';
-  { const [y, m, dd] = date.split('-').map(Number), w = DAY[new Date(Date.UTC(y, m - 1, dd)).getUTCDay()]; if (sc.kind !== '특강' && !parseSched(sc.c.sched).some(x => x.day === w)) return 'skip (보강일)'; } // 정규반은 시간표 수업일만 (특강반은 적힌 날 모두); rows already written are left as they are
+  { const [y, m, dd] = date.split('-').map(Number), w = DAY[new Date(Date.UTC(y, m - 1, dd)).getUTCDay()]; if (!inTerm(sc.c, date)) return 'skip (기간 밖)'; if (sc.kind !== '특강' && !parseSched(sc.c.sched).some(x => x.day === w)) return 'skip (보강일)'; } // 정규반은 시간표 수업일만 (특강반은 적힌 날 모두); rows already written are left as they are
   const rows = await getVals(tok, id, TAB_P, 'A1:G2000'), d = yymmdd(date), C = i => String(rows[i]?.[2] || '').trim(), D = i => String(rows[i]?.[3] || '').trim();
   const hwT = await hwText(sc.cid, date), vals = [[d, String(p.done || '').trim(), String(p.next || '').trim()]];
   let at = rows.findIndex((r, i) => C(i) === sc.name && D(i) === d);
@@ -239,14 +241,14 @@ async function syncMonth(tok, id, sc, ym) {
     const extra = new Set(); // 특강반: a lesson written on a day off the timetable counts too; 정규반: 보강일 are not added
   pq.docs.forEach(d => { const p = d.data(); if (!String(p.date || '').startsWith(ym)) return; if (p.off) off[p.date] = p.offWhy || ''; else if (sc.kind === '특강' && String(p.done || p.exp || '').trim()) extra.add(p.date); });
   const ds = [], offs = [];
-  for (let d = 1; d <= n; d++) { const s = `${ym}-${pad(d)}`, w = DAY[new Date(Date.UTC(Y, M - 1, d)).getUTCDay()]; if (!days.has(w) && !extra.has(s)) continue; if (s in off) offs.push(`${M}/${d}${off[s] ? ' ' + off[s] : ''} 휴강`); else ds.push(String(d)); }
+  for (let d = 1; d <= n; d++) { const s = `${ym}-${pad(d)}`, w = DAY[new Date(Date.UTC(Y, M - 1, d)).getUTCDay()]; if (!days.has(w) && !extra.has(s) || !inTerm(sc.c, s)) continue; if (s in off) offs.push(`${M}/${d}${off[s] ? ' ' + off[s] : ''} 휴강`); else ds.push(String(d)); }
   const rows = await getVals(tok, id, TAB_R, 'A1:V1000'), A = i => String(rows[i]?.[0] || '').trim(), E = i => String(rows[i]?.[4] || '').trim();
   const wk = WEEK.filter(w => days.has(w)).join(''), F = i => String(rows[i]?.[5] || '').trim(), C = i => String(rows[i]?.[2] || '').trim();
   let at = rows.findIndex((r, i) => A(i).startsWith(ym) && E(i) === sc.name), fresh = false;
   // a row written by hand under another name (e.g. 중3SKY) with the same 학년 and 요일 is this class's row
   if (at < 0) at = rows.findIndex((r, i) => A(i).startsWith(ym) && E(i) && C(i) === sc.grade && F(i) === wk && !rows.some((q, j) => j !== i && A(j).startsWith(ym) && E(j) === sc.name));
   if (at >= 0 && E(at) !== sc.name) return 'kept (row ' + (at + 1) + ' named ' + E(at) + ')';
-  if (at < 0) { if (ym <= curYM()) return 'no row this month (left as is)'; at = rows.findIndex((r, i) => A(i).startsWith(ym) && !E(i) && !C(i)); fresh = true; }
+  if (at < 0) { if (ym <= curYM()) return 'no row this month (left as is)'; if (!ds.length) return 'no lessons this month'; at = rows.findIndex((r, i) => A(i).startsWith(ym) && !E(i) && !C(i)); fresh = true; }
   if (at < 0) return 'no month rows';
   const cur = (rows[at] || []).slice(7, 19).map(v => String(v || '').trim());
   if (cur.some(v => v && !/^\d{1,2}$/.test(v))) return 'kept (hand-written marks)'; // never overwrite rows with marks such as 직
@@ -283,7 +285,7 @@ exports.sheetHw = onDocumentWritten('hw/{id}', async e => {
 });
 exports.sheetCls = onDocumentWritten('classes/{id}', async e => {
   if (!e.data.after.exists) return; const a = e.data.after.data(), b = e.data.before.exists ? e.data.before.data() : {};
-  if (a.sched === b.sched && a.sheet === b.sheet && a.name === b.name) return;
+  if (a.sched === b.sched && a.sheet === b.sheet && a.name === b.name && a.from === b.from && a.to === b.to && a.nosheet === b.nosheet) return;
   if (!(await sheetCls(e.params.id))) return;
   await sheetRun('class ' + a.name, async (tok, id) => { const o = []; for (let k = 0; k < 3; k++) { const ym = addM(curYM(), k), sc = await sheetCls(e.params.id, ym + '-01'); if (sc) o.push(await syncMonth(tok, id, sc, ym)); } return o.join(' / '); });
 });
