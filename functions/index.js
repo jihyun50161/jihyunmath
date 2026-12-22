@@ -172,3 +172,129 @@ exports.smsQueue = onDocumentCreated('smsq/{id}', async e => {
   await e.data.ref.set({ok, doneAt: kst().date + 'T' + kst().hms}, {merge: true});
   if (ok && q.key) await db.doc('notes/sms_' + q.key).set({at: kst().date + 'T' + kst().hms, kind: 'manual'});
 });
+
+// ---------- 진도표 → Google Sheets (회차표 · 진도표 tabs) ----------
+// The sheet must be shared (editor) with this function's service account; the address is written to config/sheetstat.
+const SHEET_ID = '1izPszXSIK4ErHzaaWeRLwCk0Ui5GeMIT1ZIj2AM5mwY', TAB_R = '송지현T회차표', TAB_P = '송지현T 진도표';
+// app class name → sheet class name and 학년, by the school year (March to February) of the date:
+//   26SKY1 → 고1SKY (고1), 26SKY예1 → 예비고1SKY (중3), 26SKY2 → 고2SKY; from March 2027 the same class is one grade up
+//   27W미적1특강2 → 미적분1특강 (고2, 특강), 27W대수특강1 → 대수특강 (고1, 특강)
+const schoolYY = date => { const [y, m] = String(date).split('-').map(Number); return (m >= 3 ? y : y - 1) % 100; };
+function sheetName(name, date) {
+  name = String(name || '').trim(); let m = name.match(/^(\d{2})SKY(예)?(\d)$/);
+  if (m) { const st = schoolYY(date) - +m[1], n = +m[3]; if (st < 0) return null; const lv = m[2] ? (st === 0 ? 0 : n + st - 1) : n + st; if (lv > 3) return null; return lv === 0 ? {name: `예비고${n}SKY`, grade: '중3', kind: '정규'} : {name: `고${lv}SKY`, grade: `고${lv}`, kind: '정규'}; }
+  m = name.match(/^\d{2}W(.+?)(\d)$/);
+  if (m) return {name: m[1].replace(/미적(?!분)/g, '미적분'), grade: `고${m[2]}`, kind: '특강'};
+  return null;
+}
+const MD = 'http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/';
+async function gTok() { const r = await fetch(MD + 'token', {headers: {'Metadata-Flavor': 'Google'}}); if (!r.ok) throw new Error('token ' + r.status); return (await r.json()).access_token; }
+async function saEmail() { try { const r = await fetch(MD + 'email', {headers: {'Metadata-Flavor': 'Google'}}); return r.ok ? await r.text() : ''; } catch { return ''; } }
+const sheetId = c => { const v = String(c.gsheet || '').trim(), m = v.match(/\/d\/([A-Za-z0-9_-]{20,})/); return m ? m[1] : (/^[A-Za-z0-9_-]{20,}$/.test(v) ? v : SHEET_ID); };
+async function gApi(tok, url, opt = {}) {
+  const r = await fetch('https://sheets.googleapis.com/v4/spreadsheets/' + url, {...opt, headers: {Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json'}});
+  const t = await r.text(); if (!r.ok) throw new Error(`Sheets ${r.status}: ${t.slice(0, 300)}`); return t ? JSON.parse(t) : {};
+}
+const rng = (tab, a) => encodeURIComponent(`'${tab}'!${a}`);
+const getVals = async (tok, id, tab, a) => (await gApi(tok, `${id}/values/${rng(tab, a)}?valueRenderOption=FORMATTED_VALUE`)).values || [];
+const putVals = (tok, id, tab, a, values) => gApi(tok, `${id}/values/${rng(tab, a)}?valueInputOption=RAW`, {method: 'PUT', body: JSON.stringify({values})});
+async function sheetCls(cid, date) {
+  const c = (await db.doc('classes/' + cid).get()).data(); if (!c) return null;
+  const m = String(c.sheet || '').trim() ? {name: String(c.sheet).trim(), grade: String(c.sgrade || '').trim(), kind: String(c.skind || '').trim() || '정규'} : sheetName(c.name, date || kst().date);
+  return m && m.name ? {cid, c, ...m} : null;
+}
+const yymmdd = d => d.slice(2).replace(/-/g, '.');
+async function hwText(cid, date) {
+  const q = await db.collection('hw').where('date', '==', date).get();
+  return q.docs.map(d => d.data()).filter(h => h.cid === cid).map(h => { const t = String(h.title || '').trim(), n = String(h.nums || '').trim(); return n && !/\d/.test(t) ? `${t} ${n.replace(/-/g, '~')}번` : t; }).filter(Boolean).join(', ');
+}
+// one row per lesson: C class name, D 'yy.mm.dd', E 수업 진도, F 다음 진도, G 과제
+async function syncLesson(tok, id, sc, date) {
+  const p = (await db.doc(`plan/${sc.cid}_${date}`).get()).data();
+  if (!p || p.off || !String(p.done || '').trim()) return 'skip';
+  const rows = await getVals(tok, id, TAB_P, 'A1:G2000'), d = yymmdd(date), C = i => String(rows[i]?.[2] || '').trim(), D = i => String(rows[i]?.[3] || '').trim();
+  const vals = [[d, String(p.done || '').trim(), String(p.next || '').trim(), await hwText(sc.cid, date)]];
+  let at = rows.findIndex((r, i) => C(i) === sc.name && D(i) === d);
+  if (at < 0) {
+    let last = -1; rows.forEach((r, i) => { if (C(i) === sc.name && D(i)) last = i; });
+    at = rows.findIndex((r, i) => i > last && C(i) === sc.name && !D(i));
+    if (at < 0) { // block is full: add a row under the class's last row
+      const end = rows.reduce((a, r, i) => C(i) === sc.name ? i : a, -1); if (end < 0) return 'no class rows';
+      const meta = await gApi(tok, `${id}?fields=sheets.properties`), gid = meta.sheets.find(s => s.properties.title === TAB_P)?.properties.sheetId;
+      await gApi(tok, `${id}:batchUpdate`, {method: 'POST', body: JSON.stringify({requests: [{insertDimension: {range: {sheetId: gid, dimension: 'ROWS', startIndex: end + 1, endIndex: end + 2}, inheritFromBefore: true}}]})});
+      at = end + 1; await putVals(tok, id, TAB_P, `C${at + 1}`, [[sc.name]]);
+    }
+  }
+  await putVals(tok, id, TAB_P, `D${at + 1}:G${at + 1}`, vals); return 'row ' + (at + 1);
+}
+// 회차표: one row per class per month, A starts with 'YYYY-MM', E class name, H~S the lesson days
+const WEEK = ['월', '화', '수', '목', '금', '토', '일'];
+async function syncMonth(tok, id, sc, ym) {
+  const [Y, M] = ym.split('-').map(Number), n = new Date(Date.UTC(Y, M, 0)).getUTCDate(), days = new Set(parseSched(sc.c.sched).map(x => x.day));
+  if (!days.size) return 'no sched';
+  const pq = await db.collection('plan').where('cid', '==', sc.cid).get(), off = {};
+  const extra = new Set(); // a lesson written on a day off the timetable (보강) counts too
+  pq.docs.forEach(d => { const p = d.data(); if (!String(p.date || '').startsWith(ym)) return; if (p.off) off[p.date] = p.offWhy || ''; else if (String(p.done || p.exp || '').trim()) extra.add(p.date); });
+  const ds = [], offs = [];
+  for (let d = 1; d <= n; d++) { const s = `${ym}-${pad(d)}`, w = DAY[new Date(Date.UTC(Y, M - 1, d)).getUTCDay()]; if (!days.has(w) && !extra.has(s)) continue; if (s in off) offs.push(`${M}/${d}${off[s] ? ' ' + off[s] : ''} 휴강`); else ds.push(String(d)); }
+  const rows = await getVals(tok, id, TAB_R, 'A1:V1000'), A = i => String(rows[i]?.[0] || '').trim(), E = i => String(rows[i]?.[4] || '').trim();
+  let at = rows.findIndex((r, i) => A(i).startsWith(ym) && E(i) === sc.name), fresh = false;
+  if (at < 0) { at = rows.findIndex((r, i) => A(i).startsWith(ym) && !E(i) && !String(r[2] || '').trim()); fresh = true; }
+  if (at < 0) return 'no month rows';
+  const cur = (rows[at] || []).slice(7, 19).map(v => String(v || '').trim());
+  if (cur.some(v => v && !/^\d{1,2}$/.test(v))) return 'kept (hand-written marks)'; // never overwrite rows with marks such as 직
+  const want = [...ds.slice(0, 12), ...Array(Math.max(0, 12 - ds.length)).fill('')], r = at + 1;
+  if (fresh) await putVals(tok, id, TAB_R, `C${r}:F${r}`, [[sc.grade, sc.kind || '정규', sc.name, WEEK.filter(w => days.has(w)).join('')]]);
+  if (want.join(',') !== [...cur, ...Array(12 - cur.length).fill('')].join(',')) await putVals(tok, id, TAB_R, `H${r}:S${r}`, [want]);
+  const V = String(rows[at]?.[21] || '').trim(), lg = db.doc(`sheetlog/${sc.cid}_${ym}`), prev = (await lg.get()).data()?.v || '', nv = offs.join(', ');
+  if ((!V || V === prev) && V !== nv) { await putVals(tok, id, TAB_R, `V${r}`, [[nv]]); await lg.set({v: nv}); }
+  return 'row ' + r;
+}
+const curYM = () => kst().date.slice(0, 7);
+const addM = (ym, k) => { const [y, m] = ym.split('-').map(Number), d = new Date(Date.UTC(y, m - 1 + k, 1)); return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}`; };
+async function sheetRun(what, fn) {
+  const c = await cfg(); if (String(c.gsync ?? '1') === '0') return;
+  const st = db.doc('config/sheetstat');
+  try { const tok = await gTok(), out = await fn(tok, sheetId(c)); await st.set({at: kst().date + 'T' + kst().hms, ok: 1, what, out: String(out || '').slice(0, 300), sa: await saEmail()}); }
+  catch (err) { logger.error('sheet sync', what, err.message); await st.set({at: kst().date + 'T' + kst().hms, ok: 0, what, err: String(err.message).slice(0, 300), sa: await saEmail()}); }
+}
+exports.sheetPlan = onDocumentWritten('plan/{id}', async e => {
+  const p = e.data.after.exists ? e.data.after.data() : e.data.before.data(); if (!p?.cid || !p.date) return;
+  const sc = await sheetCls(p.cid, p.date); if (!sc) return;
+  await sheetRun('plan ' + p.date, async (tok, id) => { const a = await syncLesson(tok, id, sc, p.date), ym = p.date.slice(0, 7); const b = ym >= curYM() ? await syncMonth(tok, id, sc, ym) : 'past month'; return `진도표 ${a} · 회차표 ${b}`; });
+});
+exports.sheetHw = onDocumentWritten('hw/{id}', async e => {
+  const h = e.data.after.exists ? e.data.after.data() : e.data.before.data(), b = e.data.before.exists ? e.data.before.data() : {};
+  if (!h?.cid || !h.date) return; if (e.data.after.exists && e.data.before.exists && b.title === h.title && b.nums === h.nums && b.date === h.date && b.cid === h.cid) return;
+  const sc = await sheetCls(h.cid, h.date); if (!sc) return;
+  await sheetRun('hw ' + h.date, (tok, id) => syncLesson(tok, id, sc, h.date));
+});
+exports.sheetCls = onDocumentWritten('classes/{id}', async e => {
+  if (!e.data.after.exists) return; const a = e.data.after.data(), b = e.data.before.exists ? e.data.before.data() : {};
+  if (a.sched === b.sched && a.sheet === b.sheet && a.name === b.name) return;
+  if (!(await sheetCls(e.params.id))) return;
+  await sheetRun('class ' + a.name, async (tok, id) => { const o = []; for (let k = 0; k < 3; k++) { const ym = addM(curYM(), k), sc = await sheetCls(e.params.id, ym + '-01'); if (sc) o.push(await syncMonth(tok, id, sc, ym)); } return o.join(' / '); });
+});
+// "지금 반영" button: lesson rows for the last 60 days and 회차표 for this month and the next two
+exports.sheetAll = onDocumentWritten('config/sheetsync', async () => {
+  await sheetRun('all', async (tok, id) => {
+    const ids = (await db.collection('classes').get()).docs.map(d => d.id), from = new Date(Date.now() + 9 * 3600e3 - 60 * 864e5).toISOString().slice(0, 10), o = [];
+    for (const cid of ids) {
+      for (let k = 0; k < 3; k++) { const ym = addM(curYM(), k), sc = await sheetCls(cid, ym + '-01'); if (sc) o.push(sc.name + ' ' + ym + ' ' + await syncMonth(tok, id, sc, ym)); }
+      const ps = (await db.collection('plan').where('cid', '==', cid).get()).docs.map(d => d.data()).filter(p => p.date >= from && String(p.done || '').trim()).sort((a, b) => a.date.localeCompare(b.date));
+      let n = 0; for (const p of ps) { const sc = await sheetCls(cid, p.date); if (sc) { await syncLesson(tok, id, sc, p.date); n++; } }
+      if (n) o.push(cid + ' 진도 ' + n + '회');
+    }
+    return o.join(' · ');
+  });
+});
+
+// 3월 1일: SKY classes move up a grade (26SKY1 → 27SKY2, 26SKY예1 → 27SKY1). 특강 (27W…) keep their names.
+exports.promoteClasses = onSchedule({schedule: '10 0 1 3 *', timeZone: 'Asia/Seoul'}, async () => {
+  const yy = schoolYY(kst().date), q = await db.collection('classes').get();
+  for (const d of q.docs) {
+    const c = d.data(), m = String(c.name || '').trim().match(/^(\d{2})SKY(예)?(\d)$/); if (!m || +m[1] >= yy) continue;
+    const st = yy - +m[1], lv = m[2] ? +m[3] + st - 1 : +m[3] + st; if (lv > 3) continue;
+    const nn = `${yy}SKY${lv}`; await d.ref.set({name: nn, prevName: c.name, promotedAt: kst().date}, {merge: true}); logger.info('promoted', c.name, '→', nn);
+  }
+});

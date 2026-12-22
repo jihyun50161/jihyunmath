@@ -33,4 +33,9 @@ jobs:
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
       - if: steps.chk.outputs.ok == '1'
+        uses: google-github-actions/setup-gcloud@v2
+      - if: steps.chk.outputs.ok == '1'
+        name: Turn on Google Sheets API (진도표 → 스프레드시트)
+        run: gcloud services enable sheets.googleapis.com --project jihyunmath || echo "could not enable Sheets API"
+      - if: steps.chk.outputs.ok == '1'
         run: npx --yes firebase-tools@latest deploy --only functions --project jihyunmath --force --non-interactive
