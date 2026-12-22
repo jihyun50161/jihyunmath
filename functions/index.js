@@ -206,14 +206,15 @@ async function sheetCls(cid, date) {
 const yymmdd = d => d.slice(2).replace(/-/g, '.');
 async function hwText(cid, date) {
   const q = await db.collection('hw').where('date', '==', date).get();
-  return q.docs.map(d => d.data()).filter(h => h.cid === cid).map(h => { const t = String(h.title || '').trim(), n = String(h.nums || '').trim(); return n && !/\d/.test(t) ? `${t} ${n.replace(/-/g, '~')}번` : t; }).filter(Boolean).join(', ');
+  // '1218 지수' + nums '1-75' → '지수 1~75번' (the date in front of the title is dropped)
+  return q.docs.map(d => d.data()).filter(h => h.cid === cid).map(h => { const t = String(h.title || '').trim().replace(/^(\d{4}|\d{1,2}\/\d{1,2}|\d{1,2}\.\d{1,2})\.?\s+/, ''), n = String(h.nums || '').trim().replace(/\s*-\s*/g, '~'); return n ? `${t} ${n}${/번$/.test(n) ? '' : '번'}` : t; }).filter(Boolean).join(', ');
 }
 // one row per lesson: C class name, D 'yy.mm.dd', E 수업 진도, F 다음 진도, G 과제
 async function syncLesson(tok, id, sc, date) {
   const p = (await db.doc(`plan/${sc.cid}_${date}`).get()).data();
   if (!p || p.off || !String(p.done || '').trim()) return 'skip';
   const rows = await getVals(tok, id, TAB_P, 'A1:G2000'), d = yymmdd(date), C = i => String(rows[i]?.[2] || '').trim(), D = i => String(rows[i]?.[3] || '').trim();
-  const vals = [[d, String(p.done || '').trim(), String(p.next || '').trim(), await hwText(sc.cid, date)]];
+  const hwT = await hwText(sc.cid, date), vals = [[d, String(p.done || '').trim(), String(p.next || '').trim()]];
   let at = rows.findIndex((r, i) => C(i) === sc.name && D(i) === d);
   if (at < 0) {
     let last = -1; rows.forEach((r, i) => { if (C(i) === sc.name && D(i)) last = i; });
@@ -225,7 +226,7 @@ async function syncLesson(tok, id, sc, date) {
       at = end + 1; await putVals(tok, id, TAB_P, `C${at + 1}`, [[sc.name]]);
     }
   }
-  await putVals(tok, id, TAB_P, `D${at + 1}:G${at + 1}`, vals); return 'row ' + (at + 1);
+  await putVals(tok, id, TAB_P, `D${at + 1}:F${at + 1}`, vals); if (hwT) await putVals(tok, id, TAB_P, `G${at + 1}`, [[hwT]]); return 'row ' + (at + 1); // 과제 kept when the app has none
 }
 // 회차표: one row per class per month, A starts with 'YYYY-MM', E class name, H~S the lesson days
 const WEEK = ['월', '화', '수', '목', '금', '토', '일'];
@@ -247,13 +248,18 @@ async function syncMonth(tok, id, sc, ym) {
   if (at < 0) return 'no month rows';
   const cur = (rows[at] || []).slice(7, 19).map(v => String(v || '').trim());
   if (cur.some(v => v && !/^\d{1,2}$/.test(v))) return 'kept (hand-written marks)'; // never overwrite rows with marks such as 직
-  const want = [...ds.slice(0, 12), ...Array(Math.max(0, 12 - ds.length)).fill('')], r = at + 1;
+  const want = [...ds.slice(0, 12), ...Array(Math.max(0, 12 - ds.length)).fill('')], r = at + 1, nums = ds.slice(0, 12).map(Number);
   if (fresh) await putVals(tok, id, TAB_R, `C${r}:F${r}`, [[sc.grade, sc.kind || '정규', sc.name, wk]]);
-  if (want.join(',') !== [...cur, ...Array(12 - cur.length).fill('')].join(',')) await putVals(tok, id, TAB_R, `H${r}:S${r}`, [want]);
+  if (want.join(',') !== [...cur, ...Array(12 - cur.length).fill('')].join(',') || fixType(rows[at])) { // clear first so unused cells are really empty (G counts them), then write numbers
+    await gApi(tok, `${id}/values/${rng(TAB_R, `H${r}:S${r}`)}:clear`, {method: 'POST', body: '{}'});
+    if (nums.length) await gApi(tok, `${id}/values/${rng(TAB_R, `H${r}:${String.fromCharCode(72 + nums.length - 1)}${r}`)}?valueInputOption=USER_ENTERED`, {method: 'PUT', body: JSON.stringify({values: [nums]})});
+  }
   const V = String(rows[at]?.[21] || '').trim(), lg = db.doc(`sheetlog/${sc.cid}_${ym}`), prev = (await lg.get()).data()?.v || '', nv = offs.join(', ');
   if ((!V || V === prev) && V !== nv) { await putVals(tok, id, TAB_R, `V${r}`, [[nv]]); await lg.set({v: nv}); }
   return 'row ' + r;
 }
+// rows the first version wrote as text or with empty strings: G (=COUNTA(H:S)) shows 12 instead of the lesson count
+const fixType = row => { const g = +String(row?.[6] || '').trim(), n = (row || []).slice(7, 19).filter(v => String(v || '').trim()).length; return String(row?.[6] || '').trim() !== '' && g !== n; };
 const curYM = () => kst().date.slice(0, 7);
 const addM = (ym, k) => { const [y, m] = ym.split('-').map(Number), d = new Date(Date.UTC(y, m - 1 + k, 1)); return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}`; };
 async function sheetRun(what, fn) {
