@@ -1370,7 +1370,12 @@ function clsSheet(cid){
    <label>반 이름<input name="name" required value="${esc(c.name||'')}" placeholder="예: 26SKY1"></label>
    <label>반 형태<span class="seg">${['정규','특강'].map(t=>`<label style="display:flex;gap:6px;align-items:center;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 14px"><input type="radio" name="type" value="${t}" ${(c.type||'정규')===t?'checked':''} style="width:20px;min-height:20px">${t}</label>`).join('')}</span></label>
    <label>시간표<textarea name="sched" rows="3" placeholder="월 18:00-22:00&#10;금 18:00-22:00">${esc(c.sched||'')}</textarea><span class="note">한 줄에 하나씩, 요일과 24시간 형식으로 적어요 (오후 6시는 18:00)</span></label>
+   <div class="bar" style="gap:8px;margin:0;align-items:end;flex-wrap:wrap"><label style="flex:1 1 140px">개강일<input name="from" type="date" value="${esc(c.from||'')}"></label><label style="flex:1 1 140px">종강일<input name="to" type="date" value="${esc(c.to||'')}"></label></div>
+   <span class="note" style="margin-top:-6px">특강처럼 기간이 정해진 반만 넣어요. 개강일 전과 종강일 뒤에는 수업이 없는 것으로 봐요 (출석 체크·자동 결석·스프레드시트 반영 없음). 비워 두면 기간 제한이 없어요.</span>
    <label>표시 순서<input name="order" type="number" value="${esc(String(c.order??''))}"></label>
+   <details style="border:1px solid var(--line);border-radius:10px;padding:8px 10px"><summary style="cursor:pointer"><b>구글 스프레드시트 설정</b> <span class="note">비워 두면 반 이름으로 자동으로 정해요</span></summary>
+    <div style="display:grid;gap:8px;margin-top:8px"><label>스프레드시트 반 이름<input name="sheet" value="${esc(c.sheet||'')}" placeholder="예: 고1SKY"></label><label>스프레드시트 학년<input name="sgrade" value="${esc(c.sgrade||'')}" placeholder="예: 고1"></label>
+    <label>자동 반영<select name="nosheet">${[['','기본 (26SKY2만 빼고 반영)'],['0','반영'],['1','반영 안 함']].map(([a,b])=>`<option value="${a}" ${String(c.nosheet??'')===a?'selected':''}>${b}</option>`).join('')}</select></label></div></details>
    <label>학생 배정 <span class="note" id="clN"></span></label>
    <input id="clQ" type="search" placeholder="학생 이름 검색" autocomplete="off">
    <div id="clL"></div>
@@ -1393,7 +1398,7 @@ function clsSheet(cid){
   let delArm=0;$('#clDel')?.addEventListener('click',async()=>{if(!delArm){delArm=1;$('#clDel').textContent='정말 반 삭제';toast('한 번 더 누르면 반이 삭제돼요. 학생은 남고 이 반 배정만 빠져요');return}
     const ws=[['classes/'+cid,null],...wipeSet([cid]).ws];ss.forEach(st=>{if(inC(st,cid)){const{id,...o}=st;o.cids=st.cids.filter(x=>x!==cid);ws.push(['students/'+id,o])}});if(await saveMany(ws)){closeSheet();if(stF===cid)stF='all';toast('반을 삭제했어요')}});
   $('#clf').addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(e.target),id=cid||uid(),on=sel;$('#clBtn').disabled=true;
-    const o={...(cid?S.classes[cid]:{}),name:String(fd.get('name')||'').trim(),type:fd.get('type')||'정규',sched:String(fd.get('sched')||'').trim(),order:+fd.get('order')||99};
+    const o={...(cid?S.classes[cid]:{}),name:String(fd.get('name')||'').trim(),type:fd.get('type')||'정규',sched:String(fd.get('sched')||'').trim(),order:+fd.get('order')||99,from:String(fd.get('from')||''),to:String(fd.get('to')||''),sheet:String(fd.get('sheet')||'').trim(),sgrade:String(fd.get('sgrade')||'').trim(),nosheet:String(fd.get('nosheet')||'')};if(o.from&&o.to&&o.from>o.to){toast('종강일이 개강일보다 빨라요');$('#clBtn').disabled=false;return}
     const ws=[['classes/'+id,o]];ss.forEach(st=>{const has=inC(st,id),want=on.has(st.id),d0=st.start?.[id]||'',d1=want?(stD[st.id]||''):'';if(has===want&&d0===d1)return;const{id:sid,...x}=st;x.cids=want?(has?st.cids:[...st.cids,id]):st.cids.filter(q=>q!==id);const sd={...(st.start||{})};if(d1)sd[id]=d1;else delete sd[id];x.start=sd;ws.push(['students/'+sid,x])});
     if(await saveMany(ws)){closeSheet();toast(cid?'반을 저장했어요':'반을 만들었어요')}else $('#clBtn').disabled=false});
 }
