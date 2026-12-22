@@ -133,7 +133,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='e9794ec-1797941138'</script><script src="app.js?v=e9794ec-1797941138"></script>
+<script>window.APPV='1ea653c-1797941347'</script><script src="app.js?v=1ea653c-1797941347"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -432,8 +432,13 @@ function drawChrome(){
   $('#tabs').innerHTML=tb.length>1?tb.map(k=>`<button data-tab="${k}" class="${k===tab?'on':''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>${TT[k]}</button>`).join(''):'';
   document.body.classList.toggle('hasnav',tb.length>1);
 }
+// 출결: classes that meet on the day come first, in lesson-time order
+const dayLes=(cid,ds)=>{const c=S.classes[cid];if(!c||isOff(cid,ds))return null;const z=parseSched(c.sched).filter(x=>x.day===dow(ds)).sort((a,b)=>mins(a.start)-mins(b.start))[0];return z||null};
+const attOrder=ds=>{const L=clsList();return [...L.filter(c=>dayLes(c.id,ds)).sort((a,b)=>mins(dayLes(a.id,ds).start)-mins(dayLes(b.id,ds).start)),...L.filter(c=>!dayLes(c.id,ds))]};
+// the class going on now (today), else the next one, else the last one; other days: the first lesson
+function attPick(ds){const L=attOrder(ds).filter(c=>dayLes(c.id,ds));if(!L.length)return;if(ds!==today()){cls=L[0].id;return}const now=nowMin(),on=L.find(c=>{const z=dayLes(c.id,ds);return now>=mins(z.start)-30&&now<mins(z.end)}),nx=L.find(c=>mins(dayLes(c.id,ds).start)>now);cls=(on||nx||L[L.length-1]).id}
 function clsPills(all){
-  const cs=clsList();if(!cls||(!all&&cls==='all'))cls=all?'all':(cs[0]?.id||'');
+  const cs=tab==='att'?attOrder(attDate):clsList();if(!cls||(!all&&cls==='all'))cls=all?'all':(cs[0]?.id||'');
   return `<div class="pills">${all?`<button class="pill ${cls==='all'?'on':''}" data-cls="all">전체</button>`:''}${cs.map(c=>`<button class="pill ${c.id===cls?'on':''}" data-cls="${esc(c.id)}">${esc(c.name)}</button>`).join('')}${!all&&tab==='att'?`<button class="pill ${cls==='clinic'?'on':''}" data-cls="clinic">클리닉</button><button class="pill ${cls==='sup'?'on':''}" data-cls="sup">보충</button>`:''}</div>`;
 }
 function drawTools(){
@@ -2182,7 +2187,7 @@ document.addEventListener('click',e=>{const a=e.target.closest('a[data-lk]');if(
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b||(b.type==='submit'&&b.form))return;
   const d=b.dataset;
-  if(d.tab){tab=d.tab;nOut=null;full();window.scrollTo(0,0);return}
+  if(d.tab){tab=d.tab;nOut=null;if(tab==='att'){attPend={};attNote={};attPick(attDate)}full();window.scrollTo(0,0);return}
   if(d.cls){attPend={};attNote={};cls=d.cls;nOut=null;nbStu='';drawTools();render();return}
   if(d.role){lgRole=d.role;render();return}
 
@@ -2318,7 +2323,7 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('change',async e=>{
   const t=e.target;
-  if(t.id==='attDate'){attPend={};attNote={};attDate=t.value||today();nOut=null;render();return}
+  if(t.id==='attDate'){attPend={};attNote={};attDate=t.value||today();nOut=null;if(tab==='att')attPick(attDate);render();return}
   if(t.dataset.nsel){nSel[t.dataset.nsel]=t.checked;const ss=studs().filter(s=>inC(s,cls));const bt=$('#nSend');if(bt)bt.textContent=`알림장 문자 만들기 (${ss.filter(s=>nSel[s.id]).length}명)`;return}
   if(t.dataset.cnote){const k=attDate+'_c_'+cls;if(await save('notes/'+k,{...(S.notes[k]||{}),cid:cls,date:attDate,[t.dataset.cnote]:t.value.trim()})){toast('저장했어요');if(nOut)setTimeout(()=>{nOut=nOut.map(o=>o.ed?o:({...o,text:noticeText({id:o.id,...S.students[o.id],cids:S.students[o.id].cids||[]},attDate,cls)}));render()},200)}return}
   if(t.dataset.ncm){const k=attDate+'_'+t.dataset.ncm,sid=t.dataset.ncm;if(await save('notes/'+k,{sid,date:attDate,comment:t.value.trim()})){toast('코멘트를 저장했어요');if(nOut)setTimeout(()=>{nOut=nOut.map(o=>o.id===sid&&!o.ed?{...o,text:noticeText({id:sid,...S.students[sid],cids:S.students[sid].cids||[]},attDate,cls)}:o);render()},200)}}
