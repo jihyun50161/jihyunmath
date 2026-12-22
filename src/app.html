@@ -502,8 +502,8 @@ function vAttDay(){
   // one number per class per day; an old day-wide number (codes/{date}) still works for classes without one
   const cc=S.codes[attDate+'_'+cls]?.code||'',cn=cls==='clinic'?'클리닉':cls==='sup'?'보충':cName(cls)||'이 반';
   let top=`<div class="sec"><h2>${md(attDate)} ${dow(attDate)}요일 ${esc(cn)} 출석 비밀번호</h2>
-   <div class="bar"><input id="ccIn" class="big" inputmode="numeric" maxlength="6" value="${esc(cc)}" placeholder="----"><button class="btn" id="ccSave">저장</button><button class="btn ghost" id="ccRand">새로 만들기</button>${cc?'<button class="btn ghost" id="ccDel">지우기</button>':''}<span class="grow"></span><button type="button" class="btn ghost sm" id="codeReset" style="color:var(--bad)">출석 번호 모두 초기화</button></div>
-   <p class="note" style="margin:0">이 반 학생이 앱에서 이 번호를 입력하면 이 수업에 등원 시각이 기록돼요. 반마다 번호가 달라서, 하루에 수업을 여러 개 듣는 학생도 수업마다 따로 출석해요. 수업 시작 ${lateMin()?lateMin()+'분 후':''}까지는 출석, 그 뒤는 지각이에요. 아래 학생별 번호가 있는 학생은 자기 번호로 출석해요.${!cc&&code?` <b>이 반 번호가 아직 없어서 예전 방식의 이날 전체 번호(${esc(code)})로 출석해요.</b>`:!cc?' <b style="color:var(--bad)">이 반 번호가 아직 없어요.</b>':''}</p></div>`;
+   <div class="bar"><input id="ccIn" class="big" inputmode="numeric" maxlength="6" value="${esc(cc)}" placeholder="----"><button class="btn" id="ccSave">저장</button><button class="btn ghost" id="ccRand">새로 만들기</button>${cc?'<button class="btn ghost" id="ccDel">지우기</button>':''}</div>
+   </div>`;
   let ss=studs().filter(s=>xSess(cls)?sessions(s,attDate).some(x=>x.sess===cls):inC(s,cls)&&!(s.start?.[cls]&&attDate<s.start[cls]));if(xSess(cls))ss=byClsName(ss);
   if(cls==='sup')top=supBox()+top;
   const sk=sid=>sid+'_'+cls,own=ss.filter(x=>S.codes['s_'+sk(x.id)]).length;/* student numbers are kept per class (the old all-class number still works where a class has none) */
