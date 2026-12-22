@@ -2,7 +2,7 @@
 // (db / user / assets / downloads), backed by Firebase Auth, Firestore and Storage.
 import { initializeApp, deleteApp } from 'firebase/app';
 import { getAuth, onAuthStateChanged, signInAnonymously, signInWithEmailAndPassword, createUserWithEmailAndPassword, updatePassword, signOut, connectAuthEmulator } from 'firebase/auth';
-import { initializeFirestore, connectFirestoreEmulator, doc, collection, setDoc, deleteDoc, getDoc, onSnapshot, writeBatch, Bytes, getDocs, query, where, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore';
+import { initializeFirestore, connectFirestoreEmulator, doc, collection, setDoc, deleteDoc, getDoc, onSnapshot, writeBatch, Bytes, getDocs, query, where, memoryLocalCache } from 'firebase/firestore';
 import { getStorage, ref, uploadBytes, getDownloadURL, connectStorageEmulator } from 'firebase/storage';
 import JSZip from 'jszip';
 import { firebaseConfig, EMU } from './config.js';
@@ -11,7 +11,7 @@ window.JSZip = JSZip;
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 let fs;
-try { fs = initializeFirestore(app, { ignoreUndefinedProperties: true, localCache: EMU ? undefined : persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
+try { fs = initializeFirestore(app, { ignoreUndefinedProperties: true, localCache: memoryLocalCache() /* no IndexedDB: with several tabs open, a sleeping tab could hold back saves */ }); }
 catch (e) { fs = initializeFirestore(app, { ignoreUndefinedProperties: true }); }
 const st = getStorage(app);
 if (EMU) { connectAuthEmulator(auth, 'http://' + EMU + ':9099', { disableWarnings: true }); connectFirestoreEmulator(fs, EMU, 8080); connectStorageEmulator(st, EMU, 9199); }

@@ -133,7 +133,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='46dd661-1797936769'</script><script src="app.js?v=46dd661-1797936769"></script>
+<script>window.APPV='a3dd117-1797937068'</script><script src="app.js?v=a3dd117-1797937068"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -446,12 +446,17 @@ function render(){
   if(mode!=='ready')return;
   const a=document.activeElement;
   if(a&&$('#view').contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)){pending=true;return}
+  if(ptrDown){pending=true;return}
   pending=false;
   const v=$('#view');
   if(teacher())v.innerHTML=({home:vHome,att:vAtt,tests:vTests,hw:vHw,notice:vNotice,files:vFiles,nbox:vNbox,media:vMedia,tlib:vTLib,rep:vRep,qna:vQna,cons:vCons,ann:vAnn,plan:vPlan,students:vStudents}[tab]||vHome)();
   else v.innerHTML=meS()?(tab==='me'?vMy():tab==='qna'?vQna():tab==='snb'?vNbox():tab==='sann'?vAnn():tab==='satt'?vSAtt():tab==='sgr'?vSGr():tab==='shw'?vSHw():tab==='splan'?vPlan(true):tab==='lec'?vLec('video'):tab==='lib'?vLec('file'):tab==='rep'?vRep():vSHome()):vLogin();
 }
-document.addEventListener('focusout',()=>setTimeout(()=>{if(pending)render()},50));
+// a re-render between pressing and releasing a button replaced the button, so the tap was lost (저장 not saved)
+let ptrDown=false;
+document.addEventListener('pointerdown',()=>{ptrDown=true},true);
+['pointerup','pointercancel'].forEach(k=>document.addEventListener(k,()=>setTimeout(()=>{ptrDown=false;if(pending)render()},350),true));
+document.addEventListener('focusout',()=>setTimeout(()=>{if(pending&&!ptrDown)render()},50));
 function full(){drawChrome();drawTools();render()}
 
 /* ---------- teacher views ---------- */
