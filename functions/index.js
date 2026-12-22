@@ -203,7 +203,10 @@ const getVals = async (tok, id, tab, a) => (await gApi(tok, `${id}/values/${rng(
 const putVals = (tok, id, tab, a, values) => gApi(tok, `${id}/values/${rng(tab, a)}?valueInputOption=RAW`, {method: 'PUT', body: JSON.stringify({values})});
 async function sheetCls(cid, date) {
   const c = (await db.doc('classes/' + cid).get()).data(); if (!c || (String(c.nosheet ?? '') === '1' || (String(c.nosheet ?? '') !== '0' && NO_SHEET.includes(cid)))) return null;
-  const m = String(c.sheet || '').trim() ? {name: String(c.sheet).trim(), grade: String(c.sgrade || '').trim(), kind: String(c.skind || '').trim() || '정규'} : sheetName(c.name, date || kst().date);
+  const m = String(c.sheet || '').trim() ? {name: String(c.sheet).trim(), grade: String(c.sgrade || '').trim() || sheetName(c.name, date || kst().date)?.grade || ''} : sheetName(c.name, date || kst().date);
+  if (m && String(c.sgrade || '').trim()) m.grade = String(c.sgrade).trim();
+  // 정규/특강 follows the class's own 반 형태 (then the name rule)
+  if (m) m.kind = String(c.skind || '').trim() || (c.type === '특강' ? '특강' : c.type === '정규' ? '정규' : m.kind || '정규');
   return m && m.name ? {cid, c, ...m} : null;
 }
 const yymmdd = d => d.slice(2).replace(/-/g, '.');
@@ -244,22 +247,28 @@ async function syncMonth(tok, id, sc, ym) {
   for (let d = 1; d <= n; d++) { const s = `${ym}-${pad(d)}`, w = DAY[new Date(Date.UTC(Y, M - 1, d)).getUTCDay()]; if (!days.has(w) && !extra.has(s) || !inTerm(sc.c, s)) continue; if (s in off) offs.push(`${M}/${d}${off[s] ? ' ' + off[s] : ''} 휴강`); else ds.push(String(d)); }
   const rows = await getVals(tok, id, TAB_R, 'A1:V1000'), A = i => String(rows[i]?.[0] || '').trim(), E = i => String(rows[i]?.[4] || '').trim();
   const wk = WEEK.filter(w => days.has(w)).join(''), F = i => String(rows[i]?.[5] || '').trim(), C = i => String(rows[i]?.[2] || '').trim();
+  const lg = db.doc(`sheetlog/${sc.cid}_${ym}`), lgD = (await lg.get()).data() || {};
   let at = rows.findIndex((r, i) => A(i).startsWith(ym) && E(i) === sc.name), fresh = false;
+  // the row this class wrote before, under the sheet name it had then (the name was changed since)
+  const tr = lgD.row ? lgD.row - 1 : -1, tracked = at < 0 && tr >= 0 && A(tr).startsWith(ym) && E(tr) && E(tr) === lgD.name;
+  if (tracked) at = tr;
   // a row written by hand under another name (e.g. 중3SKY) with the same 학년 and 요일 is this class's row
   if (at < 0) at = rows.findIndex((r, i) => A(i).startsWith(ym) && E(i) && C(i) === sc.grade && F(i) === wk && !rows.some((q, j) => j !== i && A(j).startsWith(ym) && E(j) === sc.name));
-  if (at >= 0 && E(at) !== sc.name) return 'kept (row ' + (at + 1) + ' named ' + E(at) + ')';
+  if (at >= 0 && E(at) !== sc.name && !tracked) return 'kept (row ' + (at + 1) + ' named ' + E(at) + ')';
   if (at < 0) { if (ym <= curYM()) return 'no row this month (left as is)'; if (!ds.length) return 'no lessons this month'; at = rows.findIndex((r, i) => A(i).startsWith(ym) && !E(i) && !C(i)); fresh = true; }
   if (at < 0) return 'no month rows';
   const cur = (rows[at] || []).slice(7, 19).map(v => String(v || '').trim());
   if (cur.some(v => v && !/^\d{1,2}$/.test(v))) return 'kept (hand-written marks)'; // never overwrite rows with marks such as 직
   const want = [...ds.slice(0, 12), ...Array(Math.max(0, 12 - ds.length)).fill('')], r = at + 1, nums = ds.slice(0, 12).map(Number);
-  if (fresh) await putVals(tok, id, TAB_R, `C${r}:F${r}`, [[sc.grade, sc.kind || '정규', sc.name, wk]]);
+  const head = [sc.grade, sc.kind || '정규', sc.name, wk];
+  if (fresh || head.join('|') !== [C(at), String(rows[at]?.[3] || '').trim(), E(at), F(at)].join('|')) await putVals(tok, id, TAB_R, `C${r}:F${r}`, [head]);
   if (want.join(',') !== [...cur, ...Array(12 - cur.length).fill('')].join(',') || fixType(rows[at])) { // clear first so unused cells are really empty (G counts them), then write numbers
     await gApi(tok, `${id}/values/${rng(TAB_R, `H${r}:S${r}`)}:clear`, {method: 'POST', body: '{}'});
     if (nums.length) await gApi(tok, `${id}/values/${rng(TAB_R, `H${r}:${String.fromCharCode(72 + nums.length - 1)}${r}`)}?valueInputOption=USER_ENTERED`, {method: 'PUT', body: JSON.stringify({values: [nums]})});
   }
-  const V = String(rows[at]?.[21] || '').trim(), lg = db.doc(`sheetlog/${sc.cid}_${ym}`), prev = (await lg.get()).data()?.v || '', nv = offs.join(', ');
-  if ((!V || V === prev) && V !== nv) { await putVals(tok, id, TAB_R, `V${r}`, [[nv]]); await lg.set({v: nv}); }
+  const V = String(rows[at]?.[21] || '').trim(), prev = lgD.v || '', nv = offs.join(', ');
+  if ((!V || V === prev) && V !== nv) await putVals(tok, id, TAB_R, `V${r}`, [[nv]]);
+  await lg.set({v: (!V || V === prev) ? nv : prev, row: r, name: sc.name});
   return 'row ' + r;
 }
 // rows the first version wrote as text or with empty strings: G (=COUNTA(H:S)) shows 12 instead of the lesson count
