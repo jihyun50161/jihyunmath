@@ -179,6 +179,7 @@ const SHEET_ID = '1izPszXSIK4ErHzaaWeRLwCk0Ui5GeMIT1ZIj2AM5mwY', TAB_R = '송지
 // app class name → sheet class name and 학년, by the school year (March to February) of the date:
 //   26SKY1 → 고1SKY (고1), 26SKY예1 → 예비고1SKY (중3), 26SKY2 → 고2SKY; from March 2027 the same class is one grade up
 //   27W미적1특강2 → 미적분1특강 (고2, 특강), 27W대수특강1 → 대수특강 (고1, 특강)
+const NO_SHEET = ['mxtjyqaw8uou']; // 26SKY2: not written to the sheet (지현 님 요청); a class's own 'nosheet' setting wins
 const schoolYY = date => { const [y, m] = String(date).split('-').map(Number); return (m >= 3 ? y : y - 1) % 100; };
 function sheetName(name, date) {
   name = String(name || '').trim(); let m = name.match(/^(\d{2})SKY(예)?(\d)$/);
@@ -199,7 +200,7 @@ const rng = (tab, a) => encodeURIComponent(`'${tab}'!${a}`);
 const getVals = async (tok, id, tab, a) => (await gApi(tok, `${id}/values/${rng(tab, a)}?valueRenderOption=FORMATTED_VALUE`)).values || [];
 const putVals = (tok, id, tab, a, values) => gApi(tok, `${id}/values/${rng(tab, a)}?valueInputOption=RAW`, {method: 'PUT', body: JSON.stringify({values})});
 async function sheetCls(cid, date) {
-  const c = (await db.doc('classes/' + cid).get()).data(); if (!c) return null;
+  const c = (await db.doc('classes/' + cid).get()).data(); if (!c || (String(c.nosheet ?? '') === '1' || (String(c.nosheet ?? '') !== '0' && NO_SHEET.includes(cid)))) return null;
   const m = String(c.sheet || '').trim() ? {name: String(c.sheet).trim(), grade: String(c.sgrade || '').trim(), kind: String(c.skind || '').trim() || '정규'} : sheetName(c.name, date || kst().date);
   return m && m.name ? {cid, c, ...m} : null;
 }
