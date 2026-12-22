@@ -133,7 +133,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='0254226-1797935265'</script><script src="app.js?v=0254226-1797935265"></script>
+<script>window.APPV='0be3ae6-1797936377'</script><script src="app.js?v=0be3ae6-1797936377"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -421,7 +421,7 @@ let lateCnt=0;const lateFix=(sid,date,sess,st)=>{if(st!=='출석'||date!==today(
 const teacher=()=>canEdit&&role==='teacher';
 const parent=()=>role==='parent';
 const meS=()=>!teacher()&&(role==='student'||role==='parent')&&me&&S.students[me]?{id:me,...S.students[me],cids:S.students[me].cids||[]}:null;
-function tabsFor(){return teacher()?['home','att','tests','hw','plan','ann','notice','files','media','tlib','rep','qna','cons','students']:(meS()?(parent()?['shome','sann','satt','sgr','shw','rep','splan','lec','lib','snb','me']:['shome','sann','satt','sgr','shw','rep','splan','lec','lib','snb','qna','me']):[])}
+function tabsFor(){return teacher()?['home','ann','att','tests','hw','plan','notice','files','media','tlib','rep','qna','cons','students']:(meS()?(parent()?['shome','sann','satt','sgr','shw','rep','splan','lec','lib','snb','me']:['shome','sann','satt','sgr','shw','rep','splan','lec','lib','snb','qna','me']):[])}
 function drawChrome(){
   const s=meS();
   $('#ttl').textContent=teacher()?'jhyunmath':(s?s.name+(parent()?' 학생 학부모님':' 학생'):'jhyunmath');

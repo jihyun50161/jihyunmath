@@ -318,7 +318,7 @@ let lateCnt=0;const lateFix=(sid,date,sess,st)=>{if(st!=='출석'||date!==today(
 const teacher=()=>canEdit&&role==='teacher';
 const parent=()=>role==='parent';
 const meS=()=>!teacher()&&(role==='student'||role==='parent')&&me&&S.students[me]?{id:me,...S.students[me],cids:S.students[me].cids||[]}:null;
-function tabsFor(){return teacher()?['home','att','tests','hw','plan','ann','notice','files','media','tlib','rep','qna','cons','students']:(meS()?(parent()?['shome','sann','satt','sgr','shw','rep','splan','lec','lib','snb','me']:['shome','sann','satt','sgr','shw','rep','splan','lec','lib','snb','qna','me']):[])}
+function tabsFor(){return teacher()?['home','ann','att','tests','hw','plan','notice','files','media','tlib','rep','qna','cons','students']:(meS()?(parent()?['shome','sann','satt','sgr','shw','rep','splan','lec','lib','snb','me']:['shome','sann','satt','sgr','shw','rep','splan','lec','lib','snb','qna','me']):[])}
 function drawChrome(){
   const s=meS();
   $('#ttl').textContent=teacher()?'jhyunmath':(s?s.name+(parent()?' 학생 학부모님':' 학생'):'jhyunmath');
