@@ -238,13 +238,17 @@ async function syncMonth(tok, id, sc, ym) {
   const ds = [], offs = [];
   for (let d = 1; d <= n; d++) { const s = `${ym}-${pad(d)}`, w = DAY[new Date(Date.UTC(Y, M - 1, d)).getUTCDay()]; if (!days.has(w) && !extra.has(s)) continue; if (s in off) offs.push(`${M}/${d}${off[s] ? ' ' + off[s] : ''} 휴강`); else ds.push(String(d)); }
   const rows = await getVals(tok, id, TAB_R, 'A1:V1000'), A = i => String(rows[i]?.[0] || '').trim(), E = i => String(rows[i]?.[4] || '').trim();
+  const wk = WEEK.filter(w => days.has(w)).join(''), F = i => String(rows[i]?.[5] || '').trim(), C = i => String(rows[i]?.[2] || '').trim();
   let at = rows.findIndex((r, i) => A(i).startsWith(ym) && E(i) === sc.name), fresh = false;
-  if (at < 0) { at = rows.findIndex((r, i) => A(i).startsWith(ym) && !E(i) && !String(r[2] || '').trim()); fresh = true; }
+  // a row written by hand under another name (e.g. 중3SKY) with the same 학년 and 요일 is this class's row
+  if (at < 0) at = rows.findIndex((r, i) => A(i).startsWith(ym) && E(i) && C(i) === sc.grade && F(i) === wk && !rows.some((q, j) => j !== i && A(j).startsWith(ym) && E(j) === sc.name));
+  if (at >= 0 && E(at) !== sc.name) return 'kept (row ' + (at + 1) + ' named ' + E(at) + ')';
+  if (at < 0) { if (ym <= curYM()) return 'no row this month (left as is)'; at = rows.findIndex((r, i) => A(i).startsWith(ym) && !E(i) && !C(i)); fresh = true; }
   if (at < 0) return 'no month rows';
   const cur = (rows[at] || []).slice(7, 19).map(v => String(v || '').trim());
   if (cur.some(v => v && !/^\d{1,2}$/.test(v))) return 'kept (hand-written marks)'; // never overwrite rows with marks such as 직
   const want = [...ds.slice(0, 12), ...Array(Math.max(0, 12 - ds.length)).fill('')], r = at + 1;
-  if (fresh) await putVals(tok, id, TAB_R, `C${r}:F${r}`, [[sc.grade, sc.kind || '정규', sc.name, WEEK.filter(w => days.has(w)).join('')]]);
+  if (fresh) await putVals(tok, id, TAB_R, `C${r}:F${r}`, [[sc.grade, sc.kind || '정규', sc.name, wk]]);
   if (want.join(',') !== [...cur, ...Array(12 - cur.length).fill('')].join(',')) await putVals(tok, id, TAB_R, `H${r}:S${r}`, [want]);
   const V = String(rows[at]?.[21] || '').trim(), lg = db.doc(`sheetlog/${sc.cid}_${ym}`), prev = (await lg.get()).data()?.v || '', nv = offs.join(', ');
   if ((!V || V === prev) && V !== nv) { await putVals(tok, id, TAB_R, `V${r}`, [[nv]]); await lg.set({v: nv}); }
