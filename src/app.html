@@ -345,7 +345,7 @@ function drawTools(){
   const T=$('#tools');
   if(!teacher()){T.innerHTML='';return}
   const add={ann:'+ 공지 올리기',tests:'+ 테스트 추가',hw:'+ 과제 입력',media:'+ 강의 영상 추가',students:'+ 신규생 등록'}[tab];
-  T.innerHTML=`<div class="bar"><h2 class="grow" style="margin:0">${TT[tab]}</h2>${tab==='att'||tab==='notice'?`<input type="date" id="attDate" value="${attDate}" style="width:auto">`:''}${tab==='tlib'?'<button class="btn ghost" id="addFolder">+ 자료실 폴더</button><button class="btn ghost" id="addFile">+ 자료 올리기</button>':''}${tab==='hw'?'<button class="btn ghost" id="addBook">+ 교재 올리기</button>':''}${tab==='notice'?'<button class="btn ghost" id="nbHist">지난 알림장</button><button class="btn ghost" id="bulkSms">단체 문자</button>':''}${tab==='tests'||tab==='files'?'<button class="btn ghost" id="mkTest">시험지 만들기</button>':''}${tab==='tests'?'<button class="btn ghost" id="rndTest">교재에서 랜덤 복습테스트</button>':''}${tab==='students'?`<button class="btn ghost" id="cfgBtn">학원 설정</button><button class="btn ghost" id="clsWipe" style="color:var(--bad)">반 기록 지우기</button><button class="btn ghost" id="addCls">+ 반 추가</button><button class="btn ${stView==='status'?'':'ghost'}" id="stStatus">${stView==='status'?'← 반 목록':'학생 현황'}</button>`:''}${add?`<button class="btn" id="add">${add}</button>`:''}</div>${tab!=='students'&&tab!=='media'&&tab!=='files'&&tab!=='cons'?clsPills(tab!=='att'&&tab!=='notice'&&tab!=='plan'&&tab!=='rep'):''}`;
+  T.innerHTML=`<div class="bar"><h2 class="grow" style="margin:0">${TT[tab]}</h2>${tab==='att'||tab==='notice'?`<input type="date" id="attDate" value="${attDate}" style="width:auto">`:''}${tab==='tlib'?'<button class="btn ghost" id="addFolder">+ 자료실 폴더</button><button class="btn ghost" id="addFile">+ 자료 올리기</button>':''}${tab==='hw'?'<button class="btn ghost" id="addBook">+ 교재 올리기</button>':''}${tab==='notice'?'<button class="btn ghost" id="nbHist">지난 알림장</button><button class="btn ghost" id="bulkSms">단체 문자</button>':''}${tab==='tests'||tab==='files'?'<button class="btn ghost" id="mkTest">시험지 만들기</button>':''}${tab==='files'?'<button class="btn ghost" data-ac="open">정답 점검</button>':''}${tab==='tests'?'<button class="btn ghost" id="rndTest">교재에서 랜덤 복습테스트</button>':''}${tab==='students'?`<button class="btn ghost" id="cfgBtn">학원 설정</button><button class="btn ghost" id="clsWipe" style="color:var(--bad)">반 기록 지우기</button><button class="btn ghost" id="addCls">+ 반 추가</button><button class="btn ${stView==='status'?'':'ghost'}" id="stStatus">${stView==='status'?'← 반 목록':'학생 현황'}</button>`:''}${add?`<button class="btn" id="add">${add}</button>`:''}</div>${tab!=='students'&&tab!=='media'&&tab!=='files'&&tab!=='cons'?clsPills(tab!=='att'&&tab!=='notice'&&tab!=='plan'&&tab!=='rep'):''}`;
 }
 function render(){
   if(mode!=='ready')return;
@@ -1694,9 +1694,10 @@ let JSZ=null;
 function jszip(){if(JSZ)return JSZ;JSZ=new Promise((ok,no)=>{if(window.JSZip)return ok(window.JSZip);const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';sc.onload=()=>ok(window.JSZip);sc.onerror=()=>{JSZ=null;no(new Error('압축 도구를 불러오지 못했어요'))};document.head.appendChild(sc)});return JSZ}
 const CIRC={'①':'1','②':'2','③':'3','④':'4','⑤':'5'};
 const ln=n=>n.localName||n.nodeName.replace(/^.*:/,'');
-const txtEq=n=>{let t='';n.querySelectorAll('*').forEach(e=>{const l=ln(e);if(l==='t')t+=e.textContent;else if(l==='script')t+=' '+e.textContent.replace(/\s+/g,' ').trim()+' '});return t};
+// br: a line break before each paragraph, so that an answer never runs into the solution below it (정답 ③ + ① … was read as ③①)
+const txtEq=(n,br)=>{let t='';n.querySelectorAll('*').forEach(e=>{const l=ln(e);if(br&&l==='p')t+='\n';if(l==='t')t+=e.textContent;else if(l==='script')t+=' '+e.textContent.replace(/\s+/g,' ').trim()+' '});return t};
 // text with each formula kept as ⟦script⟧, for reading answers written as formulas
-const txtQ=n=>{let t='';n.querySelectorAll('*').forEach(e=>{const l=ln(e);if(l==='t')t+=e.textContent;else if(l==='script')t+='⟦'+e.textContent+'⟧'});return t};
+const txtQ=(n,br)=>{let t='';n.querySelectorAll('*').forEach(e=>{const l=ln(e);if(br&&l==='p')t+='\n';if(l==='t')t+=e.textContent;else if(l==='script')t+='⟦'+e.textContent+'⟧'});return t};
 // HWP formula script to a typed answer: {1} over {27} → 1/27, sqrt 7 → √7
 const eqPlain=q=>{let t=' '+String(q||'')+' ';t=t.replace(/[`~]/g,' ').replace(/over/g,' over ').replace(/\b(rm|it|bold|LEFT|RIGHT|left|right)\b/g,' ');
   for(let i=0;i<6;i++){const u=t.replace(/\{([^{}]*)\}\s*over\s*\{([^{}]*)\}/,(m,a,b)=>{a=a.replace(/\s+/g,'');b=b.replace(/\s+/g,'');return ' '+(/^[\w.√]+$/.test(a)?a:'('+a+')')+'/'+(/^[\w.√]+$/.test(b)?b:'('+b+')')+' '});if(u===t)break;t=u}
@@ -1712,7 +1713,7 @@ function secFiles(zip){return Object.keys(zip.files).filter(f=>/^Contents\/secti
 function ansFrom(note){note=String(note||'');let ans='';const m=note.match(/(?:정답|답)\s*[\]】〕)>」』:：.]*\s*([①-⑳]+|[-+]?\d+(?:[./]\d+)?|[^\s,.<\[\]【】()]+)/);if(m)ans=m[1];else{const c=note.match(/[①-⑳]/);if(c)ans=c[0];else{const z=note.replace(/[{}\s]/g,'');if(/^[-+]?\d+(\.\d+)?$/.test(z))ans=z}}
   return plainAns([...ans].map(c=>CIRC[c]||c).join(/^[①-⑳]{2,}$/.test(ans)?'|':''))}
 const badAns=a=>/^[\]\[【】)(>:：.]*$/.test(String(a??'').trim())&&String(a??'').trim()!=='';
-async function parseHwpx(buf,mode){
+async function parseHwpx(buf,mode,chk){
   const head=new Uint8Array(buf.slice(0,4));
   if(head[0]===0xD0&&head[1]===0xCF)throw new Error('예전 .hwp 형식이에요. 한글에서 "다른 이름으로 저장 → HWPX"로 저장해서 올려 주세요');
   if(!(head[0]===0x50&&head[1]===0x4B))throw new Error('HWPX 파일이 아니에요');
@@ -1745,14 +1746,14 @@ async function parseHwpx(buf,mode){
     // keep the heading out of the problem itself
     stops.forEach(k=>{if(k>a.k&&k<=to){to=Math.min(to,k-1);while(to>a.k&&blank(paras[to]))to--}});
     heads.forEach(h=>{if(mode==='end'){if(h.s>=from&&h.e<a.k)from=Math.max(from,h.e+1)}else if(h.s>a.k&&h.s<=to)to=Math.min(to,h.s-1)});
-    const note=a.en.map(txtEq).join(' ').replace(/\s+/g,' ').trim();
+    const note=a.en.map(e=>txtEq(e)).join(' ').replace(/\s+/g,' ').trim();
     const body=paras.slice(from,to+1).map(p=>{const c=p.el.cloneNode(true);[...c.getElementsByTagName('*')].filter(e=>ln(e)==='endNote').forEach(e=>e.remove());return txtEq(c)}).join(' ').replace(/\s+/g,' ').trim();
     const num=+(a.en[0].getAttribute('number')||[...a.en[0].getElementsByTagName('*')].find(e=>ln(e)==='autoNum')?.getAttribute('num')||0)||i+1;
-    const qn=a.en.map(txtQ).join(' '),eqFirst=/^[\s\d.)]*((빠른\s*)?(정답|답)\s*[\]】〕)>」』:：.]*\s*)?(⟦|\(1\))/.test(qn);
-    const ans=(eqFirst&&ansQ(qn))||ansFrom(note)||quick[num]||'',cnt=(L,nm)=>L.reduce((c,e)=>c+[...e.getElementsByTagName('*')].filter(x=>ln(x)===nm).length,0),bp=paras.slice(from,to+1).map(p=>p.el);
+    const rd=br=>{const qn=a.en.map(e=>txtQ(e,br)).join(' ');return(/^[\s\d.)]*((빠른\s*)?(정답|답)\s*[\]】〕)>」』:：.]*\s*)?(⟦|\(1\))/.test(qn)&&ansQ(qn))||ansFrom(br?a.en.map(e=>txtEq(e,1)).join(' '):note)||quick[num]||''};
+    const ans=rd(1),cnt=(L,nm)=>L.reduce((c,e)=>c+[...e.getElementsByTagName('*')].filter(x=>ln(x)===nm).length,0),bp=paras.slice(from,to+1).map(p=>p.el);
     // size of the problem and of its solution (in the endnote): used to estimate difficulty
     const m={b:body.length,n:note.length,e:cnt(bp,'equation'),g:cnt(bp,'pic')};
-    return{ans,unit:'',type:typeAt(a.k),diff:'',m,pts:1,pv:body.slice(0,60),note:note.slice(0,140),seg:[paras[from].si,paras[from].pi,paras[to].si,paras[to].pi]};
+    return{...(chk?{old:rd(0)}:{}),ans,unit:'',type:typeAt(a.k),diff:'',m,pts:1,pv:body.slice(0,60),note:note.slice(0,140),seg:[paras[from].si,paras[from].pi,paras[to].si,paras[to].pi]};
   });
   return{probs,secs:secs.length};
 }
@@ -2287,6 +2288,31 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-rn]'
   if(!RN||RN.busy)return;
   if(a==='look'){RN.txt=$('#rnT').value;const r=rnParse(RN.txt);RN.map=r.n?r.map:null;RN.bad=r.bad;rnDraw();if(!r.n)toast(r.bad[0]||'대응표를 붙여넣어 주세요');return}
   RN.busy=1;b.disabled=true;try{if(a==='go'){await rnGo()}else if(a==='undo')await rnUndo()}finally{RN.busy=0;if(MK&&!MK.sim)MK.ty=new Set();rnDraw()}},true);
+/* 정답 점검: read the originals again and list the answers that were saved together with the start of the solution. Nothing changes until the teacher applies it. */
+let ACK=null;
+function acDraw(){const el=$('#acB');if(!el||!ACK)return;const L=ACK.L,sure=L?.filter(x=>x.sure),may=L?.filter(x=>!x.sure);
+  const row=x=>`<label style="display:flex;gap:10px;align-items:flex-start;${mkBox};color:var(--ink);font-size:14px"><input type="checkbox" data-acc="${x.i}" ${x.on?'checked':''} style="${mkChk}"><span><b>${esc(S.books[x.bid]?.name||'')} ${x.no}번</b>${x.used?` <span class="note">테스트·과제 ${x.used}곳에 쓰임</span>`:''}<br>지금 정답 <b>${esc(x.from)}</b> → 고칠 정답 <b>${esc(x.to)}</b><br><span class="note">미주: ${esc(x.note)}</span></span></label>`;
+  el.innerHTML=`<p class="note" style="margin:0">올린 한글 파일의 미주를 다시 읽어, 정답 뒤의 해설까지 정답으로 저장된 문항을 찾아요. 직접 고친 정답은 건드리지 않아요.</p>
+   <div class="bar" style="margin:0"><button type="button" class="btn ghost" data-ac="run" ${ACK.busy?'disabled':''}>모든 교재·시험지 점검하기</button><span class="note" id="acMsg">${esc(ACK.msg||'')}</span></div>
+   ${L?`${L.length?'':'<p style="margin:0"><b>잘못 읽힌 정답을 찾지 못했어요.</b></p>'}
+    ${sure.length?`<div><b>해설이 섞인 정답 ${sure.length}개</b></div>${sure.map(row).join('')}`:''}
+    ${may.length?`<div><b>직접 봐 주세요 ${may.length}개</b> <span class="note">정답이 여러 개인 문항일 수도 있어요. 첫 번째만 정답이면 체크해 주세요.</span></div>${may.map(row).join('')}`:''}
+    ${L.length?`<div class="bar" style="margin:0"><button type="button" class="btn" data-ac="go" ${ACK.busy?'disabled':''}>체크한 정답 고치기</button></div><p class="note" style="margin:0">고치면 그 문항을 쓴 테스트와 과제의 정답도 바뀌고, 점수가 다시 계산돼요.</p>`:''}`:''}`}
+const acUse=(bid,no,from)=>['tests','hw'].flatMap(c=>Object.values(S[c]).flatMap(o=>(o.items||[]).filter(it=>it.bid===bid&&+it.no===no&&String(it.ans??'')===from))).length;
+async function acRun(){const B=booksOf().filter(b=>b.asset),L=[],bad=[];
+  for(let i=0;i<B.length;i++){const b=B[i],m=$('#acMsg');if(m)m.textContent=`${i+1}/${B.length} ${b.name} 읽는 중…`;
+    try{const raw=await FB.bytes(b.asset),{probs}=await parseHwpx(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength),b.mode||'start',1);if(probs.length!==(b.probs||[]).length){bad.push(b.name);continue}
+      probs.forEach((q,j)=>{const from=String(b.probs[j].ans??'');if(!from||from!==q.old)return;const sure=q.ans!==q.old;if(!sure&&!/^\d+(\|\d+)+$/.test(from))return;if(sure&&!q.ans)return;
+        L.push({i:L.length,bid:b.id,no:j+1,from,to:sure?q.ans:from.split('|')[0],sure,on:sure,note:q.note.slice(0,80),used:acUse(b.id,j+1,from)})})}catch(e){bad.push(b.name)}}
+  ACK.L=L;ACK.msg=`파일 ${B.length-bad.length}개를 점검했어요`+(bad.length?` · 읽지 못한 파일: ${bad.join(', ')}`:'')}
+async function acGo(){const by=byKey(ACK.L.filter(x=>x.on),x=>x.bid);if(!by.size){toast('고칠 문항을 체크해 주세요');return}const ws=[],hit=new Map();let n=0;
+  by.forEach((X,bid)=>{const b=S.books[bid];if(!b)return;const P=[...(b.probs||[])];X.forEach(x=>{const q=P[x.no-1];if(q&&String(q.ans??'')===x.from){P[x.no-1]={...q,ans:x.to};hit.set(bid+':'+x.no,x);n++}});ws.push(['books/'+bid,{...b,probs:P}])});
+  for(const c of ['tests','hw'])for(const [id,o] of Object.entries(S[c])){if(!hasItems(o))continue;let ch=0;const it=o.items.map(y=>{const x=y.bid&&hit.get(y.bid+':'+(+y.no));if(!x||String(y.ans??'')!==x.from)return y;ch=1;return{...y,ans:x.to}});if(ch)ws.push([c+'/'+id,{...o,items:it}])}
+  if(await saveMany(ws)){ACK.L=ACK.L.filter(x=>!x.on).map((x,i)=>({...x,i}));toast(`정답 ${n}개를 고쳤어요`)}else toast('일부를 저장하지 못했어요. 다시 점검해 주세요')}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-ac]');if(!b||!teacher())return;e.stopPropagation();const a=b.dataset.ac;
+  if(a==='open'){ACK={L:null};openSheet('<h2 style="margin:0 0 10px">정답 점검</h2><div class="f" id="acB"></div><div class="bar" style="margin:12px 0 0"><button type="button" class="btn ghost" data-close>닫기</button></div>',1);acDraw();return}
+  if(!ACK||ACK.busy)return;ACK.busy=1;b.disabled=true;try{a==='run'?await acRun():await acGo()}finally{ACK.busy=0;acDraw()}},true);
+document.addEventListener('change',e=>{const i=e.target.dataset?.acc;if(i!=null&&ACK?.L)ACK.L[i].on=e.target.checked},true);
 /* ---------- events ---------- */
 // phones (iPhone especially) fill an empty date box as soon as its picker opens, which re-drew the page and closed the picker:
 // on touch screens a date box that started empty applies its value when the picker closes
