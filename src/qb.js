@@ -1,7 +1,8 @@
 // 문제은행 (teachers only). The bank is never subscribed to: index, rows and problems are read when asked for.
 //   qbx/index        {units:[{id,gs,no,unit,n,sh,types:[{no,name,n,g}]}]}
 //   A unit can come in several parts (da01, da01b): same gs and unit name, own ids; group is a number, or the full group of another part ('da01-3-12').
-//   qbx/{unit}_{i}   {j: JSON rows [n, typeNo, group, level 0-2, flags 1 est|2 warn|4 pic|8 vector, answer, preview, pack]}
+//   qbx/{unit}_{i}   {j: JSON rows [n, typeNo, group, level 0-2, flags 1 est|2 warn|4 pic|8 vector, answer, preview, pack, source?]}
+//                    source: [year, school, term, exam, number in that exam ('' if unknown)] of a school exam problem; rows give src (text) and from (parts)
 //   qbx/alias_{xx}   {j: JSON [[gs, unit, type, [bank types], same type or '']]}: names used by the books that were in the app before
 //   qbp/{unit}_{k}   {n: parts, d: bytes}, further parts in qbp/{unit}_{k}.{i}; a zip with p.json (problems) and i/* (pictures)
 //   qbp/{unit}_base  the same, an HWPX without problems: its styles and page setup are used for export
@@ -11,6 +12,8 @@ import JSZip from 'jszip';
 const DIFF = ['하', '중', '상'], KATEX = 'https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/';
 const SRI = { js: 'sha384-a1WQdjRj162i159OYq041X6I4K8NenkrI09LlPmiHg0YOb7CR+wJOraXwK9abpnE', css: 'sha384-WwGtaC6ywCHxA5cstpj/3+xIZvTez8dq2IcBQaXRkenHZ7FVVq1ZROtURwfbtTlG' };
 const flat = t => String(t || '').replace(/\s+/g, '').replace(/^[\d.)\]번]+/, '');
+// the same text stands at the start of the problem itself, on screen and in the exported file (put there by the data tool)
+const srcText = a => a ? [a[0], a[1], a[2], a[3], a[4] && a[4] + '번'].filter(Boolean).join(' ') : '';
 const bare = t => String(t || '').replace(/^\s*(\d+\s*[.)_-]|\d+\s*단원|#\d+\s*\|?)\s*/, '').replace(/[\s·,()\[\]~\-_/:]/g, '').toLowerCase();
 const bg = t => { const m = new Map(); for (let i = 0; i < t.length - 1; i++) { const g = t.slice(i, i + 2); m.set(g, (m.get(g) || 0) + 1) } return m };
 const dice = (A, B) => { let n = 0, a = 0, b = 0; A.forEach(v => a += v); B.forEach(v => b += v); A.forEach((v, g) => { n += Math.min(v, B.get(g) || 0) }); return a + b ? 2 * n / (a + b) : 0 };
@@ -29,7 +32,7 @@ export function initQB({ fs, probe }) {
     if (!rowsC.has(uid)) rowsC.set(uid, (async () => {
       const u = await unitOf(uid), T = new Map(u.types.map(t => [t.no, t.name]));
       const L = await Promise.all([...Array(u.sh)].map((_, i) => get('qbx', uid + '_' + i)));
-      return L.flatMap(s => { if (!s) throw new Error('문제은행 목록이 덜 저장됐어요. 자료를 다시 넣어 주세요'); return JSON.parse(s.j) }).map(([n, t, g, lv, f, ans, pv, pk]) => ({ id: uid + '-' + n, uid, n, gs: u.gs, unit: u.unit, tno: t, type: T.get(t) || '', diff: DIFF[lv], est: f & 1 ? 1 : 0, warn: f & 2 ? 1 : 0, pic: f & 4 ? 1 : 0, vec: f & 8 ? 1 : 0, grp: typeof g === 'string' ? g : uid + '-' + t + '-' + g, ans, pv, pk }))
+      return L.flatMap(s => { if (!s) throw new Error('문제은행 목록이 덜 저장됐어요. 자료를 다시 넣어 주세요'); return JSON.parse(s.j) }).map(([n, t, g, lv, f, ans, pv, pk, sc]) => ({ id: uid + '-' + n, uid, n, gs: u.gs, unit: u.unit, tno: t, type: T.get(t) || '', diff: DIFF[lv], est: f & 1 ? 1 : 0, warn: f & 2 ? 1 : 0, pic: f & 4 ? 1 : 0, vec: f & 8 ? 1 : 0, grp: typeof g === 'string' ? g : uid + '-' + t + '-' + g, ans, pv, pk, src: srcText(sc), from: sc ? { year: sc[0], school: sc[1], term: sc[2], exam: sc[3], no: sc[4] || '' } : null }))
     })().catch(e => { rowsC.delete(uid); throw e }));
     return rowsC.get(uid);
   }
