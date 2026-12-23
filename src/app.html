@@ -2195,7 +2195,7 @@ const tgTree=()=>mkTree(mkPool().filter(x=>!TG.gs.size||TG.gs.has(x.gs))).filter
 function tgDraw(){const el=$('#tgB');if(!el||!TG)return;const tree=tgTree(),nS=tree.reduce((a,u)=>a+tgSug(u.types).length,0),s0=$('#tgL')?.scrollTop||0;
   el.innerHTML=`<p class="note" style="margin:0">이름은 다르지만 같은 형태인 유형을 하나로 묶어요. 시험지 만들기와 유사 유형 뽑기에서 한 유형으로 다뤄져요. 문항과 원래 유형 이름은 바뀌거나 지워지지 않고, 언제든 풀 수 있어요.</p>
    ${nS?`<div class="bar" style="margin:0"><b class="grow">이름이 비슷한 묶음 후보 ${nS}개</b><button type="button" class="btn ghost sm" data-tg="all">후보 모두 묶기</button></div>`:'<p class="note" style="margin:0">이름이 비슷한 새 후보는 없어요. 단원을 열어 직접 골라 묶을 수 있어요.</p>'}
-   <div class="bar" style="margin:0"><button type="button" class="btn ghost sm" data-tg="names">분류 이름 목록 복사</button><span class="note">과목·단원·유형 이름과 문항 수만 복사해요</span></div>
+   <div class="bar" style="margin:0"><button type="button" class="btn ghost sm" data-tg="names">분류 이름 목록 복사</button><button type="button" class="btn ghost sm" data-rn="open">유형 이름 통일하기</button></div>
    <div id="tgL" style="display:grid;gap:6px;max-height:60vh;overflow:auto">${tree.map((u,ui)=>{const sg=tgSug(u.types),op=TG.open.has(u.id);return `<div style="${mkBox}"><button type="button" data-tgo="${esc(u.id)}" aria-expanded="${op}" style="all:unset;cursor:pointer;display:flex;width:100%;gap:8px;color:var(--ink)"><b>${u.gs?esc(u.gs)+' › ':''}${esc(u.name||'단원 없음')}</b><span class="note" style="flex:1">유형 ${u.types.filter(t=>t.name).length}개</span>${sg.length?`<span class="tag">후보 ${sg.length}</span>`:''}<span aria-hidden="true" style="color:var(--mute)">${op?'▴':'▾'}</span></button>
      ${op?`${sg.map((c,ci)=>`<div style="background:var(--bg);border:1px dashed var(--line);border-radius:8px;padding:8px;margin-top:6px"><div style="font-size:14px">${c.map(t=>`${esc(t.name)} <span class="note">${t.L.length}</span>`).join('<br>')}</div><button type="button" class="btn sm" style="margin-top:6px" data-tgs="${ui}:${ci}">이 ${c.length}개 묶기</button></div>`).join('')}
       <div style="display:grid;gap:4px;margin-top:8px">${u.types.filter(t=>t.name).map(t=>{const g=t.id.split(TSEP)[2],isG=g.startsWith('g:'),nm=[...new Set(t.L.map(x=>x.type))];return `<div style="display:flex;gap:8px;align-items:center"><label style="display:flex;gap:8px;align-items:center;flex:1;font-size:14px;color:var(--ink)"><input type="checkbox" data-tgc="${esc(t.id)}" ${TG.sel.has(t.id)?'checked':''} style="${mkChk}"><span>${isG?'🔗 ':''}${esc(t.name)} <span class="note">${t.L.length}문항${isG?' · '+esc(nm.join(', ')):''}</span></span></label>${isG?`<button type="button" class="btn ghost sm" data-tgx="${esc(g.slice(2))}">풀기</button>`:''}</div>`}).join('')}</div>
@@ -2203,7 +2203,7 @@ function tgDraw(){const el=$('#tgB');if(!el||!TG)return;const tree=tgTree(),nS=t
   const l=$('#tgL');if(l)l.scrollTop=s0}
 function tgSheet(){TG={gs:new Set(MK?.gs||[]),open:new Set(),sel:new Set()};openSheet('<h2 style="margin:0 0 10px">비슷한 유형 묶기</h2><div class="f" id="tgB"></div><div class="bar" style="margin:12px 0 0"><button type="button" class="btn ghost" data-close>닫기</button></div>',1);tgDraw()}
 // coming back from the groups: draw the 시험지 만들기 window again with the new 유형 list
-document.addEventListener('click',e=>{if(TG&&e.target.closest('[data-close]'))setTimeout(()=>{if(!$('#tgB')){TG=null;if($('#mkB'))mkDraw()}},0)},true);
+document.addEventListener('click',e=>{if(TG&&e.target.closest('[data-close]'))setTimeout(()=>{if($('#tgB'))tgDraw();else{TG=null;if($('#mkB'))mkDraw()}},0)},true);
 const bigName=c=>[...c].sort((a,b)=>b.L.length-a.L.length)[0].name;
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-tg],[data-tgo],[data-tgs],[data-tgm],[data-tgx]');if(!b||!TG||!teacher())return;e.stopPropagation();const d=b.dataset;
   if(d.tgo){TG.open.has(d.tgo)?TG.open.delete(d.tgo):TG.open.add(d.tgo);tgDraw();return}
@@ -2241,6 +2241,52 @@ document.addEventListener('change',e=>{const x=e.target,d=x.dataset||{},r=MK;
   if(f==='even'||f==='fresh')r[f]=x.checked;else if(f==='k')r.k=+x.value;else r[f]=x.value;
   if(auto){r.title=mkTitle(r);const t=$('#mkB [data-mkf="title"]');if(t)t.value=r.title}
   if(f==='k'||f==='to')mkSim();else if(f==='fresh'||(f==='cid'&&r.fresh)){r.pick=null;mkRe()}else if(f==='ord'&&r.pick){mkSort(r);mkRe()}},true);
+/* 유형 이름 통일: a table (app name → 문제은행 name) renames 단원·유형 in the books and in the tests and homework made from them.
+   Only the two names change. The old names are kept in config/rn_* so that the change can be undone. */
+let RN=null;
+const rnK=(gs,u,t)=>[gs||'',uKey(u),tKey(t)].join(TSEP);
+// one row: 과목, 단원, 유형, 새 과목, 새 단원, 새 유형 (tab separated; a heading row is skipped)
+function rnParse(txt){const map=new Map(),bad=[];let n=0;String(txt||'').split(/\r?\n/).forEach((l,i)=>{if(!l.trim())return;const c=l.split('\t').map(x=>x.trim());if(c[0]==='과목'&&c[1]==='단원')return;
+    if(c.length<6||!c[1]||!c[2]||!c[4]||!c[5]){bad.push(`${i+1}번째 줄: 칸이 모자라요`);return}
+    if(c[0]!==c[3]){bad.push(`${i+1}번째 줄: 과목이 달라서 바꾸지 않아요 (${c[0]} → ${c[3]})`);return}
+    const k=rnK(c[0],c[1],c[2]),o=map.get(k);if(o&&(o.unit!==c[4]||o.type!==c[5])){bad.push(`${i+1}번째 줄: 같은 유형이 두 이름으로 적혀 있어 먼저 나온 이름을 써요 (${c[2]})`);return}
+    if(!o)map.set(k,{gs:c[0],u0:c[1],t0:c[2],unit:c[4],type:c[5],n:0});n++});return{map,bad,n}}
+// every problem list that carries 단원·유형 names: [path, doc, field, gs of an item]
+const rnDocs=()=>[...Object.entries(S.books).map(([id,b])=>['books/'+id,b,'probs',()=>b.gs||'']),...['tests','hw'].flatMap(c=>Object.entries(S[c]).filter(([,o])=>hasItems(o)).map(([id,o])=>[c+'/'+id,o,'items',it=>S.books[it.bid]?.gs||o.gs||S.books[o.bid]?.gs||'']))];
+function rnPlan(map){const ws=[],left=new Map();let nb=0,ni=0;map.forEach(r=>r.n=0);
+  rnDocs().forEach(([path,o,f,gsOf])=>{const ch=[],L=(o[f]||[]).map((p,i)=>{if(!p.unit&&!p.type)return p;const gs=gsOf(p),r=map.get(rnK(gs,p.unit,p.type)),bk=path.startsWith('books/');
+      if(!r){if(bk&&o.kind==='교재'&&p.type){const k=[gs,p.unit||'',p.type].join('\t');left.set(k,(left.get(k)||0)+1)}return p}
+      if(bk&&o.kind==='교재')r.n++;if(p.unit===r.unit&&p.type===r.type)return p;ch.push([i,p.unit||'',p.type||'',r.unit,r.type]);bk?nb++:ni++;return{...p,unit:r.unit,type:r.type}});
+    if(ch.length)ws.push({path,f,o:{...o,[f]:L},ch})});return{ws,left,nb,ni}}
+// groups made in 비슷한 유형 묶기 follow the new names; a group left with one name is no longer needed
+function rnGroups(map){return tgList().flatMap(g=>{const m=new Map();(g.keys||[]).forEach(k=>{const r=map.get([g.gs||'',g.u,k].join(TSEP)),u=r?uKey(r.unit):g.u;m.set(u,(m.get(u)||new Set()).add(r?tKey(r.type):k))});return [...m].filter(([,s])=>s.size>1).map(([u,s],i)=>({...g,id:i?uid():g.id,u,keys:[...s]}))})}
+const rnLogs=()=>Object.entries(S.config).filter(([k])=>k.startsWith('rn_')).sort((a,b)=>b[1].at.localeCompare(a[1].at));
+function rnDraw(){const el=$('#rnB');if(!el)return;const P=RN.map&&rnPlan(RN.map),log=rnLogs()[0];
+  el.innerHTML=`<p class="note" style="margin:0">대응표대로 교재의 단원·유형 이름을 바꿔 같은 유형을 하나로 합쳐요. 그 교재로 만든 테스트와 과제의 이름도 함께 바뀌어요. 문항, 정답, 난이도, 학생 답안은 그대로예요.</p>
+   <label>대응표 붙여넣기 <span class="note">과목 · 단원 · 유형 · 새 과목 · 새 단원 · 새 유형</span><textarea id="rnT" rows="5" spellcheck="false">${esc(RN.txt)}</textarea></label>
+   <div class="bar" style="margin:0"><button type="button" class="btn ghost" data-rn="look">미리 보기</button>${log?`<button type="button" class="btn ghost" data-rn="undo" ${RN.busy?'disabled':''}>마지막 통일 되돌리기 (${esc(md(log[1].at.slice(0,10)))} ${esc(log[1].at.slice(11,16))})</button>`:''}</div>
+   ${P?`<div><b>바뀌는 문항: 교재·시험지 ${P.nb}개, 테스트·과제 ${P.ni}개</b></div>
+    ${RN.bad.length?`<details style="${mkBox}"><summary><b>확인할 줄 ${RN.bad.length}개</b></summary><div class="note">${RN.bad.map(esc).join('<br>')}</div></details>`:''}
+    ${P.left.size?`<details style="${mkBox}"><summary><b>대응표에 없는 유형 ${P.left.size}개</b> <span class="note">지금 이름 그대로 둬요</span></summary><div class="note">${[...P.left].map(([k,n])=>esc(k.split('\t').filter(Boolean).join(' › '))+' '+n+'문항').join('<br>')}</div></details>`:''}
+    <div style="max-height:40vh;overflow:auto;display:grid;gap:6px">${[...RN.map.values()].filter(r=>r.n&&(r.u0!==r.unit||r.t0!==r.type)).map(r=>`<div style="${mkBox};font-size:14px"><span class="note">${esc(r.gs)} · ${r.n}문항</span><br>${esc(r.u0)} › ${esc(r.t0)}<br><b>→ ${esc(r.unit)} › ${esc(r.type)}</b></div>`).join('')}</div>
+    <div class="bar" style="margin:0"><button type="button" class="btn" data-rn="go" ${P.ws.length&&!RN.busy?'':'disabled'}>이대로 이름 바꾸기</button></div>`:''}`}
+async function rnGo(){const P=rnPlan(RN.map);if(!P.ws.length)return;
+  if(P.ws.some(w=>w.o[w.f].length!==(S[w.path.split('/')[0]][w.path.split('/')[1]][w.f]||[]).length)){toast('문항 수가 달라져서 멈췄어요');return}
+  // undo log first: names once, then "문항:옛 이름:새 이름" for each changed problem
+  const names=[],ix=new Map(),nm=(u,t)=>{const k=u+TSEP+t;if(!ix.has(k)){ix.set(k,names.length);names.push({u,t})}return ix.get(k)},d=P.ws.map(w=>({p:w.path,c:w.ch.map(([i,u,t,u2,t2])=>[i,nm(u,t),nm(u2,t2)].join(':')).join(',')})),old=tgList(),ng=rnGroups(RN.map);
+  if(!await save('config/rn_'+uid(),{at:today()+'T'+nowHMS(),names,d,groups:old}))return;
+  let ok=await saveMany(P.ws.map(w=>[w.path,w.o]));if(ok&&old.length)ok=await tgSave(ng);
+  toast(ok?`${P.nb+P.ni}문항의 이름을 바꿨어요`:'일부를 저장하지 못했어요. 미리 보기를 눌러 남은 문항을 다시 바꿔 주세요')}
+async function rnUndo(){const L=rnLogs()[0];if(!L)return;const[id,g]=L,ws=[];let n=0,skip=0;
+  g.d.forEach(({p,c})=>{const[col,did]=p.split('/'),o=S[col]?.[did],f=col==='books'?'probs':'items';if(!o){skip+=c.split(',').length;return}const A=(o[f]||[]).map(x=>x);
+    c.split(',').forEach(x=>{const[i,a,b]=x.split(':').map(Number),q=A[i],N=g.names;/* a name changed again since then stays */if(!q||(q.unit||'')!==N[b].u||(q.type||'')!==N[b].t){skip++;return}A[i]={...q,unit:N[a].u,type:N[a].t};n++});ws.push([p,{...o,[f]:A}])});
+  let ok=await saveMany(ws);if(ok)ok=await tgSave(g.groups||[]);if(ok)ok=await del('config/'+id);
+  toast(ok?`${n}문항을 전 이름으로 되돌렸어요${skip?` · 그 뒤에 바뀐 ${skip}문항은 그대로 뒀어요`:''}`:'일부를 되돌리지 못했어요. 다시 눌러 주세요')}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-rn]');if(!b||!teacher())return;e.stopPropagation();const a=b.dataset.rn;
+  if(a==='open'){RN={txt:'',map:null,bad:[]};openSheet('<h2 style="margin:0 0 10px">유형 이름 통일하기</h2><div class="f" id="rnB"></div><div class="bar" style="margin:12px 0 0"><button type="button" class="btn ghost" data-close>닫기</button></div>',1);rnDraw();return}
+  if(!RN||RN.busy)return;
+  if(a==='look'){RN.txt=$('#rnT').value;const r=rnParse(RN.txt);RN.map=r.n?r.map:null;RN.bad=r.bad;rnDraw();if(!r.n)toast(r.bad[0]||'대응표를 붙여넣어 주세요');return}
+  RN.busy=1;b.disabled=true;try{if(a==='go'){await rnGo()}else if(a==='undo')await rnUndo()}finally{RN.busy=0;if(MK&&!MK.sim)MK.ty=new Set();rnDraw()}},true);
 /* ---------- events ---------- */
 // phones (iPhone especially) fill an empty date box as soon as its picker opens, which re-drew the page and closed the picker:
 // on touch screens a date box that started empty applies its value when the picker closes
