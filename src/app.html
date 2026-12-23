@@ -2297,18 +2297,20 @@ const rnK=(gs,u,t)=>[gs||'',uKey(u),tKey(t)].join(TSEP);
 const rnBk=v=>String(v||'').normalize('NFKC').replace(/\.hwpx$/i,'').replace(/\s+/g,'').toLowerCase();
 // rows, tab separated (heading rows are skipped), of two kinds:
 //   by name:   과목, 단원, 유형, 새 과목, 새 단원, 새 유형
-//   by number: 교재 파일 이름, 교재 문항 수, 문항 번호, 지금 유형, 새 단원, 새 유형   (map.nos; for a 유형 that splits into several)
-// The number of problems and the present 유형 must agree with the book, so a table made from another file changes nothing.
-function rnParse(txt){const map=new Map(),bad=[],nos=map.nos=new Map(),bks=new Map();let n=0;
+//   by number: 교재 파일 이름, 교재 문항 수, 문항 번호, 정답, 새 단원, 새 유형   (map.nos; for a 유형 that splits into several)
+// The number of problems and most answers must agree with the book, so a table made from another file changes nothing.
+// (Single answers may differ: the teacher can have corrected them in the app.)
+function rnParse(txt){const map=new Map(),bad=[],nos=map.nos=new Map(),bks=new Map(),fit=new Map();let n=0;
   const book=(v,cnt)=>{const k=v+TSEP+cnt;if(!bks.has(k)){const q=rnBk(v),A=booksOf(['교재']).filter(b=>rnBk(b.file)===q||rnBk(b.name)===q),L=A.filter(b=>(b.probs||[]).length===cnt);bks.set(k,L.length===1?L[0].id:'');if(L.length!==1)bad.push(!A.length?`교재를 찾지 못했어요: ${v}`:!L.length?`문항 수가 달라서 바꾸지 않아요: ${v} (표 ${cnt}, 앱 ${A.map(b=>(b.probs||[]).length).join('·')})`:`같은 이름의 교재가 ${L.length}개라 바꾸지 않아요: ${v}`)}return bks.get(k)};String(txt||'').split(/\r?\n/).forEach((l,i)=>{if(!l.trim())return;const c=l.split('\t').map(x=>x.trim());if(c[0]==='과목'&&c[1]==='단원'||/^교재/.test(c[0])&&!/^\d+$/.test(c[2]||''))return;
     if(/^\d+$/.test(c[1])&&/^\d+$/.test(c[2]||'')){if(!c[4]||!c[5]){bad.push(`${i+1}번째 줄: 새 단원이나 새 유형이 비었어요`);return}const bid=book(c[0],+c[1]);if(!bid)return;const P=S.books[bid].probs[+c[2]-1],k=bid+':'+(+c[2]);
       if(!P){bad.push(`${i+1}번째 줄: ${c[0]}에 ${c[2]}번이 없어요`);return}if(nos.has(k)){bad.push(`${i+1}번째 줄: ${c[0]} ${c[2]}번이 두 번 나와 먼저 나온 줄을 써요`);return}
-      if(tKey(P.type)!==tKey(c[3])&&!(P.unit===c[4]&&P.type===c[5])){bad.push(`${i+1}번째 줄: ${c[0]} ${c[2]}번의 지금 유형이 표와 달라서 바꾸지 않아요 (표 ${c[3]||'없음'}, 앱 ${P.type||'없음'})`);return}
+      const f=fit.get(bid)||{n:0,ok:0,v:c[0]};fit.set(bid,f);if(c[3]&&P.ans){f.n++;if(isOk(P,c[3])||norm(P.ans)===norm(c[3]))f.ok++}
       nos.set(k,{unit:c[4],type:c[5]});n++;return}
     if(c.length<6||!c[1]||!c[2]||!c[4]||!c[5]){bad.push(`${i+1}번째 줄: 칸이 모자라요`);return}
     if(c[0]!==c[3]){bad.push(`${i+1}번째 줄: 과목이 달라서 바꾸지 않아요 (${c[0]} → ${c[3]})`);return}
     const k=rnK(c[0],c[1],c[2]),o=map.get(k);if(o&&(o.unit!==c[4]||o.type!==c[5])){bad.push(`${i+1}번째 줄: 같은 유형이 두 이름으로 적혀 있어 먼저 나온 이름을 써요 (${c[2]})`);return}
-    if(!o)map.set(k,{gs:c[0],u0:c[1],t0:c[2],unit:c[4],type:c[5],n:0});n++});return{map,bad,n}}
+    if(!o)map.set(k,{gs:c[0],u0:c[1],t0:c[2],unit:c[4],type:c[5],n:0});n++});
+  fit.forEach((f,bid)=>{if(f.n&&f.ok/f.n>=.7)return;[...nos.keys()].forEach(k=>{if(k.startsWith(bid+':')){nos.delete(k);n--}});bad.push(f.n?`정답이 교재와 많이 달라서 바꾸지 않아요: ${f.v} (${f.n}문항 중 ${f.ok}개만 같음)`:`정답 칸이 비어 있어 교재가 맞는지 확인하지 못했어요: ${f.v}`)});return{map,bad,n}}
 // every problem list that carries 단원·유형 names: [path, doc, field, gs of an item]
 const rnDocs=()=>[...Object.entries(S.books).map(([id,b])=>['books/'+id,b,'probs',()=>b.gs||'']),...['tests','hw'].flatMap(c=>Object.entries(S[c]).filter(([,o])=>hasItems(o)).map(([id,o])=>[c+'/'+id,o,'items',it=>S.books[it.bid]?.gs||o.gs||S.books[o.bid]?.gs||'']))];
 function rnPlan(map){const ws=[],left=new Map();let nb=0,ni=0;map.forEach(r=>r.n=0);
@@ -2324,7 +2326,7 @@ const rnLogs=()=>Object.entries(S.config).filter(([k])=>k.startsWith('rn_')).sor
 function rnDraw(){const el=$('#rnB');if(!el)return;const P=RN.map&&rnPlan(RN.map),log=rnLogs()[0];
   el.innerHTML=`<p class="note" style="margin:0">대응표대로 교재의 단원·유형 이름을 바꿔 같은 유형을 하나로 합쳐요. 그 교재로 만든 테스트와 과제의 이름도 함께 바뀌어요. 문항, 정답, 난이도, 학생 답안은 그대로예요.</p>
    <label>대응표 파일 고르기<input type="file" id="rnF" accept=".tsv,.txt"></label>
-   <label>또는 붙여넣기 <span class="note">과목 · 단원 · 유형 · 새 과목 · 새 단원 · 새 유형, 또는 교재 · 문항 수 · 번호 · 지금 유형 · 새 단원 · 새 유형</span><textarea id="rnT" rows="5" spellcheck="false">${esc(RN.txt)}</textarea></label>
+   <label>또는 붙여넣기 <span class="note">과목 · 단원 · 유형 · 새 과목 · 새 단원 · 새 유형, 또는 교재 · 문항 수 · 번호 · 정답 · 새 단원 · 새 유형</span><textarea id="rnT" rows="5" spellcheck="false">${esc(RN.txt)}</textarea></label>
    <div class="bar" style="margin:0"><button type="button" class="btn ghost" data-rn="look">미리 보기</button>${log?`<button type="button" class="btn ghost" data-rn="undo" ${RN.busy?'disabled':''}>마지막 통일 되돌리기 (${esc(md(log[1].at.slice(0,10)))} ${esc(log[1].at.slice(11,16))})</button>`:''}</div>
    ${P?`<div><b>바뀌는 문항: 교재·시험지 ${P.nb}개, 테스트·과제 ${P.ni}개</b></div>
     ${RN.bad.length?`<details style="${mkBox}"><summary><b>확인할 줄 ${RN.bad.length}개</b></summary><div class="note">${RN.bad.map(esc).join('<br>')}</div></details>`:''}
