@@ -133,7 +133,7 @@ body:not(.hasnav){padding-bottom:20px}
 .roles button svg{width:28px;height:28px}
 .roles button.on{border-color:var(--blue2);background:var(--card);color:var(--blue2)}
 </style>
-<script>window.APPV='d9815cd-1798028012'</script><script src="app.js?v=d9815cd-1798028012"></script>
+<script>window.APPV='54e9fcc-1798028423'</script><script src="app.js?v=54e9fcc-1798028423"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -302,13 +302,13 @@ function itemLog(s){
 // problems a student got wrong two or more times: first answer and fix both wrong, or the same book problem missed again later
 function repWrong(s){const M=new Map();
   const add=(it,i,src,date,tries,qd)=>{const k=it.bid&&it.no?'B:'+it.bid+':'+it.no:src.k+':'+i,o=M.get(k)||{k,it,q:0,label:it.bid&&S.books[it.bid]?`${S.books[it.bid].name} ${it.no}번`:`${src.title} ${it.no||i+1}번`,n:0,where:[],last:'',per:{}};
-    // 틀린 횟수는 한 과제·테스트 안에서만 세요 (처음 답 + 고친 답). 같은 교재 문항을 다른 과제·테스트에서 틀린 것은 더하지 않아요
-    let c=0;tries.forEach(a=>{if(norm(a??'')!==''&&!isOk(it,a)||norm(a??'')===''&&a===tries[0]){c++;o.last=String(a??'')}});o.per[src.k]=Math.max(o.per[src.k]||0,c);o.n=Math.max(...Object.values(o.per));if(tries.some(a=>!isOk(it,a)))o.where.push(md(date)+' '+src.title);if(qd){o.q++;if(!o.where.includes(md(date)+' '+src.title))o.where.push(md(date)+' '+src.title)}o.date=date;M.set(k,o)};
+    // 학생 한 명의 기록을 모을 때: 시험·과제마다 따로 센 횟수(처음 답 1번 + 고친 답이 또 틀리면 1번)를 같은 교재 문항끼리 더해요
+    let c=0;tries.forEach(a=>{if(norm(a??'')!==''&&!isOk(it,a)||norm(a??'')===''&&a===tries[0]){c++;o.last=String(a??'')}});o.per[src.k]=Math.max(o.per[src.k]||0,c);o.n=Object.values(o.per).reduce((x,y)=>x+y,0);if(tries.some(a=>!isOk(it,a)))o.where.push(md(date)+' '+src.title);if(qd){o.q++;if(!o.where.includes(md(date)+' '+src.title))o.where.push(md(date)+' '+src.title)}o.date=date;M.set(k,o)};
   byDate(S.tests).slice().reverse().forEach(t=>{const a=hasItems(t)&&tAns(t,s.id);if(!a)return;const f=S.tsub?.[t.id+'_'+s.id]?.fix;t.items.forEach((it,i)=>{const tr=[a[i]];if(f&&String(f[i]??'')!==String(a[i]??''))tr.push(f[i]);add(it,i,{k:'T:'+t.id,title:t.title},t.date,tr,tQs(t,s.id).includes(i))})});
   byDate(S.hw).slice().reverse().forEach(h=>{const sb=S.hwsub[h.id+'_'+s.id];if(!hasItems(h)||!sb)return;const fa=sb.first||sb.answers;h.items.forEach((it,i)=>{const tr=[fa[i]];if(sb.first&&String(sb.answers[i]??'')!==String(fa[i]??''))tr.push(sb.answers[i]);add(it,i,{k:'H:'+h.id,title:h.title},h.date,tr,(sb.qs||[]).includes(i))})});
   return [...M.values()].filter(o=>o.n>=2||o.q).sort((a,b)=>b.n-a.n||b.q-a.q||(b.date||'').localeCompare(a.date||''))}
 function repHtml(s){const L=repWrong(s);return `<details style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:10px 0"><summary style="cursor:pointer"><b>2번 이상 틀린 문항 · 질문한 문항</b> <span class="note">${L.length}개</span></summary>
-  ${L.length?`<p class="note" style="margin:6px 0">같은 과제·테스트에서 처음 답과 고친 답이 모두 틀린 문항(고친 문항만 세요)과 질문한 문항이에요.</p><div class="scroll"><table><thead><tr><th>문항</th><th>틀린 횟수</th><th>단원</th><th>유형</th><th>난이도</th><th>정답</th><th>최근 답</th></tr></thead><tbody>${L.map(o=>`<tr><td><b>${esc(o.label)}</b><br><small class="note">${esc(o.where.join(', '))}</small></td><td style="color:var(--acc);font-weight:700">${o.n>=2?o.n+'번':o.n?o.n+'번':'-'}${o.q?' <span class="tag" style="background:#8e44ad;color:#fff">질문</span>':''}</td><td>${esc(o.it.unit||'-')}</td><td>${esc(o.it.type||'-')}</td><td>${esc(o.it.diff||'-')}</td><td>${esc(o.it.ans)}</td><td>${o.last?esc(o.last):'<span class="note">미응답</span>'}</td></tr>`).join('')}</tbody></table></div>`:'<p class="note" style="margin:6px 0 0">아직 2번 이상 틀리거나 질문한 문항이 없어요.</p>'}</details>`}
+  ${L.length?`<p class="note" style="margin:6px 0">모든 과제·테스트를 모아서 같은 문항을 2번 이상 틀린 문항과 질문한 문항이에요. 시험마다 따로 세서 더해요 (한 시험에서는 처음 답이 틀리면 1번, 고친 답도 틀리면 1번 더).</p><div class="scroll"><table><thead><tr><th>문항</th><th>틀린 횟수</th><th>단원</th><th>유형</th><th>난이도</th><th>정답</th><th>최근 답</th></tr></thead><tbody>${L.map(o=>`<tr><td><b>${esc(o.label)}</b><br><small class="note">${esc(o.where.join(', '))}</small></td><td style="color:var(--acc);font-weight:700">${o.n>=2?o.n+'번':o.n?o.n+'번':'-'}${o.q?' <span class="tag" style="background:#8e44ad;color:#fff">질문</span>':''}</td><td>${esc(o.it.unit||'-')}</td><td>${esc(o.it.type||'-')}</td><td>${esc(o.it.diff||'-')}</td><td>${esc(o.it.ans)}</td><td>${o.last?esc(o.last):'<span class="note">미응답</span>'}</td></tr>`).join('')}</tbody></table></div>`:'<p class="note" style="margin:6px 0 0">아직 2번 이상 틀리거나 질문한 문항이 없어요.</p>'}</details>`}
 function weak(log,key){
   const m={};log.forEach(x=>{const k=x[key];if(!k)return;m[k]=m[k]||{k,ok:0,n:0};m[k].n++;if(x.ok)m[k].ok++});
   return Object.values(m).map(o=>({...o,rate:Math.round(o.ok/o.n*100)})).sort((a,b)=>a.rate-b.rate||b.n-a.n);
