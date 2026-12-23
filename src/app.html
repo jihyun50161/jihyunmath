@@ -2382,7 +2382,8 @@ function acDraw(){const el=$('#acB');if(!el||!ACK)return;const L=ACK.L,sure=L?.f
     ${own.length?`<details><summary>직접 고치신 것으로 보이는 정답 ${own.length}개</summary><p class="note" style="margin:6px 0">파일의 정답과 다르지만 그대로 둬요. 파일의 정답으로 바꾸려면 체크해 주세요.</p><div class="f">${own.map(row).join('')}</div></details>`:''}
     ${L.length?`<div class="bar" style="margin:0"><button type="button" class="btn" data-ac="go" ${ACK.busy?'disabled':''}>체크한 정답 고치기</button></div><p class="note" style="margin:0">고치면 그 문항을 쓴 테스트와 과제의 정답도 바뀌고, 점수가 다시 계산돼요.</p>`:''}`:''}`}
 const acUse=(bid,no,from)=>['tests','hw'].flatMap(c=>Object.values(S[c]).flatMap(o=>(o.items||[]).filter(it=>it.bid===bid&&+it.no===no&&String(it.ans??'')===from))).length;
-async function acRun(){const B=booksOf().filter(b=>b.asset),L=[],bad=[];
+// prepared books (tp) come with checked answers and are many: left out
+async function acRun(){const B=booksOf().filter(b=>b.asset&&!b.tp),L=[],bad=[];
   for(let i=0;i<B.length;i++){const b=B[i],m=$('#acMsg');if(m)m.textContent=`${i+1}/${B.length} ${b.name} 읽는 중…`;
     try{const raw=await FB.bytes(b.asset),{probs}=await parseHwpx(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength),b.mode||'start',1);if(probs.length!==(b.probs||[]).length){bad.push(b.name);continue}
       // sure: saved exactly as the app used to misread it; own: anything else that differs from the file
