@@ -24,6 +24,12 @@ service cloud.firestore {
     match /priv/{id} { allow read, write: if admin(); }
     match /cons/{id} { allow read, write: if admin(); }
 
+    // Problem bank (qbx: lists, qbp: contents) and the problems and files of teacher-only books: teachers only.
+    match /qbx/{id} { allow read, write: if admin(); }
+    match /qbp/{id} { allow read, write: if admin(); }
+    match /tbooks/{id} { allow read, write: if admin(); }
+    match /tblobs/{id} { allow read, write: if admin(); }
+
     // Online test answers: the first submission is the score; only teachers change or delete it.
     match /tsub/{id} {
       allow create: if signed() && !exists(/databases/$(database)/documents/tsub/$(id));
@@ -42,8 +48,8 @@ service cloud.firestore {
     // App data: everyone who opens the site can read; teachers change everything;
     // students and parents may only write their own kinds of records.
     match /{col}/{id} {
-      allow read: if signed() && !(col in ['admins', 'meta', 'priv', 'cons']);
-      allow write: if !(col in ['admins', 'meta', 'priv', 'cons']) && (admin() ||
+      allow read: if signed() && !(col in ['admins', 'meta', 'priv', 'cons', 'qbx', 'qbp', 'tbooks', 'tblobs']);
+      allow write: if !(col in ['admins', 'meta', 'priv', 'cons', 'qbx', 'qbp', 'tbooks', 'tblobs']) && (admin() ||
         (signed() && col in ['checks', 'pw', 'hwsub', 'qna', 'vreq', 'watch']));
     }
   }

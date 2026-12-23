@@ -1,0 +1,151 @@
+// 문제은행 (teachers only). The bank is never subscribed to: index, rows and problems are read when asked for.
+//   qbx/index        {units:[{id,gs,no,unit,n,sh,types:[{no,name,n,g}]}]}
+//   A unit can come in several parts (da01, da01b): same gs and unit name, own ids; group is a number, or the full group of another part ('da01-3-12').
+//   qbx/{unit}_{i}   {j: JSON rows [n, typeNo, group, level 0-2, flags 1 est|2 warn|4 pic|8 vector, answer, preview, pack]}
+//   qbx/alias_{xx}   {j: JSON [[gs, unit, type, [bank types], same type or '']]}: names used by the books that were in the app before
+//   qbp/{unit}_{k}   {n: parts, d: bytes}, further parts in qbp/{unit}_{k}.{i}; a zip with p.json (problems) and i/* (pictures)
+//   qbp/{unit}_base  the same, an HWPX without problems: its styles and page setup are used for export
+import { doc, getDoc, setDoc, writeBatch, Bytes } from 'firebase/firestore';
+import JSZip from 'jszip';
+
+const DIFF = ['하', '중', '상'], KATEX = 'https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/';
+const SRI = { js: 'sha384-a1WQdjRj162i159OYq041X6I4K8NenkrI09LlPmiHg0YOb7CR+wJOraXwK9abpnE', css: 'sha384-WwGtaC6ywCHxA5cstpj/3+xIZvTez8dq2IcBQaXRkenHZ7FVVq1ZROtURwfbtTlG' };
+const flat = t => String(t || '').replace(/\s+/g, '').replace(/^[\d.)\]번]+/, '');
+const bare = t => String(t || '').replace(/^\s*(\d+\s*[.)_-]|\d+\s*단원|#\d+\s*\|?)\s*/, '').replace(/[\s·,()\[\]~\-_/:]/g, '').toLowerCase();
+const bg = t => { const m = new Map(); for (let i = 0; i < t.length - 1; i++) { const g = t.slice(i, i + 2); m.set(g, (m.get(g) || 0) + 1) } return m };
+const dice = (A, B) => { let n = 0, a = 0, b = 0; A.forEach(v => a += v); B.forEach(v => b += v); A.forEach((v, g) => { n += Math.min(v, B.get(g) || 0) }); return a + b ? 2 * n / (a + b) : 0 };
+const MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', bmp: 'image/bmp', gif: 'image/gif', svg: 'image/svg+xml' }, ext = n => n.split('.').pop().toLowerCase();
+
+export function initQB({ fs, probe }) {
+  let idx = null; const rowsC = new Map(), packC = new Map(), urls = new Map();
+  const fail = e => { throw e?.code === 'permission-denied' ? new Error('문제은행은 강사만 볼 수 있어요') : e };
+  const get = async (c, id) => { const s = await getDoc(doc(fs, c, id)).catch(fail); return s.exists() ? s.data() : null };
+  async function index() { return idx || (idx = (await get('qbx', 'index')) || { units: [] }) }
+  let ali = null;
+  const alias = () => ali || (ali = Promise.all(['m1', 'm2', 'da', 'mi'].map(k => get('qbx', 'alias_' + k))).then(L => L.flatMap(d => d ? JSON.parse(d.j) : [])).catch(e => { ali = null; throw e }));
+  const split = k => { const i = k.lastIndexOf('-'); return [k.slice(0, i), +k.slice(i + 1)] };
+  const unitOf = async id => { const u = (await index()).units.find(x => x.id === id); if (!u) throw new Error('문제은행에 없는 단원이에요: ' + id); return u };
+  function rows(uid) {
+    if (!rowsC.has(uid)) rowsC.set(uid, (async () => {
+      const u = await unitOf(uid), T = new Map(u.types.map(t => [t.no, t.name]));
+      const L = await Promise.all([...Array(u.sh)].map((_, i) => get('qbx', uid + '_' + i)));
+      return L.flatMap(s => { if (!s) throw new Error('문제은행 목록이 덜 저장됐어요. 자료를 다시 넣어 주세요'); return JSON.parse(s.j) }).map(([n, t, g, lv, f, ans, pv, pk]) => ({ id: uid + '-' + n, uid, n, gs: u.gs, unit: u.unit, tno: t, type: T.get(t) || '', diff: DIFF[lv], est: f & 1 ? 1 : 0, warn: f & 2 ? 1 : 0, pic: f & 4 ? 1 : 0, vec: f & 8 ? 1 : 0, grp: typeof g === 'string' ? g : uid + '-' + t + '-' + g, ans, pv, pk }))
+    })().catch(e => { rowsC.delete(uid); throw e }));
+    return rowsC.get(uid);
+  }
+  // rows of a unit with all its parts
+  async function rowsAll(uid) {
+    const a = await unitOf(uid), L = (await index()).units.filter(u => u.id !== uid && u.gs === a.gs && bare(u.unit) === bare(a.unit));
+    return (await Promise.all([uid, ...L.map(u => u.id)].map(rows))).flat();
+  }
+  async function bytesOf(id) {
+    const h = await get('qbp', id); if (!h) throw new Error('문제은행 자료를 찾지 못했어요: ' + id);
+    const P = [h.d.toUint8Array(), ...(await Promise.all([...Array(h.n - 1)].map((_, i) => get('qbp', id + '.' + (i + 1))))).map(x => x.d.toUint8Array())];
+    if (P.length === 1) return P[0]; const o = new Uint8Array(P.reduce((a, p) => a + p.length, 0)); let k = 0; P.forEach(p => { o.set(p, k); k += p.length }); return o;
+  }
+  function pack(uid, k) {
+    const id = uid + '_' + k;
+    if (!packC.has(id)) {
+      if (packC.size > 60) { const old = packC.keys().next().value; packC.delete(old) }
+      packC.set(id, (async () => { const z = await JSZip.loadAsync(await bytesOf(id)); return { z, p: new Map(JSON.parse(await z.file('p.json').async('string')).map(p => [p.n, p])) } })().catch(e => { packC.delete(id); throw e }));
+    }
+    return packC.get(id);
+  }
+  // rows of the given problem ids, in the same order
+  async function byIds(ids) {
+    const by = new Map(); for (const u of new Set(ids.map(i => i.split('-')[0]))) (await rows(u)).forEach(r => by.set(r.id, r));
+    return ids.map(i => { const r = by.get(i); if (!r) throw new Error('문제은행에 없는 문항이에요: ' + i); return r });
+  }
+  async function load(ids) {
+    const R = await byIds(ids), K = [...new Set(R.map(r => r.uid + ' ' + r.pk))], M = new Map();
+    for (let i = 0; i < K.length; i += 6) await Promise.all(K.slice(i, i + 6).map(async k => { const [u, p] = k.split(' '); M.set(k, await pack(u, +p)) }));
+    return R.map(r => { const P = M.get(r.uid + ' ' + r.pk), p = P.p.get(r.n); if (!p) throw new Error('문항 내용을 찾지 못했어요: ' + r.id); return { r, p, z: P.z } });
+  }
+  async function img(uid, z, n) { const k = uid + '/' + n; if (!urls.has(k)) { const f = z.file('i/' + n); urls.set(k, f ? URL.createObjectURL(new Blob([await f.async('uint8array')], { type: MIME[ext(n)] || '' })) : '') } return urls.get(k) }
+  // q (problem) and s (solution) are HTML; put them inside an element with class "qb" and call render(element) for the formulas
+  async function problems(ids) {
+    return Promise.all((await load(ids)).map(async ({ r, p, z }) => { const m = {}; for (const n of p.im) m[n] = await img(r.uid, z, n); const f = h => h.replace(/ data-i="([^"]*)"/g, (_, n) => ` src="${m[n] || ''}" alt="그림"`); return { ...r, q: f(p.q), s: f(p.s) } }));
+  }
+  let kt = null;
+  const katex = () => kt || (kt = new Promise((ok, no) => {
+    const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = KATEX + 'katex.min.css'; l.integrity = SRI.css; l.crossOrigin = 'anonymous'; document.head.appendChild(l);
+    const s = document.createElement('style'); s.textContent = '.qb{line-height:1.9;overflow-wrap:anywhere}.qb p{margin:0;min-height:.6em}.qb img{max-width:100%;height:auto;vertical-align:middle}.qb .tb{display:inline-block;width:2.2em}.qb table{border-collapse:collapse;max-width:100%;margin:4px 0}.qb td{padding:2px 6px;vertical-align:middle}.qb .bl{border-left:1px solid}.qb .br{border-right:1px solid}.qb .bt{border-top:1px solid}.qb .bb{border-bottom:1px solid}.qb span.bl{display:inline-block;height:1.3em;border:1px solid;vertical-align:middle;max-width:100%}.qb .bx{display:inline-block;border:1px solid;padding:0 8px;vertical-align:middle}.qb .bx .ln{display:block}.qb .cr{display:inline-block;position:relative;overflow:hidden;max-width:100%;vertical-align:middle}.qb .cr img{position:absolute;max-width:none}'; document.head.appendChild(s);
+    const j = document.createElement('script'); j.src = KATEX + 'katex.min.js'; j.integrity = SRI.js; j.crossOrigin = 'anonymous'; j.onload = () => ok(window.katex); j.onerror = () => { kt = null; no(new Error('수식 도구를 불러오지 못했어요')) }; document.head.appendChild(j);
+  }));
+  async function render(el) { const k = await katex(); el.querySelectorAll('.q:not([data-k])').forEach(e => { const t = e.textContent; e.dataset.k = 1; try { k.render('\\displaystyle ' + t, e, { throwOnError: true, strict: false }) } catch (x) { e.textContent = t } }) }
+
+  // problems of the same form first (by: 'grp'), then of the same type; item is a problem of a test or book {qid} or {gs,unit,type,pv}
+  async function similar(item, { n = 10, diff, exclude = [] } = {}) {
+    const U = (await index()).units; let hit = null, type = null, us = [];
+    if (item.qid) { try { hit = (await byIds([item.qid]))[0] } catch (e) { } }
+    if (!hit) {
+      const g = String(item.gs || '').replace('고2 미적분2', '고3 미적분2'), un = bare(item.unit), inG = U.filter(u => u.gs === g), pool = inG.length ? inG : U;
+      us = un ? pool.filter(u => bare(u.unit) === un) : [];
+      if (!us.length && un) { const b = bg(un), S = pool.map(u => [dice(b, bg(bare(u.unit))), u]).sort((x, y) => y[0] - x[0]); if (S[0]?.[0] >= .6) us = [S[0][1]] }
+      const tn = bare(item.type), al = tn && (await alias()).find(a => a[0] === g && bare(a[1]) === un && bare(a[2]) === tn);
+      if (al) { const L = al[3].map(split); type = [U.find(u => u.id === L[0][0]), L[0][1]]; us = U.filter(u => u.id === L[0][0]) }
+      else if (tn) { let best = .55; const b = bg(tn); (us.length ? us : pool).forEach(u => u.types.forEach(t => { const x = bare(t.name), d = x === tn ? 1 : dice(b, bg(x)); if (d > best) { best = d; type = [u, t.no] } })) }
+      if (!us.length && type) us = [type[0]];
+      const k = flat(item.pv);
+      if (k.length >= 6 && us.length) { const R = (await Promise.all(us.map(u => rows(u.id)))).flat(); hit = R.find(r => (r.k ??= flat(r.pv)) === k); if (!hit) { const b = bg(k); let best = .62; R.forEach(r => { if (Math.abs(r.k.length - k.length) > 25) return; const d = dice(b, r.b ??= bg(r.k)); if (d > best) { best = d; hit = r } }) } }
+    }
+    const ex = new Set(exclude); if (hit && item.qid) ex.add(hit.id);
+    const own = hit && !item.qid ? flat(item.pv) : null, ok = r => !ex.has(r.id) && !r.warn && (!diff || [].concat(diff).includes(r.diff)) && !(own && flat(r.pv) === own);
+    const mix = L => { L = L.slice(); for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[L[i], L[j]] = [L[j], L[i]] } return L };
+    let out = [];
+    if (hit) { const R = (await rowsAll(hit.uid)).filter(ok), t = bare(hit.type); out = [...mix(R.filter(r => r.grp === hit.grp)).map(r => ({ ...r, by: 'grp' })), ...mix(R.filter(r => bare(r.type) === t && r.grp !== hit.grp)).map(r => ({ ...r, by: 'type' }))] }
+    else if (type) { const t = bare(type[0].types.find(x => x.no === type[1])?.name); out = mix((await rowsAll(type[0].id)).filter(r => bare(r.type) === t && ok(r))).map(r => ({ ...r, by: 'type' })) }
+    else if (us.length && us.every(u => bare(u.unit) === bare(us[0].unit) && u.gs === us[0].gs)) out = mix((await rowsAll(us[0].id)).filter(ok)).map(r => ({ ...r, by: 'unit' }));
+    return out.slice(0, n);
+  }
+  // one HWPX in the app's usual layout (window.QBX comes from app.html); info as in mergeWrong, or null for no cover
+  async function hwpx(ids, info) {
+    ids = [...new Set(ids)]; if (!ids.length) throw new Error('고른 문항이 없어요');
+    const L = await load(ids), by = new Map(); L.forEach(x => { if (!by.has(x.r.uid)) by.set(x.r.uid, []); by.get(x.r.uid).push(x) });
+    const list = [], order = new Map();
+    for (const [uid, X] of by) {
+      const base = await bytesOf(uid + '_base');
+      X.forEach((x, i) => order.set(x.r.id, uid + ':' + (i + 1)));
+      list.push({ keep: new Set(X.map((_, i) => i + 1)), bk: { __id: uid, name: X[0].r.unit, probs: X.map(() => ({})), __B: async Z => {
+        const zip = await Z.loadAsync(base), f = 'Contents/section0.xml', xml = await zip.file(f).async('string'), end = xml.lastIndexOf('</hs:sec>');
+        const d = new DOMParser().parseFromString(xml.slice(0, end) + X.map(x => x.p.x).join('') + '</hs:sec>', 'application/xml');
+        if (d.getElementsByTagName('parsererror').length) throw new Error('문항을 읽지 못했어요: ' + X[0].r.unit);
+        const kids = [...d.documentElement.children]; let k = kids.length - X.reduce((a, x) => a + x.p.c, 0); const segs = X.map(x => { const s = [0, k, 0, k + x.p.c - 1]; k += x.p.c; return s });
+        const H = 'Contents/content.hpf'; let hpf = await zip.file(H).async('string'), items = ''; const seen = new Set();
+        for (const x of X) for (const n of x.p.im) { if (seen.has(n)) continue; seen.add(n); const q = x.z.file('i/' + n); if (!q) continue; zip.file('BinData/' + n, await q.async('uint8array')); items += `<opf:item id="${n.replace(/\.[^.]*$/, '')}" href="BinData/${n}" media-type="${MIME[ext(n)] || 'image/unknown'}" isEmbeded="1"/>` }
+        zip.file(H, hpf.replace('</opf:manifest>', items + '</opf:manifest>'));
+        return { zip, secs: [f], docs: [d], kids: [kids], segs };
+      } } });
+    }
+    return window.QBX.mergeWrong(await window.QBX.jszip(), list, ids.map(i => order.get(i)), info);
+  }
+
+  /* ---------- loading the prepared data files (.jbank) ---------- */
+  // file: "JBANK1\n", header length (uint32), header JSON {id,name,units,docs:[[path,offset,length,parts,part]|[path,json]]}, bytes
+  async function readHead(file) {
+    const a = new Uint8Array(await file.slice(0, 11).arrayBuffer()); if (new TextDecoder().decode(a.slice(0, 7)) !== 'JBANK1\n') throw new Error(file.name + ': 문제은행 자료 파일이 아니에요');
+    const n = new DataView(a.buffer).getUint32(7, true), h = JSON.parse(await file.slice(11, 11 + n).text()); h.at = 11 + n; if (h.at + h.size !== file.size) throw new Error(file.name + ': 파일을 끝까지 받지 못했어요. 다시 받아 주세요'); return h;
+  }
+  async function importFile(file, say = () => { }) {
+    const h = await readHead(file); say(0, h.docs.length, h.name);
+    // the published rules must keep these collections from visitors before anything is written
+    if (!await probe(['qbx', 'qbp', 'tbooks', 'tblobs'])) throw new Error('강사 전용 규칙이 아직 적용되지 않았어요. Firebase 보안 규칙을 먼저 게시해 주세요');
+    const key = 'qb.imp.' + h.id; let from = 0; try { from = +localStorage.getItem(key) || 0 } catch (e) { }
+    if (from && !await get(...h.docs[0][0].split('/'))) from = 0;
+    let i = Math.min(from, h.docs.length);
+    while (i < h.docs.length) {
+      const b = writeBatch(fs); let sz = 0, k = i, w = 0;
+      while (k < h.docs.length && w < 100) {
+        const D = h.docs[k], [c, id] = D[0].split('/'), len = D.length > 3 ? D[2] : D[1].length * 3; if (w && sz + len > 6e6) break;
+        if (D.length > 3) { const u8 = new Uint8Array(await file.slice(h.at + D[1], h.at + D[1] + D[2]).arrayBuffer()); b.set(doc(fs, c, id), { ...(D[5] || {}), n: D[3], d: Bytes.fromUint8Array(u8) }); w++ }
+        else if (!(D[2] && await get(c, id))) { b.set(doc(fs, c, id), JSON.parse(D[1])); w++ }
+        sz += len; k++;
+      }
+      if (w) await b.commit(); i = k; try { localStorage.setItem(key, i) } catch (e) { } say(i, h.docs.length, h.name);
+    }
+    if (h.units?.length) { idx = null; const cur = await index(), ids = new Set(h.units.map(u => u.id)); const units = [...cur.units.filter(u => !ids.has(u.id)), ...h.units].sort((a, b) => a.gs.localeCompare(b.gs, 'ko') || a.no - b.no); await setDoc(doc(fs, 'qbx', 'index'), { v: 1, units }); idx = null; ali = null; rowsC.clear(); packC.clear() }
+    try { localStorage.removeItem(key) } catch (e) { }
+    return h;
+  }
+  return { index, rows, byIds, problems, render, similar, hwpx, importFile };
+}
