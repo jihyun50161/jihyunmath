@@ -132,11 +132,13 @@ const canSeeM=(m,s)=>m.lec?((m.cids||[]).some(c=>s.cids.includes(c))||(m.sids||[
 /* ---------- grading ---------- */
 const plain=v=>String(v??'').replace(/[❶-❿]/g,c=>String(c.charCodeAt(0)-0x2775)).replace(/[➀-➉]/g,c=>String(c.charCodeAt(0)-0x277F)).normalize('NFKC').replace(/[～〜]/g,'~');
 const plainAns=v=>{const t=plain(v).trim();return t.split('|').map(x=>{x=x.trim();return /^[-+]?\d+(\.\d+)?$/.test(x)?String(+x):x}).join('|')};
+// "또는" between values counts as a comma, <= as ≤
+const orC=t=>t.replace(/또는/g,',').replace(/<=|≦|⩽/g,'≤').replace(/>=|≧|⩾/g,'≥');
 // one answer: numbers as numbers, fractions written as 10/3 (also \frac{10}{3}, {10}over{3}, 3분의10) as a/b
 const canon1=t=>{t=t.replace(/^\\d?frac\{([^{}]*)\}\{([^{}]*)\}$/,'$1/$2').replace(/^\{?([^{}]+?)\}?over\{?([^{}]+?)\}?$/,'$1/$2').replace(/^\(([^()]+)\)\/\(([^()]+)\)$/,'$1/$2').replace(/^(\d+)분의(\d+)$/,'$2/$1');
   if(/^[-+]?\d+(\.\d+)?$/.test(t))return String(+t);const m=t.match(/^([-+]?)(\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)$/);return m?(m[1]==='-'?'-':'')+(+m[2])+'/'+(+m[3]):t};
 // several answers in one box are separated by commas; their order does not matter
-const norm=v=>{const t=plain(v).replace(/\s+/g,'').toLowerCase();return t.includes(',')?t.split(',').map(canon1).filter(Boolean).sort().join(','):canon1(t)};
+const norm=v=>{const t=orC(plain(v).replace(/\s+/g,'').toLowerCase());return t.includes(',')?t.split(',').map(canon1).filter(Boolean).sort().join(','):canon1(t)};
 // shows a/b as a stacked fraction under the answer box
 const fracHtml=v=>{const t=String(v??'').trim();if(!t.includes('/'))return '';return t.split(',').map(x=>{const m=x.trim().match(/^([-+]?)([^/]+)\/(.+)$/);return m?`${m[1]==='-'?'−':''}<span style="display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1.15;margin:0 2px"><span>${esc(m[2].trim())}</span><span style="border-top:1.5px solid currentColor;padding:0 2px">${esc(m[3].trim())}</span></span>`:esc(x.trim())}).join('<span style="margin:0 3px">,</span>')};
 const PLN=/[①-⑳❶-❿➀-➉０-９]/;
@@ -1709,6 +1711,23 @@ const tok1=x=>{x=x.trim();const m=x.match(/^⟦([^⟧]*)⟧/);if(m)return eqPlai
 function ansQ(q){q=String(q||'').replace(/^[\s\d.)]*/,'').replace(/^(빠른\s*)?(정답|답)\s*[\]】〕)>」』:：.]*\s*/,'');
   if(/^\(1\)/.test(q)){const out=[];const re=/\((\d)\)\s*/g;let m,last=0;while((m=re.exec(q))){if(+m[1]!==out.length+1)break;const v=tok1(q.slice(re.lastIndex));if(!v)break;out.push(v)}return out.length?plainAns(out.join(',')):''}
   return plainAns(tok1(q))}
+// formula to a typed answer with the whole fraction, root and inequality kept: {2 sqrt 2} over 3 → 2√2/3, x LEQ 1 → x≤1
+const SUPN='⁰¹²³⁴⁵⁶⁷⁸⁹',supN=t=>String(t).replace(/\d/g,d=>SUPN[d]);
+const eqFull=q=>{let t=' '+String(q||'')+' ';
+  t=t.replace(/[`~]/g,' ').replace(/over/gi,' over ').replace(/\b(LEFT|RIGHT)\b/gi,' ').replace(/\bleft(?=[{(|])|\bright(?=[})|])/gi,' ').replace(/\b(rm|it|bold)(?![a-z])/g,' ').replace(/\bLEQ?\b/gi,'≤').replace(/\bGEQ?\b/gi,'≥').replace(/\bNE\b/gi,'≠').replace(/\bTIMES\b/gi,'×').replace(/\bCDOT\b/gi,'·').replace(/\bPI\b/gi,'π').replace(/\+-/g,'±');
+  const one=a=>{a=a.replace(/\s+/g,'');return /^[-+]?[\w.√⁰¹²³⁴⁵⁶⁷⁸⁹π]+$/.test(a)?a:'('+a+')'},rad=a=>{a=a.replace(/\s+/g,'');return '√'+(/^\w+$/.test(a)?a:'('+a+')')};
+  for(let i=0;i<12;i++){const u=t.replace(/\broot\s*(\d+)\s*of\s*(?:\{([^{}]*)\}|(\w+))/i,(m,n,a,b)=>supN(n)+rad(a??b)).replace(/\bsqrt\s*(?:\{([^{}]*)\}|(\w+))/i,(m,a,b)=>rad(a??b)).replace(/(?:\{([^{}]*)\}|([^\s{}=<>≤≥≠,]+))\s+over\s+(?:\{([^{}]*)\}|([^\s{}=<>≤≥≠,]+))/,(m,a,b,c,d)=>one(a??b)+'/'+one(c??d));if(u===t)break;t=u}
+  return t.replace(/[{}\s]/g,'')};
+// the whole answer line of a solution: every (1) (2) part, every value after 또는 or a comma, and ㄱ, ㄷ. '' when the line holds anything else
+const plainNum=x=>/^[-+]?\d+(\.\d+)?$/.test(x)?String(+x):x;
+function ansLine(q){let t=String(q||'').split('\n').find(x=>x.trim())||'';t=t.replace(/^[\s\d.)]*/,'').replace(/^(빠른\s*)?(정답|답)\s*[\]】〕)>」』:：.]*\s*/,'').trim();
+  if(/^[ㄱ-ㅎ](\s*,\s*[ㄱ-ㅎ])*$/.test(t))return t.replace(/\s+/g,'');
+  // a formula, then only separators: two formulas side by side are a calculation, not an answer
+  if(!/^(\(1\)\s*)?⟦[^⟧]*⟧(\s*(,|또는|\(\d\))\s*⟦[^⟧]*⟧)*$/.test(t))return '';
+  const F=[...t.matchAll(/⟦([^⟧]*)⟧/g)].map(m=>eqFull(m[1]));if(F.some(x=>!x))return '';
+  if(/^(\w)\|\1/.test(F[0]))F[0]=F[0].slice(2);/* {x | x<1 또는 …} */
+  if(F.length===1){const m=/\brm\b/.test(t)&&F[0].match(/^([-+]?\d+(?:\.\d+)?)([a-z/]+)$/i);if(m)return m[1]+'|'+F[0]}/* a unit may be left out */
+  return F.some(x=>x.includes('|'))?'':F.length===1?plainNum(F[0]):F.join(',')}
 const txt=n=>{let t='';n.querySelectorAll('*').forEach(e=>{if(ln(e)==='t')t+=e.textContent});return t};
 function secFiles(zip){return Object.keys(zip.files).filter(f=>/^Contents\/section\d+\.xml$/i.test(f)).sort((a,b)=>(+a.match(/\d+/)[0])-(+b.match(/\d+/)[0]))}
 function ansFrom(note){note=String(note||'');let ans='';const m=note.match(/(?:정답|답)\s*[\]】〕)>」』:：.]*\s*([①-⑳]+|[-+]?\d+(?:[./]\d+)?|[^\s,.<\[\]【】()]+)/);if(m)ans=m[1];else{const c=note.match(/[①-⑳]/);if(c)ans=c[0];else{const z=note.replace(/[{}\s]/g,'');if(/^[-+]?\d+(\.\d+)?$/.test(z))ans=z}}
@@ -1751,10 +1770,10 @@ async function parseHwpx(buf,mode,chk){
     const body=paras.slice(from,to+1).map(p=>{const c=p.el.cloneNode(true);[...c.getElementsByTagName('*')].filter(e=>ln(e)==='endNote').forEach(e=>e.remove());return txtEq(c)}).join(' ').replace(/\s+/g,' ').trim();
     const num=+(a.en[0].getAttribute('number')||[...a.en[0].getElementsByTagName('*')].find(e=>ln(e)==='autoNum')?.getAttribute('num')||0)||i+1;
     const rd=br=>{const qn=a.en.map(e=>txtQ(e,br)).join(' ');return(/^[\s\d.)]*((빠른\s*)?(정답|답)\s*[\]】〕)>」』:：.]*\s*)?(⟦|\(1\))/.test(qn)&&ansQ(qn))||ansFrom(br?a.en.map(e=>txtEq(e,1)).join(' '):note)||quick[num]||''};
-    const ans=rd(1),cnt=(L,nm)=>L.reduce((c,e)=>c+[...e.getElementsByTagName('*')].filter(x=>ln(x)===nm).length,0),bp=paras.slice(from,to+1).map(p=>p.el);
+    const ans=ansLine(a.en.map(e=>txtQ(e,1)).join('\n'))||rd(1),cnt=(L,nm)=>L.reduce((c,e)=>c+[...e.getElementsByTagName('*')].filter(x=>ln(x)===nm).length,0),bp=paras.slice(from,to+1).map(p=>p.el);
     // size of the problem and of its solution (in the endnote): used to estimate difficulty
     const m={b:body.length,n:note.length,e:cnt(bp,'equation'),g:cnt(bp,'pic')};
-    return{...(chk?{old:rd(0)}:{}),ans,unit:'',type:typeAt(a.k),diff:'',m,pts:1,pv:body.slice(0,60),note:note.slice(0,140),seg:[paras[from].si,paras[from].pi,paras[to].si,paras[to].pi]};
+    return{...(chk?{old:rd(0),old1:rd(1)}:{}),ans,unit:'',type:typeAt(a.k),diff:'',m,pts:1,pv:body.slice(0,60),note:note.slice(0,140),seg:[paras[from].si,paras[from].pi,paras[to].si,paras[to].pi]};
   });
   return{probs,secs:secs.length};
 }
@@ -2353,20 +2372,22 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-rn]'
   RN.busy=1;b.disabled=true;try{if(a==='go'){await rnGo()}else if(a==='undo')await rnUndo()}finally{RN.busy=0;if(MK&&!MK.sim)MK.ty=new Set();rnDraw()}},true);
 /* 정답 점검: read the originals again and list the answers that were saved together with the start of the solution. Nothing changes until the teacher applies it. */
 let ACK=null;
-function acDraw(){const el=$('#acB');if(!el||!ACK)return;const L=ACK.L,sure=L?.filter(x=>x.sure),may=L?.filter(x=>!x.sure);
-  const row=x=>`<label style="display:flex;gap:10px;align-items:flex-start;${mkBox};color:var(--ink);font-size:14px"><input type="checkbox" data-acc="${x.i}" ${x.on?'checked':''} style="${mkChk}"><span><b>${esc(S.books[x.bid]?.name||'')} ${x.no}번</b>${x.used?` <span class="note">테스트·과제 ${x.used}곳에 쓰임</span>`:''}<br>지금 정답 <b>${esc(x.from)}</b> → 고칠 정답 <b>${esc(x.to)}</b><br><span class="note">미주: ${esc(x.note)}</span></span></label>`;
-  el.innerHTML=`<p class="note" style="margin:0">올린 한글 파일의 미주를 다시 읽어, 정답 뒤의 해설까지 정답으로 저장된 문항을 찾아요. 직접 고친 정답은 건드리지 않아요.</p>
+function acDraw(){const el=$('#acB');if(!el||!ACK)return;const L=ACK.L,sure=L?.filter(x=>x.sure),may=L?.filter(x=>x.may),own=L?.filter(x=>x.own);
+  const row=x=>`<label style="display:flex;gap:10px;align-items:flex-start;${mkBox};color:var(--ink);font-size:14px"><input type="checkbox" data-acc="${x.i}" ${x.on?'checked':''} style="${mkChk}"><span><b>${esc(S.books[x.bid]?.name||'')} ${x.no}번</b>${x.used?` <span class="note">테스트·과제 ${x.used}곳에 쓰임</span>`:''}<br>지금 정답 <b>${esc(x.from||'(비어 있음)')}</b> → 고칠 정답 <b>${esc(x.to)}</b><br><span class="note">미주: ${esc(x.note)}</span></span></label>`;
+  el.innerHTML=`<p class="note" style="margin:0">올린 한글 파일의 미주를 다시 읽어, 해설이 섞였거나, 일부가 빠졌거나, 비어 있는 정답을 찾아요. 체크한 문항만 고치고, 이미 바르게 고친 문항은 나오지 않아요.</p>
    <div class="bar" style="margin:0"><button type="button" class="btn ghost" data-ac="run" ${ACK.busy?'disabled':''}>모든 교재·시험지 점검하기</button><span class="note" id="acMsg">${esc(ACK.msg||'')}</span></div>
    ${L?`${L.length?'':'<p style="margin:0"><b>잘못 읽힌 정답을 찾지 못했어요.</b></p>'}
-    ${sure.length?`<div><b>해설이 섞인 정답 ${sure.length}개</b></div>${sure.map(row).join('')}`:''}
+    ${sure.length?`<div><b>파일과 다르게 저장된 정답 ${sure.length}개</b></div>${sure.map(row).join('')}`:''}
     ${may.length?`<div><b>직접 봐 주세요 ${may.length}개</b> <span class="note">정답이 여러 개인 문항일 수도 있어요. 첫 번째만 정답이면 체크해 주세요.</span></div>${may.map(row).join('')}`:''}
+    ${own.length?`<details><summary>직접 고치신 것으로 보이는 정답 ${own.length}개</summary><p class="note" style="margin:6px 0">파일의 정답과 다르지만 그대로 둬요. 파일의 정답으로 바꾸려면 체크해 주세요.</p><div class="f">${own.map(row).join('')}</div></details>`:''}
     ${L.length?`<div class="bar" style="margin:0"><button type="button" class="btn" data-ac="go" ${ACK.busy?'disabled':''}>체크한 정답 고치기</button></div><p class="note" style="margin:0">고치면 그 문항을 쓴 테스트와 과제의 정답도 바뀌고, 점수가 다시 계산돼요.</p>`:''}`:''}`}
 const acUse=(bid,no,from)=>['tests','hw'].flatMap(c=>Object.values(S[c]).flatMap(o=>(o.items||[]).filter(it=>it.bid===bid&&+it.no===no&&String(it.ans??'')===from))).length;
 async function acRun(){const B=booksOf().filter(b=>b.asset),L=[],bad=[];
   for(let i=0;i<B.length;i++){const b=B[i],m=$('#acMsg');if(m)m.textContent=`${i+1}/${B.length} ${b.name} 읽는 중…`;
     try{const raw=await FB.bytes(b.asset),{probs}=await parseHwpx(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength),b.mode||'start',1);if(probs.length!==(b.probs||[]).length){bad.push(b.name);continue}
-      probs.forEach((q,j)=>{const from=String(b.probs[j].ans??'');if(!from||from!==q.old)return;const sure=q.ans!==q.old;if(!sure&&!/^\d+(\|\d+)+$/.test(from))return;if(sure&&!q.ans)return;
-        L.push({i:L.length,bid:b.id,no:j+1,from,to:sure?q.ans:from.split('|')[0],sure,on:sure,note:q.note.slice(0,80),used:acUse(b.id,j+1,from)})})}catch(e){bad.push(b.name)}}
+      // sure: saved exactly as the app used to misread it; own: anything else that differs from the file
+      probs.forEach((q,j)=>{const from=String(b.probs[j].ans??''),to=q.ans,same=from===to||norm(from)!==''&&norm(from)===norm(to),may=from===to&&/^\d+(\|\d+)+$/.test(from);const old=from===q.old||from===q.old1,sure=old&&from!==to;if(!to||same&&!may&&!sure)return;
+        L.push({i:L.length,bid:b.id,no:j+1,from,to:may?from.split('|')[0]:to,sure,may,own:!sure&&!may,on:sure,note:q.note.slice(0,80),used:acUse(b.id,j+1,from)})})}catch(e){bad.push(b.name)}}
   ACK.L=L;ACK.msg=`파일 ${B.length-bad.length}개를 점검했어요`+(bad.length?` · 읽지 못한 파일: ${bad.join(', ')}`:'')}
 async function acGo(){const by=byKey(ACK.L.filter(x=>x.on),x=>x.bid);if(!by.size){toast('고칠 문항을 체크해 주세요');return}const ws=[],hit=new Map();let n=0;
   by.forEach((X,bid)=>{const b=S.books[bid];if(!b)return;const P=[...(b.probs||[])];X.forEach(x=>{const q=P[x.no-1];if(q&&String(q.ans??'')===x.from){P[x.no-1]={...q,ans:x.to};hit.set(bid+':'+x.no,x);n++}});ws.push(['books/'+bid,{...b,probs:P}])});
