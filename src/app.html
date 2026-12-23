@@ -2180,9 +2180,12 @@ async function mkSave(b){const r=MK,g=[...new Set(r.pick.map(x=>x.gs))];if(!r.si
   r.pick=null;closeSheet();if(!r.sim&&cls!=='all'&&cls!==t.cid&&S.classes[t.cid])cls=t.cid;render();toast(r.sim?`${S.students[r.sim]?.name||'학생'}에게 ${t.items.length}문항을 배정했어요`:`'${t.title}' ${t.items.length}문항을 만들었어요. 테스트 목록에서 확인하세요`)}
 /* 비슷한 유형 묶기 */
 let TG=null;
+// words that make two alike names different forms: 지수방정식 – … / 지수부등식 – …, 거듭제곱근 / 거듭제곱, 로그 / 상용로그
+const tgOpp='방정식,부등식,함수,대소,최대,최소,최댓값,최솟값,극대,극소,성질,정의,계산,증명,덧셈,뺄셈,곱셈,나눗셈,거듭제곱근,상용로그,자연로그,지수,로그,두개,세개,sin,cos,tan,등차,등비,순열,조합,평균,분산,접선,법선,넓이,부피,길이,평행,수직,대칭,내분,외분,내접,외접,교집합,합집합,여집합,충분,필요,몫,나머지,이차,삼차,사차,일차'.split(',');
+const tgSame=(a,b)=>{const x=tKey(a),y=tKey(b);return dice(bigr(x),bigr(y))>=.7&&tgOpp.every(w=>x.includes(w)===y.includes(w))};
 // clusters of 유형 names in one unit that look alike and are not grouped yet
-function tgSug(types){const T=types.filter(t=>t.name&&!t.id.split(TSEP)[2].startsWith('g:')).map(t=>({t,b:bigr(tKey(t.name))})),out=[],done=new Set();
-  T.forEach((a,i)=>{if(done.has(i))return;const c=[a.t];T.forEach((b,j)=>{if(j>i&&!done.has(j)&&dice(a.b,b.b)>=.7){c.push(b.t);done.add(j)}});if(c.length>1){done.add(i);out.push(c)}});return out}
+function tgSug(types){const T=types.filter(t=>t.name&&!t.id.split(TSEP)[2].startsWith('g:')),out=[],done=new Set();
+  T.forEach((a,i)=>{if(done.has(i))return;const c=[a];T.forEach((b,j)=>{if(j>i&&!done.has(j)&&tgSame(a.name,b.name)){c.push(b);done.add(j)}});if(c.length>1){done.add(i);out.push(c)}});return out}
 const tgNorm=t=>[...new Set(t.L.map(x=>tKey(x.type)).filter(Boolean))];
 const tgSave=groups=>save('config/types',{groups,at:today()+'T'+nowHMS()}).then(ok=>{if(ok)S.config.types={groups};return ok});
 // ids are 유형 ids (single names or groups already made): they become one group under `name`
