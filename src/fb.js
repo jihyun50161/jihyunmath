@@ -5,6 +5,7 @@ import { getAuth, onAuthStateChanged, signInAnonymously, signInWithEmailAndPassw
 import { initializeFirestore, connectFirestoreEmulator, doc, collection, setDoc, deleteDoc, getDoc, onSnapshot, writeBatch, Bytes, getDocs, query, where, memoryLocalCache } from 'firebase/firestore';
 import { getStorage, ref, uploadBytes, getDownloadURL, connectStorageEmulator } from 'firebase/storage';
 import JSZip from 'jszip';
+import { initQB } from './qb.js';
 import { firebaseConfig, EMU } from './config.js';
 
 window.JSZip = JSZip;
@@ -31,23 +32,25 @@ async function putChunks(id, u8, type) {
   for (let i = 0; i < n; i++) await setDoc(doc(fs, 'blobs', id + '_' + i), { id, i, d: toBytes(u8.subarray(i * CHUNK, (i + 1) * CHUNK)) });
   await setDoc(doc(fs, 'blobs', id), { id, n, size: u8.length, type: type || 'application/octet-stream' });
 }
-async function getChunks(id) {
-  const h = await getDoc(doc(fs, 'blobs', id)); if (!h.exists()) throw new Error('파일을 찾지 못했어요');
+async function getChunks(id, col = 'blobs') {
+  const h = await getDoc(doc(fs, col, id)); if (!h.exists()) throw new Error('파일을 찾지 못했어요');
   const { n, size, type } = h.data(), out = new Uint8Array(size); let off = 0;
-  for (let i = 0; i < n; i++) { const c = await getDoc(doc(fs, 'blobs', id + '_' + i)); const b = c.data().d.toUint8Array(); out.set(b, off); off += b.length }
+  for (let i = 0; i < n; i++) { const c = await getDoc(doc(fs, col, id + '_' + i)); const b = c.data().d.toUint8Array(); out.set(b, off); off += b.length }
   return { bytes: out, type };
 }
+// 'tp:' files belong to teacher-only books
+const chunksOf = a => a.startsWith('tp:') ? getChunks(a.slice(3), 'tblobs') : getChunks(a.replace(/^fs:/, ''));
 const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const urlCache = {};
 
 window.FB = {
   ready,
   // returns bytes of an uploaded file (HWPX originals live in Firestore chunks)
-  async bytes(asset) { if (asset.startsWith('st:')) { const r = await fetch(await window.FB.url(asset)); return new Uint8Array(await r.arrayBuffer()) } return (await getChunks(asset.replace(/^fs:/, ''))).bytes },
+  async bytes(asset) { if (asset.startsWith('st:')) { const r = await fetch(await window.FB.url(asset)); return new Uint8Array(await r.arrayBuffer()) } return (await chunksOf(asset)).bytes },
   async url(asset) {
     if (urlCache[asset]) return urlCache[asset];
     if (asset.startsWith('st:')) return urlCache[asset] = await getDownloadURL(ref(st, asset.slice(3)));
-    const { bytes, type } = await getChunks(asset.replace(/^fs:/, ''));
+    const { bytes, type } = await chunksOf(asset);
     return urlCache[asset] = URL.createObjectURL(new Blob([bytes], { type }));
   },
   async teacherLogin(id, pw) {
@@ -89,6 +92,18 @@ window.FB = {
     return n;
   }
 };
+
+// true when a visitor (a fresh anonymous login) is refused by every one of these collections
+async function probe(cols) {
+  const sec = initializeApp(firebaseConfig, 'probe' + rid()), a2 = getAuth(sec), f2 = initializeFirestore(sec, {});
+  if (EMU) { connectAuthEmulator(a2, 'http://' + EMU + ':9099', { disableWarnings: true }); connectFirestoreEmulator(f2, EMU, 8080) }
+  try {
+    const { user } = await signInAnonymously(a2);
+    try { for (const c of cols) { try { await getDoc(doc(f2, c, 'probe')); return false } catch (e) { if (e.code !== 'permission-denied') throw e } } return true }
+    finally { await user.delete().catch(() => { }) }
+  } finally { await deleteApp(sec).catch(() => { }) }
+}
+window.QB = initQB({ fs, probe });
 
 const dbApi = {
   doc(path) { const [c, ...r] = path.split('/'); const d = doc(fs, c, r.join('/')); return { set: v => setDoc(d, JSON.parse(JSON.stringify(v))), delete: () => deleteDoc(d) } },
