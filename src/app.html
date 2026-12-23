@@ -337,7 +337,7 @@ const attOrder=ds=>{const L=clsList();return [...L.filter(c=>dayLes(c.id,ds)).so
 // the class going on now (today), else the next one, else the last one; other days: the first lesson
 function attPick(ds){const L=attOrder(ds).filter(c=>dayLes(c.id,ds));if(!L.length)return;if(ds!==today()){cls=L[0].id;return}const now=nowMin(),on=L.find(c=>{const z=dayLes(c.id,ds);return now>=mins(z.start)-30&&now<mins(z.end)}),nx=L.find(c=>mins(dayLes(c.id,ds).start)>now);cls=(on||nx||L[L.length-1]).id}
 function clsPills(all){
-  const cs=tab==='att'?attOrder(attDate):clsList();if(!cls||(!all&&cls==='all'))cls=all?'all':(cs[0]?.id||'');
+  const cs=tab==='att'?attOrder(attDate):tab==='tests'||tab==='hw'?clsByKind():clsList();if(!cls||(!all&&cls==='all'))cls=all?'all':(cs[0]?.id||'');
   return `<div class="pills">${all?`<button class="pill ${cls==='all'?'on':''}" data-cls="all">전체</button>`:''}${cs.map(c=>`<button class="pill ${c.id===cls?'on':''}" data-cls="${esc(c.id)}">${esc(c.name)}</button>`).join('')}${!all&&tab==='att'?`<button class="pill ${cls==='clinic'?'on':''}" data-cls="clinic">클리닉</button><button class="pill ${cls==='sup'?'on':''}" data-cls="sup">보충</button>`:''}</div>`;
 }
 function drawTools(){
@@ -540,6 +540,8 @@ function vAttDay(){
   const np=Object.keys(attPend).length,sb=`<div class="bar" style="margin:8px 0"><button type="button" class="btn" id="attSaveAll">출결 저장${np?' ('+np+'명)':''}</button><button type="button" class="btn" id="attSms" style="background:var(--blue2)">문자 발송</button>${np?'<button type="button" class="btn ghost sm" id="attUndo">되돌리기</button><span class="note">저장을 눌러야 기록돼요</span>':'<span class="note">출석·지각·결석·영상을 고른 뒤 저장을 눌러요</span>'}</div>`;
   return top+`<p class="note">${['출석','지각','결석','영상'].map(k=>k+' '+rs.filter(r=>r&&r.status===k).length).join(' · ')} · 미처리 ${rs.filter(r=>!r).length}</p>${sb}<div class="list">${rows}</div>`;
 }
+// 테스트·과제 탭: 정규 → 특강 → TEST 반 순서 (같은 묶음 안에서는 표시 순서대로)
+const clsRank=c=>/test/i.test(c?.name||'')?2:(c?.type==='특강'?1:0),clsByKind=()=>{const L=clsList();return L.map((c,i)=>[c,i]).sort((a,b)=>clsRank(a[0])-clsRank(b[0])||a[1]-b[1]).map(x=>x[0])},cidsByKind=ids=>clsByKind().map(c=>c.id).filter(id=>ids.includes(id));
 const cidMatch=it=>cls==='all'||!it.cid||it.cid===cls;
 document.addEventListener('change',e=>{const x=e.target;if(!x.dataset||!x.dataset.pjump||!x.value)return;const v=x.value;x.blur();planM=v.slice(0,7);render();setTimeout(()=>planSheet(v),50)},true);
 let tdF={f:'',t:''};
@@ -550,7 +552,7 @@ function vTests(){
   const bar=`<div class="sec" style="padding:10px 12px">${pbBar('tts')}<span class="note">${pbLbl(F)} 테스트 ${ts.length}개</span></div>`;
   if(!all.length)return `<div class="empty">테스트가 아직 없어요. 위에서 추가하세요.</div>`;
   if(!ts.length)return bar+`<div class="empty">${pbLbl(F)}에 본 테스트가 없어요.</div>`;
-  const cids0=[...new Set(ts.filter(t=>t.kind!=='재시험').map(t=>t.cid).filter(c=>c&&S.classes[c]))];
+  const cids0=cidsByKind([...new Set(ts.filter(t=>t.kind!=='재시험').map(t=>t.cid).filter(c=>c&&S.classes[c]))]);
   const cAv=cid=>{const L=ts.filter(t=>t.cid===cid&&t.kind!=='재시험'),P=L.flatMap(t=>testTable(t).rs.map(o=>o.r.mx?o.r.sc/o.r.mx*100:null).filter(v=>v!=null));return{n:L.length,p:P.length?avg(P):null}};
   const top=cids0.length?`<div class="sec"><h2>반별 평균 성적 <span class="note">${pbLbl(F)} · 테스트 ${ts.filter(t=>t.kind!=='재시험').length}개 기준 · 만점 대비 %</span></h2><div class="kpis">${cids0.map(c=>{const a=cAv(c);return `<div class="kpi"><b>${pctTxt(a.p==null?null:Math.round(a.p))}</b><span>${esc(cName(c))} 평균 · 테스트 ${a.n}개</span></div>`}).join('')}</div></div>`:'';
   const tRow=t=>{const tb=testTable(t),mx=hasItems(t)?grade(t.items,[]).mx:(+t.max||100);
@@ -589,7 +591,7 @@ function vHw(){
   const F=PB.thw.F,hs=all.filter(h=>pbIn(F,h.date)),bar=`<div class="sec" style="padding:10px 12px">${pbBar('thw')}<span class="note">${pbLbl(F)} 수업 과제 ${hs.length}개</span></div>`;
   if(!hs.length)return bar+`<div class="empty">${pbLbl(F)}에 수업한 과제가 없어요.</div>`;
   const cAvg=cid=>{const L=hs.filter(h=>h.cid===cid),R=L.flatMap(h=>studs().filter(s=>forHw(h,s)).map(s=>hwResZ(h,s.id)).filter(Boolean));const A=R.filter(r=>r.auto);return{n:L.length,done:avg(L.flatMap(hwDones)),rate:A.length?avg(A.map(r=>r.rate)):null}};
-  const cids=[...new Set(hs.map(h=>h.cid).filter(c=>c&&S.classes[c]))];
+  const cids=cidsByKind([...new Set(hs.map(h=>h.cid).filter(c=>c&&S.classes[c]))]);
   const top=cids.length?`<div class="sec"><h2>반별 평균 과제 완성도 <span class="note">${pbLbl(F)} · 과제 ${hs.length}개 기준</span></h2><div class="kpis">${cids.map(c=>{const a=cAvg(c);return `<div class="kpi"><b>${pctTxt(a.done)}</b><span>${esc(cName(c))} 평균 완성도 · 과제 ${a.n}개${a.rate!=null?' · 정답률 '+pctTxt(a.rate):''}</span></div>`}).join('')}</div></div>`:'';
   return bar+top+`<h2 style="margin:4px 0 8px">${pbLbl(F)} 과제 목록</h2><div class="list">${hs.map(h=>{const ss=studs().filter(s=>forHw(h,s));const rs=ss.map(s=>hwRes(h,s.id)).filter(Boolean);const it=hasItems(h);
    // same layout as a test row: title opens the analysis, then 답안 입력 · 문항 설정 · 분석 · 수정
