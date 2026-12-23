@@ -1,5 +1,6 @@
 // 문제은행 (teachers only). The bank is never subscribed to: index, rows and problems are read when asked for.
 //   qbx/index        {units:[{id,gs,no,unit,n,sh,types:[{no,name,n,g}]}]}
+//   A unit can come in several parts (da01, da01b): same gs and unit name, own ids; group is a number, or the full group of another part ('da01-3-12').
 //   qbx/{unit}_{i}   {j: JSON rows [n, typeNo, group, level 0-2, flags 1 est|2 warn|4 pic|8 vector, answer, preview, pack]}
 //   qbx/alias_{xx}   {j: JSON [[gs, unit, type, [bank types], same type or '']]}: names used by the books that were in the app before
 //   qbp/{unit}_{k}   {n: parts, d: bytes}, further parts in qbp/{unit}_{k}.{i}; a zip with p.json (problems) and i/* (pictures)
@@ -28,9 +29,14 @@ export function initQB({ fs, probe }) {
     if (!rowsC.has(uid)) rowsC.set(uid, (async () => {
       const u = await unitOf(uid), T = new Map(u.types.map(t => [t.no, t.name]));
       const L = await Promise.all([...Array(u.sh)].map((_, i) => get('qbx', uid + '_' + i)));
-      return L.flatMap(s => { if (!s) throw new Error('문제은행 목록이 덜 저장됐어요. 자료를 다시 넣어 주세요'); return JSON.parse(s.j) }).map(([n, t, g, lv, f, ans, pv, pk]) => ({ id: uid + '-' + n, uid, n, gs: u.gs, unit: u.unit, tno: t, type: T.get(t) || '', diff: DIFF[lv], est: f & 1 ? 1 : 0, warn: f & 2 ? 1 : 0, pic: f & 4 ? 1 : 0, vec: f & 8 ? 1 : 0, grp: uid + '-' + t + '-' + g, ans, pv, pk }))
+      return L.flatMap(s => { if (!s) throw new Error('문제은행 목록이 덜 저장됐어요. 자료를 다시 넣어 주세요'); return JSON.parse(s.j) }).map(([n, t, g, lv, f, ans, pv, pk]) => ({ id: uid + '-' + n, uid, n, gs: u.gs, unit: u.unit, tno: t, type: T.get(t) || '', diff: DIFF[lv], est: f & 1 ? 1 : 0, warn: f & 2 ? 1 : 0, pic: f & 4 ? 1 : 0, vec: f & 8 ? 1 : 0, grp: typeof g === 'string' ? g : uid + '-' + t + '-' + g, ans, pv, pk }))
     })().catch(e => { rowsC.delete(uid); throw e }));
     return rowsC.get(uid);
+  }
+  // rows of a unit with all its parts
+  async function rowsAll(uid) {
+    const a = await unitOf(uid), L = (await index()).units.filter(u => u.id !== uid && u.gs === a.gs && bare(u.unit) === bare(a.unit));
+    return (await Promise.all([uid, ...L.map(u => u.id)].map(rows))).flat();
   }
   async function bytesOf(id) {
     const h = await get('qbp', id); if (!h) throw new Error('문제은행 자료를 찾지 못했어요: ' + id);
@@ -87,9 +93,9 @@ export function initQB({ fs, probe }) {
     const own = hit && !item.qid ? flat(item.pv) : null, ok = r => !ex.has(r.id) && !r.warn && (!diff || [].concat(diff).includes(r.diff)) && !(own && flat(r.pv) === own);
     const mix = L => { L = L.slice(); for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[L[i], L[j]] = [L[j], L[i]] } return L };
     let out = [];
-    if (hit) { const R = (await rows(hit.uid)).filter(ok); out = [...mix(R.filter(r => r.grp === hit.grp)).map(r => ({ ...r, by: 'grp' })), ...mix(R.filter(r => r.tno === hit.tno && r.grp !== hit.grp)).map(r => ({ ...r, by: 'type' }))] }
-    else if (type) out = mix((await rows(type[0].id)).filter(r => r.tno === type[1] && ok(r))).map(r => ({ ...r, by: 'type' }));
-    else if (us.length === 1) out = mix((await rows(us[0].id)).filter(ok)).map(r => ({ ...r, by: 'unit' }));
+    if (hit) { const R = (await rowsAll(hit.uid)).filter(ok), t = bare(hit.type); out = [...mix(R.filter(r => r.grp === hit.grp)).map(r => ({ ...r, by: 'grp' })), ...mix(R.filter(r => bare(r.type) === t && r.grp !== hit.grp)).map(r => ({ ...r, by: 'type' }))] }
+    else if (type) { const t = bare(type[0].types.find(x => x.no === type[1])?.name); out = mix((await rowsAll(type[0].id)).filter(r => bare(r.type) === t && ok(r))).map(r => ({ ...r, by: 'type' })) }
+    else if (us.length && us.every(u => bare(u.unit) === bare(us[0].unit) && u.gs === us[0].gs)) out = mix((await rowsAll(us[0].id)).filter(ok)).map(r => ({ ...r, by: 'unit' }));
     return out.slice(0, n);
   }
   // one HWPX in the app's usual layout (window.QBX comes from app.html); info as in mergeWrong, or null for no cover
