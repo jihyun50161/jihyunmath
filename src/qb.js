@@ -2,7 +2,7 @@
 //   qbx/index        {units:[{id,gs,no,unit,n,sh,types:[{no,name,n,g}]}]}
 //   A unit can come in several parts (da01, da01b): same gs and unit name, own ids; group is a number, or the full group of another part ('da01-3-12').
 //   qbx/{unit}_{i}   {j: JSON rows [n, typeNo, group, level 0-2, flags 1 est|2 warn|4 pic|8 vector, answer, preview, pack, source?]}
-//                    source: [year, school, term, exam, number in that exam ('' if unknown)] of a school exam problem; rows give src (text) and from (parts)
+//                    source: [year, school, term, exam, number in that exam ('' if unknown), points?, '유사문항'?] of an exam problem (year '26년' or '26학년도', school '9월 고1 학력평가' for national exams); rows give src (text) and from (parts)
 //   qbx/alias_{xx}   {j: JSON [[gs, unit, type, [bank types], same type or '']]}: names used by the books that were in the app before
 //   qbp/{unit}_{k}   {n: parts, d: bytes}, further parts in qbp/{unit}_{k}.{i}; a zip with p.json (problems) and i/* (pictures)
 //   qbp/{unit}_base  the same, an HWPX without problems: its styles and page setup are used for export
@@ -13,12 +13,12 @@ const DIFF = ['하', '중', '상'], KATEX = 'https://cdn.jsdelivr.net/npm/katex@
 const SRI = { js: 'sha384-a1WQdjRj162i159OYq041X6I4K8NenkrI09LlPmiHg0YOb7CR+wJOraXwK9abpnE', css: 'sha384-WwGtaC6ywCHxA5cstpj/3+xIZvTez8dq2IcBQaXRkenHZ7FVVq1ZROtURwfbtTlG' };
 const flat = t => String(t || '').replace(/\s+/g, '').replace(/^[\d.)\]번]+/, '');
 // school exam problems also carry this text in the problem itself (put there by the data tool); it is taken off where the head line shows it
-const srcText = a => a ? [a[0], a[1], a[2], a[3], a[4] && a[4] + '번'].filter(Boolean).join(' ') : '';
+const srcText = a => a ? [a[0], a[1], a[2], a[3], a[4] && a[4] + '번', a[6]].filter(Boolean).join(' ') : '';
 // head line of a problem: source on the left, difficulty on the right (empty without both)
 const htm = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const headed = (r, q) => {
-  let pts = ''; const s = r.src && htm('[' + r.src + ']'), st = window.QBX.stars(r.diff);
-  if (s) { const e = s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); q = q.replace(new RegExp('<p>\\s*' + e + '\\s*(\\[[\\d.]+점\\])?\\s*</p>'), (_, p) => { pts = p ? ' ' + p : ''; return '' }).replace(new RegExp('^(<p>\\s*)' + e + '\\s*'), '$1') }
+  let pts = r.pts ? ` [${htm(r.pts)}점]` : ''; const s = r.src && htm('[' + r.src + ']'), st = window.QBX.stars(r.diff);
+  if (s) { const e = s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); q = q.replace(new RegExp('<p>\\s*' + e + '\\s*(\\[[\\d.]+점\\])?\\s*</p>'), (_, p) => { pts = p ? ' ' + p : pts; return '' }).replace(new RegExp('^(<p>\\s*)' + e + '\\s*'), '$1') }
   return s || st ? `<div class="qh"><span>${s ? s + pts : ''}</span>${st ? `<span class="qst" role="img" aria-label="난이도 ${htm(r.diff)}">${st}</span>` : ''}</div>` + q : q;
 };
 const bare = t => String(t || '').replace(/^\s*(\d+\s*[.)_-]|\d+\s*단원|#\d+\s*\|?)\s*/, '').replace(/[\s·,()\[\]~\-_/:]/g, '').toLowerCase();
@@ -39,7 +39,7 @@ export function initQB({ fs, probe }) {
     if (!rowsC.has(uid)) rowsC.set(uid, (async () => {
       const u = await unitOf(uid), T = new Map(u.types.map(t => [t.no, t.name]));
       const L = await Promise.all([...Array(u.sh)].map((_, i) => get('qbx', uid + '_' + i)));
-      return L.flatMap(s => { if (!s) throw new Error('문제은행 목록이 덜 저장됐어요. 자료를 다시 넣어 주세요'); return JSON.parse(s.j) }).map(([n, t, g, lv, f, ans, pv, pk, sc]) => ({ id: uid + '-' + n, uid, n, gs: u.gs, unit: u.unit, tno: t, type: T.get(t) || '', diff: DIFF[lv], est: f & 1 ? 1 : 0, warn: f & 2 ? 1 : 0, pic: f & 4 ? 1 : 0, vec: f & 8 ? 1 : 0, grp: typeof g === 'string' ? g : uid + '-' + t + '-' + g, ans, pv, pk, src: srcText(sc), from: sc ? { year: sc[0], school: sc[1], term: sc[2], exam: sc[3], no: sc[4] || '' } : null }))
+      return L.flatMap(s => { if (!s) throw new Error('문제은행 목록이 덜 저장됐어요. 자료를 다시 넣어 주세요'); return JSON.parse(s.j) }).map(([n, t, g, lv, f, ans, pv, pk, sc]) => ({ id: uid + '-' + n, uid, n, gs: u.gs, unit: u.unit, tno: t, type: T.get(t) || '', diff: DIFF[lv], est: f & 1 ? 1 : 0, warn: f & 2 ? 1 : 0, pic: f & 4 ? 1 : 0, vec: f & 8 ? 1 : 0, grp: typeof g === 'string' ? g : uid + '-' + t + '-' + g, ans, pv, pk, src: srcText(sc), pts: sc?.[5] || '', from: sc ? { year: sc[0], school: sc[1], term: sc[2], exam: sc[3], no: sc[4] || '' } : null }))
     })().catch(e => { rowsC.delete(uid); throw e }));
     return rowsC.get(uid);
   }
@@ -79,7 +79,7 @@ export function initQB({ fs, probe }) {
   let kt = null;
   const katex = () => kt || (kt = new Promise((ok, no) => {
     const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = KATEX + 'katex.min.css'; l.integrity = SRI.css; l.crossOrigin = 'anonymous'; document.head.appendChild(l);
-    const s = document.createElement('style'); s.textContent = '.qb{line-height:1.9;overflow-wrap:anywhere}.qh{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:13px;line-height:1.6;margin-bottom:4px}.qst{color:light-dark(#4c6b2d,#a9cc85);white-space:nowrap;letter-spacing:1px}.qb p{margin:0;min-height:.6em}.qb img{max-width:100%;height:auto;vertical-align:middle}.qb .tb{display:inline-block;width:2.2em}.qb table{border-collapse:collapse;max-width:100%;margin:4px 0}.qb td{padding:2px 6px;vertical-align:middle}.qb .bl{border-left:1px solid}.qb .br{border-right:1px solid}.qb .bt{border-top:1px solid}.qb .bb{border-bottom:1px solid}.qb span.bl{display:inline-block;height:1.3em;border:1px solid;vertical-align:middle;max-width:100%}.qb .bx{display:inline-block;border:1px solid;padding:0 8px;vertical-align:middle}.qb .bx .ln{display:block}.qb .cr{display:inline-block;position:relative;overflow:hidden;max-width:100%;vertical-align:middle}.qb .cr img{position:absolute;max-width:none}'; document.head.appendChild(s);
+    const s = document.createElement('style'); s.textContent = '.qb{line-height:1.9;overflow-wrap:anywhere}.qh{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:13px;line-height:1.6;margin-bottom:4px;word-break:keep-all}.qst{color:light-dark(#4c6b2d,#a9cc85);white-space:nowrap;flex:none}.qb p{margin:0;min-height:.6em}.qb img{max-width:100%;height:auto;vertical-align:middle}.qb .tb{display:inline-block;width:2.2em}.qb table{border-collapse:collapse;max-width:100%;margin:4px 0}.qb td{padding:2px 6px;vertical-align:middle}.qb .bl{border-left:1px solid}.qb .br{border-right:1px solid}.qb .bt{border-top:1px solid}.qb .bb{border-bottom:1px solid}.qb span.bl{display:inline-block;height:1.3em;border:1px solid;vertical-align:middle;max-width:100%}.qb .bx{display:inline-block;border:1px solid;padding:0 8px;vertical-align:middle}.qb .bx .ln{display:block}.qb .cr{display:inline-block;position:relative;overflow:hidden;max-width:100%;vertical-align:middle}.qb .cr img{position:absolute;max-width:none}'; document.head.appendChild(s);
     const j = document.createElement('script'); j.src = KATEX + 'katex.min.js'; j.integrity = SRI.js; j.crossOrigin = 'anonymous'; j.onload = () => ok(window.katex); j.onerror = () => { kt = null; no(new Error('수식 도구를 불러오지 못했어요')) }; document.head.appendChild(j);
   }));
   async function render(el) { const k = await katex(); el.querySelectorAll('.q:not([data-k])').forEach(e => { const t = e.textContent; e.dataset.k = 1; try { k.render('\\displaystyle ' + t, e, { throwOnError: true, strict: false }) } catch (x) { e.textContent = t } }) }
@@ -116,7 +116,7 @@ export function initQB({ fs, probe }) {
     for (const [uid, X] of by) {
       const base = await bytesOf(uid + '_base');
       X.forEach((x, i) => order.set(x.r.id, uid + ':' + (i + 1)));
-      list.push({ keep: new Set(X.map((_, i) => i + 1)), bk: { __id: uid, name: X[0].r.unit, probs: X.map(x => ({ from: x.r.src, diff: x.r.diff })), __B: async Z => {
+      list.push({ keep: new Set(X.map((_, i) => i + 1)), bk: { __id: uid, name: X[0].r.unit, probs: X.map(x => ({ from: x.r.src, pts: x.r.pts, diff: x.r.diff })), __B: async Z => {
         const zip = await Z.loadAsync(base), f = 'Contents/section0.xml', xml = await zip.file(f).async('string'), end = xml.lastIndexOf('</hs:sec>');
         const d = new DOMParser().parseFromString(xml.slice(0, end) + X.map(x => x.p.x).join('') + '</hs:sec>', 'application/xml');
         if (d.getElementsByTagName('parsererror').length) throw new Error('문항을 읽지 못했어요: ' + X[0].r.unit);
