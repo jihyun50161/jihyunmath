@@ -130,19 +130,72 @@ const lecWho=m=>studs().filter(st=>canSeeM(m,st));
 const isSeen=(sid,m)=>!!S.checks[sid+'_'+m.id]||(wPct(sid,m.id)??0)>=90;
 const canSeeM=(m,s)=>m.lec?((m.cids||[]).some(c=>s.cids.includes(c))||(m.sids||[]).includes(s.id)||(!!m.date&&rec(m.date,m.cid||(m.cids||[])[0]||'',s.id)?.status==='영상')):m.fid?canSeeF(S.folders[m.fid],s):forS(m.cid,s);
 /* ---------- grading ---------- */
-const plain=v=>String(v??'').replace(/[❶-❿]/g,c=>String(c.charCodeAt(0)-0x2775)).replace(/[➀-➉]/g,c=>String(c.charCodeAt(0)-0x277F)).normalize('NFKC').replace(/[～〜]/g,'~');
+const plain=v=>String(v??'').replace(/[❶-❿]/g,c=>String(c.charCodeAt(0)-0x2775)).replace(/[➀-➉]/g,c=>String(c.charCodeAt(0)-0x277F)).replace(/[^⁰¹²³⁴⁵⁶⁷⁸⁹]+/g,x=>x.normalize('NFKC')).replace(/[～〜]/g,'~');
 const plainAns=v=>{const t=plain(v).trim();return t.split('|').map(x=>{x=x.trim();return /^[-+]?\d+(\.\d+)?$/.test(x)?String(+x):x}).join('|')};
 // "또는" between values counts as a comma, <= as ≤
 const orC=t=>t.replace(/또는/g,',').replace(/<=|≦|⩽/g,'≤').replace(/>=|≧|⩾/g,'≥');
 // one answer: numbers as numbers, fractions written as 10/3 (also \frac{10}{3}, {10}over{3}, 3분의10) as a/b
 const canon1=t=>{t=t.replace(/^\\d?frac\{([^{}]*)\}\{([^{}]*)\}$/,'$1/$2').replace(/^\{?([^{}]+?)\}?over\{?([^{}]+?)\}?$/,'$1/$2').replace(/^\(([^()]+)\)\/\(([^()]+)\)$/,'$1/$2').replace(/^(\d+)분의(\d+)$/,'$2/$1');
   if(/^[-+]?\d+(\.\d+)?$/.test(t))return String(+t);const m=t.match(/^([-+]?)(\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)$/);return m?(m[1]==='-'?'-':'')+(+m[2])+'/'+(+m[3]):t};
+// typed math → one spelling. 루트7 → √7, 6루트7 → [6]√7 (6제곱근 7: a number right before 루트 is the index), 6*루트7 and 6√7 → 6 times √7
+const supD=t=>t.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]/g,c=>'⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(c));
+const mathIn=v=>orC(plain(v).replace(/\s+/g,'').replace(/=</g,'≤').replace(/=>/g,'≥')).replace(/!=/g,'≠').replace(/[−–—]/g,'-').replace(/[⁄÷]/g,'/').replace(/、/g,',').replace(/[×✕·⋅∙ㆍ]/g,'*').replace(/파이|pi/gi,'π')
+  .replace(/세제곱근/g,'3루트').replace(/네제곱근/g,'4루트').replace(/제곱근/g,'루트').replace(/([⁰¹²³⁴⁵⁶⁷⁸⁹]+)(?:√|루트)/g,(m,n)=>'['+supD(n)+']√').replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g,m=>'^'+supD(m))
+  .replace(/root(\d+)of/gi,'[$1]√').replace(/(^|[^\d.])(\d+)루트/g,'$1[$2]√').replace(/루트|sqrt|root/gi,'√').replace(/\[0*2\]√/g,'√')
+  .replace(/([^,<>≤≥=+\-()]+)분의([^,<>≤≥=+\-()]+)/g,'$2/$1');
+// commas outside parentheses separate answers; (1,2) stays together
+const commaSplit=t=>{const o=[''];let d=0;for(const c of t){if(c==='(')d++;else if(c===')')d=Math.max(0,d-1);if(c===','&&!d)o.push('');else o[o.length-1]+=c}return o};
+// every (…) pair of t as [start,end]
+const parens=t=>{const st=[],o=[];[...t].forEach((c,i)=>{if(c==='(')st.push(i);else if(c===')'&&st.length)o.push([st.pop(),i])});return o};
+const unparen=(t,[a,b])=>t.slice(0,a)+t.slice(a+1,b)+t.slice(b+1);
+// top level of a parenthesis: a sum, a list, a relation?
+const topOf=x=>{let d=0,o='';for(const c of x){if(c==='(')d++;if(!d)o+=c;if(c===')')d--}return o};
+const isSum=x=>/[+\-±,<>≤≥=≠]/.test(topOf(x).replace(/^[-+]/,''));
+const canonM=t=>{
+  t=t.replace(/(^|[^\d])\*|\*(?=[^\d])/g,'$1');
+  for(let k=0;k<20;k++){const p=parens(t).find(([a,b])=>{const x=t.slice(a+1,b),L=t[a-1]||'',R=t[b+1]||'';
+      if(L==='√')return /^[\d.a-zπ]+$/.test(x)&&!/[\d.a-zπ]/.test(R);
+      if(L==='^')return !/,/.test(x);
+      if(R==='^'||isSum(x))return false;
+      if(x.includes('/'))return (!R||/[+\-±)<>≤≥=≠]/.test(R))&&(!L||/[(<>≤≥=≠]/.test(L)||/[+\-±]/.test(L)&&!/^[-+]/.test(x));
+      return L==='/'?!/^[-+]/.test(x)&&!/[^+\-±,<>≤≥=≠)\/]/.test(R):R==='/'&&(!L||/[(<>≤≥=≠]/.test(L)||!/^[-+]/.test(x)&&/[+\-±]/.test(L))});
+    if(!p)break;t=unparen(t,p)}
+  if(/[>≥]/.test(t)&&!/[<≤]/.test(t))t=t.split(/([>≥])/).reverse().map(x=>x==='>'?'<':x==='≥'?'≤':x).join('');/* x>3 is 3<x */
+  return t.split(/([<≤=≠])/).map(x=>x.includes('(')?x:canon1(x)).join('')};
+const memo1=(f,m=new Map())=>v=>{const k=String(v??'');let r=m.get(k);if(r===undefined){if(m.size>20000)m.clear();m.set(k,r=f(k))}return r};
 // several answers in one box are separated by commas; their order does not matter
-const norm=v=>{const t=orC(plain(v).replace(/\s+/g,'').toLowerCase());return t.includes(',')?t.split(',').map(canon1).filter(Boolean).sort().join(','):canon1(t)};
-// shows a/b as a stacked fraction under the answer box
-const fracHtml=v=>{const t=String(v??'').trim();if(!t.includes('/'))return '';return t.split(',').map(x=>{const m=x.trim().match(/^([-+]?)([^/]+)\/(.+)$/);return m?`${m[1]==='-'?'−':''}<span style="display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1.15;margin:0 2px"><span>${esc(m[2].trim())}</span><span style="border-top:1.5px solid currentColor;padding:0 2px">${esc(m[3].trim())}</span></span>`:esc(x.trim())}).join('<span style="margin:0 3px">,</span>')};
+const normL=memo1(v=>commaSplit(mathIn(v).toLowerCase()).map(canonM).filter(Boolean).sort());
+const norm=v=>normL(v).join(',');
+// spellings accepted for one key: the parentheses around a fraction, its top or its bottom may be left out, (1+√5)/2 → 1+√5/2
+const keyAlts=memo1(t=>{let o=[t];for(let k=0;k<4;k++){const n=new Set(o);o.forEach(x=>parens(x).forEach(p=>{const y=x.slice(p[0]+1,p[1]),L=x[p[0]-1]||'',R=x[p[1]+1]||'';
+    if(L!=='√'&&R!=='^'&&!topOf(y).includes(',')&&(L==='/'||R==='/'||y.includes('/')&&!isSum(y)))n.add(unparen(x,p))}));if(n.size===o.length||n.size>64)break;o=[...n]}return new Set(o)});
+// the comparison used before 루트 was read as a root; answers saved then (x² was kept as x2) stay right
+const oldNorm=memo1(v=>{const t=orC(plain(v).normalize('NFKC').replace(/\s+/g,'').toLowerCase());return /√|루트|제곱근/.test(t)?'':t.includes(',')?t.split(',').map(canon1).filter(Boolean).sort().join(','):canon1(t)});
+const sameAns=(key,a)=>{const K=normL(key),A=normL(a);if(!K.length||!A.length)return false;if(K.join(',')===A.join(','))return true;
+  if(K.length===A.length){const left=[...K];if(A.every(x=>{let i=left.indexOf(x);if(i<0)i=left.findIndex(y=>keyAlts(y).has(x));if(i<0)return false;left.splice(i,1);return true}))return true}
+  const o=oldNorm(key);return o!==''&&o===oldNorm(a)};
+// typed answer drawn as math under the answer box: stacked fractions, roots with a bar, powers, ≤ ≥
+const MATHY=/[\/÷√<>≤≥^*×⁄½⅓¼⁰¹²³⁴⁵⁶⁷⁸⁹]|루트|제곱근|sqrt|파이|분의/i;
+const mathDraw=t=>{let i=0;
+  const frac=(a,b)=>`<span style="display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1.2;margin:0 2px"><span>${a}</span><span style="border-top:1.5px solid currentColor;padding:0 2px;align-self:stretch;text-align:center">${b}</span></span>`;
+  const run=()=>{const m=t.slice(i).match(/^[\d.a-zA-Zπ]+/);if(!m)return '';i+=m[0].length;return esc(m[0])};
+  const group=()=>{i++;const x=sum(1);if(t[i]===')')i++;return x};
+  const factor=()=>{const r=t.slice(i).match(/^(?:\[(\d+)\])?√/);
+    if(r){i+=r[0].length;const x=t[i]==='('?group():/^(\[\d+\])?√/.test(t.slice(i))?factor().h:run();return{h:`<span style="white-space:nowrap">${r[1]?`<sup style="font-size:.65em;margin-right:-2px">${r[1]}</sup>`:''}√<span style="border-top:1.5px solid currentColor;padding:0 1px">${x||'&nbsp;'}</span></span>`}}
+    if(t[i]==='('){const x=group();return{h:'('+x+')',in:x}}
+    if(t[i]==='^'){i++;const sg=t[i]==='-'?(i++,'−'):'';return{h:`<sup style="font-size:.7em">${sg}${t[i]==='('?group():run()}</sup>`}}
+    const x=run();if(x)return{h:x};const c=t[i++];return{h:c==='*'?'×':esc(c)}};
+  const prod=end=>{const L=[];while(i<t.length&&!/[+\-±,<>≤≥=≠\/]/.test(t[i])&&!(end&&t[i]===')'))L.push(factor());return{h:L.map(x=>x.h).join(''),in:L.length===1?L[0].in:null}};
+  const sum=end=>{let h='';while(i<t.length&&!(end&&t[i]===')')){const c=t[i];
+      if(/[+\-±,<>≤≥=≠]/.test(c)){i++;h+=c===','?'<span style="margin:0 3px">,</span>':c==='-'?'−':esc(c);continue}
+      let a=prod(end);while(t[i]==='/'){i++;const sg=t[i]==='-'?(i++,'−'):'',b=prod(end);a={h:frac((a.in??a.h)||'&nbsp;',sg+(b.in??b.h)||'&nbsp;')}}h+=a.h}return h};
+  return sum()};
+const mathHtml=v=>{const t=String(v??'').trim();return MATHY.test(t)?mathDraw(mathIn(t)):''};
+// how to type math on a phone; the left column is drawn from the typed text itself, so it always shows what the app reads
+const MGUIDE=[['분수',['10/3','-1/2']],['분수 (괄호는 없어도 돼요)',['(1+루트5)/2','2*루트2/3']],['루트',['루트7']],['곱하기 루트',['6*루트7'],'숫자와 루트 사이에 * 를 넣어요'],['거듭제곱근',['6루트7','3루트5'],'루트 바로 앞 숫자는 몇 제곱근인지를 뜻해요'],['루트 안이 긴 식',['루트(x+1)'],'루트 안을 괄호로 묶어요'],['거듭제곱',['x^2','2^(n+1)']],['파이',['2파이/3']],['크다, 작다',['x>3','-1<x<2']],['크거나 같다, 작거나 같다',['x>=3','x<=3'],'부등호를 먼저, = 를 나중에 써요'],['답이 여러 개',['2, 5'],'쉼표로 나눠요. 띄어 써도, 순서가 달라도 돼요']];
+const mathGuide=()=>`<details class="sec" style="margin:0;padding:10px 12px"><summary style="cursor:pointer;font-weight:700">수식 입력 방법 보기</summary><table style="width:100%;margin-top:8px;font-size:14px"><thead><tr><th style="width:36%">종류</th><th>이렇게 입력</th><th>이렇게 보여요</th></tr></thead><tbody>${MGUIDE.map(([l,x,h])=>x.map((e,i)=>`<tr>${i?'':`<td rowspan="${x.length}" style="white-space:normal;word-break:keep-all">${l}${h?`<div class="note" style="font-size:12px">${h}</div>`:''}</td>`}<td style="white-space:nowrap"><b>${esc(e)}</b></td><td style="white-space:nowrap;font-size:16px">${mathHtml(e)||esc(e)}</td></tr>`).join('')).join('')}</tbody></table></details>`;
 const PLN=/[①-⑳❶-❿➀-➉０-９]/;
-const isOk=(it,a)=>norm(a)!==''&&String(it.ans??'').split('|').some(x=>norm(x)!==''&&norm(x)===norm(a));
+const isOk=(it,a)=>norm(a)!==''&&String(it.ans??'').split('|').some(x=>sameAns(x,a));
 // qs: homework items the student marked as 질문 — they count as wrong even when the answer is right
 function grade(items,answers,qs){const Q=new Set(qs||[]);
   let sc=0,mx=0,ans=0;const wrong=[];
@@ -771,14 +824,15 @@ function ansForm(box,h,init,o){let cur=init?[...init]:null,edit=!cur,arm=0;const
   const draw=()=>{const g=cur?grade(h.items,cur):null;
    box.innerHTML=`<form class="f" id="gaf"><h2 style="margin:0">${esc(h.title)} ${edit?'답안 입력':'채점 결과'}</h2>
     ${!edit&&g?`<div class="sec" style="margin:0;padding:10px 12px">${o.sum(g)}</div>`:`<p class="note" style="margin:0">${o.note}</p>`}
+    ${edit||o.canEdit?mathGuide():''}
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px">${h.items.map((it,i)=>{const v=cur?String(cur[i]??''):'',f1=o.first?.(),st=!edit&&cur?(norm(v)===''?2:isOk(it,v)?(f1&&!isOk(it,f1[i])||qset.has(i)?3:1):-1):0,c=st===3?'#e0a100':st===2?'#2b8fc7':st>0?'var(--ok)':st<0?'var(--acc)':'';
-     return `<label style="display:grid;gap:2px;font-size:13px;color:${c||'var(--mute)'}"><span style="display:flex;justify-content:space-between;align-items:center;gap:2px">${esc(it.no||i+1)}번${qBtn(i)}${st===2?'<b style="font-size:12px">미응답</b>':st===3?'<b style="font-size:15px" title="오답 수정 완료">△</b>':st?`<b style="font-size:15px">${st>0?'○':'✕'}</b>`:''}</span><input name="q${i}" value="${esc(v)}" autocomplete="off" ${edit||o.canEdit?'':'disabled'} data-gst="${st}" style="${st===2||!v?SKY:st===3?'border:2px solid #e0a100;background:#fff6d6;color:#8a6400;font-weight:700;opacity:1':st?`border:2px solid ${c};background:${st>0?'#e8f5ec':'#fdecea'};color:${c};font-weight:700;opacity:1`:''}"><span data-fx style="min-height:0;font-size:14px;color:var(--ink);text-align:center">${fracHtml(v)}</span></label>`}).join('')}</div>
+     return `<label style="display:grid;align-content:start;gap:2px;font-size:13px;color:${c||'var(--mute)'}"><span style="display:flex;justify-content:space-between;align-items:center;gap:2px">${esc(it.no||i+1)}번${qBtn(i)}${st===2?'<b style="font-size:12px">미응답</b>':st===3?'<b style="font-size:15px" title="오답 수정 완료">△</b>':st?`<b style="font-size:15px">${st>0?'○':'✕'}</b>`:''}</span><input name="q${i}" value="${esc(v)}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" ${edit||o.canEdit?'':'disabled'} data-gst="${st}" style="${st===2||!v?SKY:st===3?'border:2px solid #e0a100;background:#fff6d6;color:#8a6400;font-weight:700;opacity:1':st?`border:2px solid ${c};background:${st>0?'#e8f5ec':'#fdecea'};color:${c};font-weight:700;opacity:1`:''}"><span data-fx style="min-height:0;padding-top:3px;font-size:14px;color:var(--ink);text-align:center">${mathHtml(v)}</span></label>`}).join('')}</div>
     ${!edit&&cur&&o.first?(()=>{const f1=o.first(),tw=h.items.map((it,i)=>i).filter(i=>f1&&twice(h.items[i],f1[i],cur[i])||qset.has(i));return `<div class="sec" style="margin:0;padding:10px 12px"><b style="color:var(--acc)">2번 이상 틀린 문항${o.qm?' · 질문한 문항':''}</b> <span class="note">${tw.length}개 · 처음 답도, 고친 답도 틀린 문항${o.qm?'과 질문한 문항':''}</span>${tw.length?`<div class="scroll" style="margin-top:6px"><table><thead><tr><th>번호</th><th>처음 답</th><th>고친 답</th><th>단원</th><th>유형</th></tr></thead><tbody>${tw.map(i=>{const it=h.items[i];return `<tr><td><b>${esc(it.no||i+1)}번</b>${qset.has(i)?' <span class="tag" style="background:#8e44ad;color:#fff">질문</span>':''}</td><td>${esc(String(f1?.[i]??'').trim())||'-'}</td><td><b style="color:${isOk(it,cur[i])?'var(--ok)':'var(--acc)'}">${esc(String(cur[i]??'').trim())||'-'}</b></td><td>${esc(it.unit||'-')}</td><td>${esc(it.type||'-')}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="note" style="margin:4px 0 0">없어요.</p>'}</div>`})():''}
     ${o.qm?'<p class="note" style="margin:0">선생님께 질문한 문항은 번호 옆 <b>질문</b>을 눌러 표시해요. 다시 누르면 지워져요.</p>':''}
     <div class="bar">${edit?`<button class="btn" id="gaBtn">제출하고 채점하기</button>`:o.canEdit?`<button class="btn" id="gaBtn">수정</button>`:''}<button type="button" class="btn ghost" data-close>닫기</button></div></form>`;
    const f=box.querySelector('#gaf');
    f.addEventListener('click',async e=>{const q=e.target.closest('[data-qm]');if(!q)return;e.preventDefault();const i=+q.dataset.qm;qset.has(i)?qset.delete(i):qset.add(i);const on=qset.has(i);q.style.background=on?'#8e44ad':'transparent';q.style.color=on?'#fff':'var(--mute)';q.style.borderColor=on?'#8e44ad':'var(--line)';if(cur&&!edit&&o.qm.save&&await o.qm.save(o.qm.get()))toast(on?'질문한 문항으로 표시했어요':'질문 표시를 지웠어요')});
-   f.addEventListener('input',e=>{const x=e.target;if(!x.dataset.gst)return;const fx=x.closest('label').querySelector('[data-fx]');if(fx)fx.innerHTML=fracHtml(x.value);const b=x.closest('label').querySelector('b');
+   f.addEventListener('input',e=>{const x=e.target;if(!x.dataset.gst)return;const fx=x.closest('label').querySelector('[data-fx]');if(fx)fx.innerHTML=mathHtml(x.value);const b=x.closest('label').querySelector('b');
      if(!x.value.trim()){x.style.cssText=SKY;if(b)b.textContent=x.dataset.gst==='0'?'':'미응답';return}
      if(x.dataset.gst!=='0'){x.style.cssText='border:2px solid var(--blue);color:var(--ink)';if(b)b.textContent='✎'}else x.style.cssText=''});
    f.addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(f),answers=h.items.map((_,i)=>plainAns(fd.get('q'+i)||''));
@@ -789,7 +843,7 @@ function tAnswer(id){const t=S.tests[id]&&{...S.tests[id],id};if(!t||!hasItems(t
   if(!first&&t.due&&nowDT()>t.due){toast('제출 기한이 지났어요');return}
   openSheet('<div id="gaBox"></div>');let fixed=!!sub?.fix,fa=first;
   const QM={init:sub?.qs||[],save:async qs=>S.tsub?.[id+'_'+me]?save('tsub/'+id+'_'+me,{...S.tsub[id+'_'+me],qs}):true};
-  ansForm($('#gaBox'),t,sub?.fix||first,{first:()=>fa,qm:QM,note:`${t.items.length}문항${t.due?' · 기한 '+kDT(t.due):''} · 제출하면 바로 채점돼요. 맞은 답은 초록색, 틀린 답은 빨간색으로 보여요. 분수는 10/3처럼, 답이 여러 개면 2,5처럼 쉼표로 적어요.`,warnBlank:1,canEdit:true,
+  ansForm($('#gaBox'),t,sub?.fix||first,{first:()=>fa,qm:QM,note:`${t.items.length}문항${t.due?' · 기한 '+kDT(t.due):''} · 제출하면 바로 채점돼요. 맞은 답은 초록색, 틀린 답은 빨간색으로 보여요. 분수나 루트, 부등호를 적는 방법은 아래 표를 눌러서 봐요.`,warnBlank:1,canEdit:true,
    sum:g=>{const f=grade(t.items,fa||[],QM.get?QM.get():QM.init);return `<b>점수 ${f.sc}/${f.mx}점</b> ${pfTag(t,f)} <span class="note">· 처음 제출 ${f.ok}/${f.n}문항 정답</span>${g.wrong.length===0&&fa&&grade(t.items,fa).wrong.length?'<div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--ok);color:#fff;font-weight:800;font-size:16px">✓ 오답 완료 · 틀린 문항을 모두 고쳤어요</div>':''}${fixed?`<br><span class="note">수정한 답 기준 ${g.ok}/${g.n}문항 정답 · 점수는 처음 제출한 결과로 남아요</span>`:g.wrong.length?'<br><span class="note">틀린 답을 칸에서 바로 고치고 아래 "수정"을 누르면 저장돼요. 점수는 처음 제출한 결과로 남아요.</span>':''}`},
    save:async(answers,isFirst)=>{if(isFirst){if(t.due&&nowDT()>t.due){toast('제출 기한이 지났어요');return false}const ok=await save('tsub/'+id+'_'+me,{tid:id,sid:me,answers,qs:QM.get?QM.get():[],at:today()+'T'+nowHMS()});if(ok)fa=answers;return ok}
      const cur=S.tsub?.[id+'_'+me]||(fa&&{tid:id,sid:me,answers:fa});if(!cur)return false;const ok=await save('tsub/'+id+'_'+me,{...cur,fix:answers,fixAt:today()+'T'+nowHMS()});if(ok)fixed=true;return ok},
@@ -797,7 +851,7 @@ function tAnswer(id){const t=S.tests[id]&&{...S.tests[id],id};if(!t||!hasItems(t
 function hwAnswer(id){const h=S.hw[id]&&{...S.hw[id],id};if(!h||!me)return;const sub=S.hwsub[id+'_'+me];let f0=sub?(sub.first||sub.answers):null;
   const QM={init:sub?.qs||[],save:async qs=>S.hwsub[id+'_'+me]?save('hwsub/'+id+'_'+me,{...S.hwsub[id+'_'+me],qs}):true};
   openSheet('<div id="gaBox"></div>');
-  ansForm($('#gaBox'),h,sub?.answers||null,{first:()=>f0,note:`${h.items.length}문항 · 모르는 문항은 비워 두세요. 제출하면 바로 채점돼요. 맞은 답은 초록색, 틀린 답은 빨간색으로 보여요. 분수는 10/3처럼, 답이 여러 개면 2,5처럼 쉼표로 적어요.`,canEdit:true,
+  ansForm($('#gaBox'),h,sub?.answers||null,{first:()=>f0,note:`${h.items.length}문항 · 모르는 문항은 비워 두세요. 제출하면 바로 채점돼요. 맞은 답은 초록색, 틀린 답은 빨간색으로 보여요. 분수나 루트, 부등호를 적는 방법은 아래 표를 눌러서 봐요.`,canEdit:true,
    sum:g=>(!g.wrong.length&&f0&&grade(h.items,f0).wrong.length?'<div style="margin-bottom:8px;padding:8px 10px;border-radius:10px;background:var(--ok);color:#fff;font-weight:800;font-size:16px">✓ 오답 완료 · 틀린 문항을 모두 고쳤어요</div>':'')+`<b>완성도 ${g.n?Math.round(g.ans/g.n*100):0}%</b> · ${(()=>{const f=grade(h.items,f0||[],QM.get?QM.get():QM.init);return `<b>정답률 ${f.n?Math.round(f.ok/f.n*100):0}%</b> <span class="note">(처음 낸 답 기준 · 질문한 문항은 오답)</span>`})()} <span class="note">· 지금 정답 ${g.ok} · 오답 ${g.wrong.length-(g.n-g.ans)} · <span style="color:#2b8fc7">미응답 ${g.n-g.ans}</span>${g.wrong.length?' · 틀린 답을 칸에서 바로 고치고 아래 "수정"을 누르면 저장돼요':''}</span>`,
    qm:QM,save:async answers=>{const ok=await save('hwsub/'+id+'_'+me,{...(S.hwsub[id+'_'+me]||{}),hid:id,sid:me,answers,blank:blankNos(h.items,answers),first:fillFirst(f0,answers),qs:QM.get(),at:today()+'T'+nowHMS()});if(ok)f0=fillFirst(f0,answers);return ok},
    toast:g=>!g.wrong.length&&f0&&grade(h.items,f0).wrong.length?'오답 완료! 틀린 문항을 모두 고쳤어요':`채점 완료 · ${g.ok}/${g.n}문항 정답`})}
@@ -1624,7 +1678,7 @@ function ansSheet(id){
   const fx3=(it,i,sid,v)=>A[sid]&&!isOk(it,A[sid][i]??'')&&norm(v)!==''&&isOk(it,v),fxT=(it,i,sid,v)=>fx3(it,i,sid,v)?'△':'',fxS=(it,i,sid,v)=>fx3(it,i,sid,v)?'border:2px solid #e0a100;background:#fff6d6;color:#8a6400;font-weight:700':cst(it,v);
   const Q=Object.fromEntries(ss.map(s=>[s.id,new Set(S.tsub?.[id+'_'+s.id]?.qs||[])]));
   const sum=sid=>{const a=t.items.map((_,i)=>$(`#af [data-as="${sid}"][data-ai="${i}"]`)?.value||'');if(a.every(x=>!x.trim()))return '미응시';const g=grade(t.items,a,[...Q[sid]]);return `${g.sc}/${g.mx}점 · 틀림 ${g.wrong.length}`};
-  openSheet(`<form class="f" id="af"><h2 style="margin:0">${esc(t.title)} 답안 입력</h2><p class="note">${n}문항 · 학생마다 문항 칸에 답을 적어요. 맞으면 초록, 틀리면 빨강으로 바로 보여요. 질문한 문항은 번호 옆 "질문"을 눌러요 (오답으로 채점해요). 분수는 10/3, 답이 여러 개면 2,5처럼 적어요. 모든 칸이 비어 있으면 미응시예요. 객관식 답을 한 줄로 붙여넣으려면 "한 줄 입력"을 써요 (예: 3 5 2 4 1 또는 35241).</p>
+  openSheet(`<form class="f" id="af"><h2 style="margin:0">${esc(t.title)} 답안 입력</h2><p class="note">${n}문항 · 학생마다 문항 칸에 답을 적어요. 맞으면 초록, 틀리면 빨강으로 바로 보여요. 질문한 문항은 번호 옆 "질문"을 눌러요 (오답으로 채점해요). 분수는 10/3, 루트는 루트7, 곱하기 루트는 6*루트7, 6제곱근은 6루트7, 답이 여러 개면 2,5처럼 적어요. 모든 칸이 비어 있으면 미응시예요. 객관식 답을 한 줄로 붙여넣으려면 "한 줄 입력"을 써요 (예: 3 5 2 4 1 또는 35241).</p>
    <div class="list">${ss.map(s=>{const a=A[s.id]||[];return `<div class="row" style="display:grid;gap:6px"><div class="bar" style="margin:0;gap:8px"><b>${esc(s.name)}</b><span class="note" id="pv_${s.id}"></span><input data-line="${s.id}" placeholder="한 줄 입력" autocomplete="off" style="margin-left:auto;width:160px;min-height:32px"></div>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px">${t.items.map((it,i)=>{const v=String(a[i]??'');return `<label style="display:grid;gap:2px;font-size:12px;color:var(--mute)"><span style="display:flex;justify-content:space-between;align-items:center;gap:2px">${esc(it.no||i+1)}번${qTag(s.id,i,Q[s.id].has(i))}</span><input data-as="${s.id}" data-ai="${i}" value="${esc(v)}" autocomplete="off" style="min-height:36px;padding:4px 6px;${cst(it,v)}"></label>`}).join('')}</div>
     ${FX[s.id]?`<small style="color:var(--mute);margin-top:4px"><b style="color:var(--ink)">고친 답</b> · ${FX0[s.id]?'학생이 고친 답이에요':'아직 학생이 고치지 않았어요'} · 오답 완료 확인에 쓰여요 (점수는 위의 처음 답으로 매겨요)</small><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px">${t.items.map((it,i)=>{const v=String(FX[s.id][i]??'');return `<label style="display:grid;gap:2px;font-size:12px;color:var(--mute)"><span style="display:flex;gap:3px;align-items:center">${esc(it.no||i+1)}번<b data-fsm style="font-size:14px;color:#e0a100">${fxT(it,i,s.id,v)}</b></span><input data-fs="${s.id}" data-ai="${i}" value="${esc(v)}" autocomplete="off" style="min-height:36px;padding:4px 6px;${fxS(it,i,s.id,v)}"></label>`}).join('')}</div>`:''}</div>`}).join('')}</div>
