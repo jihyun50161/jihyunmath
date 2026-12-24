@@ -6,9 +6,11 @@
 //                    factors: [approach, length of the solution, calculation, reasoning], 1 low - 3 high, 0 unknown; keyword: 1 개념확인, 2 계산력, 3 이해력, 4 추론력, 5 문제해결력, 0 unknown; both estimates
 //   qbx/alias_{xx}   {j: JSON [[gs, unit, type, [bank types], same type or '']]}: names used by the books that were in the app before
 //   qbp/{unit}_{k}   {n: parts, d: bytes}, further parts in qbp/{unit}_{k}.{i}; a zip with p.json (problems) and i/* (pictures)
+//   qbx/sim_{unit}_{i} {k: key of the unit it was made from, n: parts, d: bytes}: the text of every problem as tokens (simtext.js), made here the first time look-alikes are searched
 //   qbp/{unit}_base  the same, an HWPX without problems: its styles and page setup are used for export
 import { doc, getDoc, setDoc, writeBatch, Bytes } from 'firebase/firestore';
 import JSZip from 'jszip';
+import { sig, sigOf, alike, plain, LEVELS } from './simtext.js';
 
 const DIFF = ['하', '중', '상', '최상'], KATEX = 'https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/';
 const SRI = { js: 'sha384-a1WQdjRj162i159OYq041X6I4K8NenkrI09LlPmiHg0YOb7CR+wJOraXwK9abpnE', css: 'sha384-WwGtaC6ywCHxA5cstpj/3+xIZvTez8dq2IcBQaXRkenHZ7FVVq1ZROtURwfbtTlG' };
@@ -109,6 +111,56 @@ export function initQB({ fs, probe }) {
     else if (us.length && us.every(u => bare(u.unit) === bare(us[0].unit) && u.gs === us[0].gs)) out = mix((await rowsAll(us[0].id)).filter(ok)).map(r => ({ ...r, by: 'unit' }));
     return out.slice(0, n);
   }
+  /* ---------- look-alikes of a problem that is not in the bank (a photo, a PDF, an HWPX of a student) ---------- */
+  const simC = new Map(), simKey = u => [2, u.n, u.sh, u.t || ''].join('|');
+  // tokens of every problem of a unit: Map n → tokens as one string (the lists themselves would need far more memory). Read from qbx/sim_*, or made from the contents and kept there
+  function simOf(u, say) {
+    const k = u.id + '|' + simKey(u);
+    if (!simC.has(k)) simC.set(k, (async () => {
+      const rd = L => new Map(L), h = await get('qbx', 'sim_' + u.id + '_0');
+      if (h && h.k === simKey(u)) {
+        const P = [h, ...(await Promise.all([...Array(h.n - 1)].map((_, i) => get('qbx', 'sim_' + u.id + '_' + (i + 1)))))];
+        if (P.every(x => x && x.k === h.k)) { const a = P.map(x => x.d.toUint8Array()), o = new Uint8Array(a.reduce((s, x) => s + x.length, 0)); let i = 0; a.forEach(x => { o.set(x, i); i += x.length }); return rd(JSON.parse(await (await JSZip.loadAsync(o)).file('s.json').async('string'))) }
+      }
+      const K = [...new Set((await rows(u.id)).map(r => r.pk))], L = []; let done = 0;
+      for (let i = 0; i < K.length; i += 4) { // not through pack(): the contents of a whole subject would not fit in memory
+        L.push(...(await Promise.all(K.slice(i, i + 4).map(async x => JSON.parse(await (await JSZip.loadAsync(await bytesOf(u.id + '_' + x))).file('p.json').async('string')).map(p => [p.n, sig(plain(p.q)).t.join(' ')])))).flat());
+        done = Math.min(K.length, i + 4); say && say(u, done / K.length);
+      }
+      const z = new JSZip(); z.file('s.json', JSON.stringify(L)); const b = await z.generateAsync({ type: 'uint8array', compression: 'DEFLATE' }), N = Math.ceil(b.length / 900000);
+      // the first part last: it says that the others are there
+      try { for (let i = N - 1; i >= 0; i--) await setDoc(doc(fs, 'qbx', 'sim_' + u.id + '_' + i), { k: simKey(u), n: N, d: Bytes.fromUint8Array(b.subarray(i * 900000, (i + 1) * 900000)) }) } catch (e) { /* only a copy to save time */ }
+      return rd(L);
+    })().catch(e => { simC.delete(k); throw e }));
+    return simC.get(k);
+  }
+  // P: [{text}] → for each the bank problems that are the same form, best first: [{id, s, lv}] (lv: LEVELS), then at most 4 loose ones
+  // gs: the subject(s) to search; an unknown one means every subject. say(text) tells the progress.
+  async function lookalikes(P, { gs, n = 8, say = () => { } } = {}) {
+    const U = (await index()).units, G = [].concat(gs || []).map(g => g.replace('고2 미적분2', '고3 미적분2')), inG = U.filter(u => G.includes(u.gs)), us = inG.length ? inG : U;
+    const Qs = P.map(p => sig(p.text)), Hs = P.map(() => []); let next = 0, done = 0, t0 = Date.now();
+    const rest = async () => { if (Date.now() - t0 > 40) { await new Promise(ok => setTimeout(ok)); t0 = Date.now() } }; // keep the page alive
+    // four units at a time, because most of the time goes into waiting for the network; the lists of a unit are dropped when it is done
+    await Promise.all([...Array(4)].map(async () => {
+      while (next < us.length) {
+        const u = us[next++], [M, R] = await Promise.all([simOf(u, (x, f) => say(`문제은행 ${u.gs} ${u.unit} 처음 한 번 준비하는 중 ${Math.floor(f * 100)}% (${done + 1}/${us.length})`)), rows(u.id)]);
+        for (const r of R) {
+          const s = M.get(r.n); if (!s || r.warn || r.dup || !r.ans) continue; const t = sigOf(s.split(' '));
+          for (let i = 0; i < Qs.length; i++) if (Qs[i].t.length >= 8) { const a = alike(Qs[i], t); if (a.lv) Hs[i].push({ r, a, k: s }); await rest() }
+        }
+        say(`문제은행 ${u.gs} 살펴보는 중 (${++done}/${us.length})`);
+      }
+    }));
+    const out = [];
+    for (const H of Hs) {
+      const top = H.filter(h => h.a.lv !== 'loose'); if (top.length > n) H.splice(0, H.length, ...top);
+      H.sort((x, y) => LEVELS.indexOf(x.a.lv) - LEVELS.indexOf(y.a.lv) || y.a.s - x.a.s || (x.r.id < y.r.id ? -1 : 1));
+      // the same problem kept twice in the bank is offered once
+      const seen = new Set(), L = []; for (const h of H) { const k = h.k; if (seen.has(k)) continue; seen.add(k); if (h.a.lv === 'loose' && L.filter(x => x.lv === 'loose').length >= 4) break; L.push({ id: h.r.id, s: Math.round(h.a.s * 1000) / 1000, lv: h.a.lv }); if (L.length >= n + 4) break }
+      out.push(L);
+    }
+    return out;
+  }
   // one HWPX in the app's usual layout (window.QBX comes from app.html); info as in mergeWrong, or null for no cover
   async function hwpx(ids, info) {
     ids = [...new Set(ids)]; if (!ids.length) throw new Error('고른 문항이 없어요');
@@ -154,9 +206,9 @@ export function initQB({ fs, probe }) {
       }
       if (w) await b.commit(); i = k; try { localStorage.setItem(key, i) } catch (e) { } say(i, h.docs.length, h.name);
     }
-    if (h.units?.length) { idx = null; const cur = await index(), ids = new Set(h.units.map(u => u.id)); const units = [...cur.units.filter(u => !ids.has(u.id)), ...h.units].sort((a, b) => a.gs.localeCompare(b.gs, 'ko') || a.no - b.no); await setDoc(doc(fs, 'qbx', 'index'), { v: 1, units, at: new Date().toISOString() }); idx = null; ali = null; rowsC.clear(); packC.clear() }
+    if (h.units?.length) { const t = new Date().toISOString(); h.units.forEach(u => u.t = t); idx = null; const cur = await index(), ids = new Set(h.units.map(u => u.id)); const units = [...cur.units.filter(u => !ids.has(u.id)), ...h.units].sort((a, b) => a.gs.localeCompare(b.gs, 'ko') || a.no - b.no); await setDoc(doc(fs, 'qbx', 'index'), { v: 1, units, at: new Date().toISOString() }); idx = null; ali = null; rowsC.clear(); simC.clear(); packC.clear() }
     try { localStorage.removeItem(key) } catch (e) { }
     return h;
   }
-  return { index, rows, byIds, problems, render, similar, hwpx, importFile };
+  return { index, rows, byIds, problems, render, similar, lookalikes, hwpx, importFile };
 }

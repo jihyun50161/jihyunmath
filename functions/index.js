@@ -321,3 +321,6 @@ exports.promoteClasses = onSchedule({schedule: '10 0 1 3 *', timeZone: 'Asia/Seo
     const nn = `${yy}SKY${lv}`; await d.ref.set({name: nn, prevName: c.name, promotedAt: kst().date}, {merge: true}); logger.info('promoted', c.name, '→', nn);
   }
 });
+
+// ---------- 유사 문항 찾기: reading the problems in photos and PDFs (simread.js) ----------
+Object.assign(exports, require('./simread')({db, admin, kst}));

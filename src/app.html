@@ -49,7 +49,7 @@ const kTime=t=>{if(!t)return'';const[h,m,s]=t.split(':');return (+h)+'시'+m+'�
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const okUrl=u=>/^https:\/\//.test(u||'');
 const ACH=['상','중','하'];
-const COLS=['classes','students','pw','codes','checkins','att','tests','hw','hwsub','media','checks','config','school','qna','folders','vreq','notes','notices','watch','books','bfold','plan','tsub','lfold','sup','ann'];
+const COLS=['classes','students','pw','codes','checkins','att','tests','hw','hwsub','media','checks','config','school','qna','folders','vreq','notes','notices','watch','books','bfold','plan','tsub','lfold','sup','ann','simup'];
 const S={};COLS.forEach(k=>S[k]={});S.priv={};S.cons={};S.study={};const RAW={students:{}};window.__S=()=>S;
 const live={};
 let db=null,canEdit=false,mode='loading',tab='home',cls='',attDate=today(),me=null,role=null,lgRole='student',pending=false;
@@ -404,8 +404,8 @@ function clsPills(all){
 function drawTools(){
   const T=$('#tools');
   if(!teacher()){T.innerHTML='';return}
-  const add={ann:'+ 공지 올리기',tests:tsV==='study'?'':'+ 테스트 추가',hw:'+ 과제 입력',media:'+ 강의 영상 추가',students:'+ 신규생 등록'}[tab];
-  T.innerHTML=`<div class="bar"><h2 class="grow" style="margin:0">${TT[tab]}</h2>${tab==='att'||tab==='notice'?`<input type="date" id="attDate" value="${attDate}" style="width:auto">`:''}${tab==='tlib'?'<button class="btn ghost" id="addFolder">+ 자료실 폴더</button><button class="btn ghost" id="addFile">+ 자료 올리기</button>':''}${tab==='hw'?'<button class="btn ghost" id="addBook">+ 교재 올리기</button>':''}${tab==='notice'?'<button class="btn ghost" id="nbHist">지난 알림장</button><button class="btn ghost" id="bulkSms">단체 문자</button>':''}${tab==='tests'||tab==='files'?'<button class="btn ghost" id="mkTest">시험지 만들기</button>':''}${tab==='files'?'<button class="btn ghost" data-ac="open">정답 점검</button>':''}${tab==='tests'&&tsV!=='study'?'<button class="btn ghost" id="rndTest">교재에서 랜덤 복습테스트</button>':''}${tab==='students'?`<button class="btn ghost" id="cfgBtn">학원 설정</button><button class="btn ghost" id="clsWipe" style="color:var(--bad)">반 기록 지우기</button><button class="btn ghost" id="addCls">+ 반 추가</button><button class="btn ${stView==='status'?'':'ghost'}" id="stStatus">${stView==='status'?'← 반 목록':'학생 현황'}</button>`:''}${add?`<button class="btn" id="add">${add}</button>`:''}</div>${tab!=='students'&&tab!=='media'&&tab!=='files'&&tab!=='cons'?clsPills(tab!=='att'&&tab!=='notice'&&tab!=='plan'&&tab!=='rep'):''}`;
+  const add={ann:'+ 공지 올리기',tests:tsV==='test'?'+ 테스트 추가':'',hw:'+ 과제 입력',media:'+ 강의 영상 추가',students:'+ 신규생 등록'}[tab];
+  T.innerHTML=`<div class="bar"><h2 class="grow" style="margin:0">${TT[tab]}</h2>${tab==='att'||tab==='notice'?`<input type="date" id="attDate" value="${attDate}" style="width:auto">`:''}${tab==='tlib'?'<button class="btn ghost" id="addFolder">+ 자료실 폴더</button><button class="btn ghost" id="addFile">+ 자료 올리기</button>':''}${tab==='hw'?'<button class="btn ghost" id="addBook">+ 교재 올리기</button>':''}${tab==='notice'?'<button class="btn ghost" id="nbHist">지난 알림장</button><button class="btn ghost" id="bulkSms">단체 문자</button>':''}${tab==='tests'||tab==='files'?'<button class="btn ghost" id="mkTest">시험지 만들기</button>':''}${tab==='files'?'<button class="btn ghost" data-ac="open">정답 점검</button>':''}${tab==='tests'&&tsV==='test'?'<button class="btn ghost" id="rndTest">교재에서 랜덤 복습테스트</button>':''}${tab==='students'?`<button class="btn ghost" id="cfgBtn">학원 설정</button><button class="btn ghost" id="clsWipe" style="color:var(--bad)">반 기록 지우기</button><button class="btn ghost" id="addCls">+ 반 추가</button><button class="btn ${stView==='status'?'':'ghost'}" id="stStatus">${stView==='status'?'← 반 목록':'학생 현황'}</button>`:''}${add?`<button class="btn" id="add">${add}</button>`:''}</div>${tab!=='students'&&tab!=='media'&&tab!=='files'&&tab!=='cons'?clsPills(tab!=='att'&&tab!=='notice'&&tab!=='plan'&&tab!=='rep'):''}`;
 }
 function render(){
   if(mode!=='ready')return;
@@ -608,7 +608,7 @@ document.addEventListener('change',e=>{const x=e.target;if(!x.dataset||!x.datase
 // 학습 자료: papers made in 시험지 만들기 that are not tests. They live in their own collection (study), so no list, average, 석차 or student page counts them.
 let tsV='test';
 const stdL=()=>byDate(S.study).filter(cidMatch).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.at||'').localeCompare(a.at||''));
-const tsPills=()=>`<div class="pills" role="tablist" aria-label="테스트 탭 보기">${[['test','테스트'],['study','학습 자료']].map(([k,l])=>`<button type="button" role="tab" aria-selected="${tsV===k}" class="pill ${tsV===k?'on':''}" data-tsv="${k}">${l}${k==='study'?` <span class="note" style="color:inherit">${stdL().length}</span>`:''}</button>`).join('')}</div>`;
+const tsPills=()=>`<div class="pills" role="tablist" aria-label="테스트 탭 보기">${[['test','테스트'],['study','학습 자료'],['sim','유사 문항']].map(([k,l])=>`<button type="button" role="tab" aria-selected="${tsV===k}" class="pill ${tsV===k?'on':''}" data-tsv="${k}">${l}${k==='test'?'':` <span class="note" style="color:inherit">${(k==='study'?stdL():smL()).length}</span>`}</button>`).join('')}</div>`;
 // 단원, 유형 and 정답 follow later corrections in the book
 const stdIt=x=>{const p=x.bid&&S.books[x.bid]?.probs?.[(+x.no||0)-1];return p?{...x,unit:p.unit||x.unit,type:p.type||x.type,diff:p.diff||x.diff,ans:p.ans||x.ans}:x};
 function vStudy(){const L=stdL();
@@ -625,7 +625,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.c
   else if(d.stdfile){b.disabled=true;await pickFile((o.items||[]).map(stdIt).filter(canPrint),o.title,o.date,'학습 자료');b.disabled=false}
   else form('학습 자료 수정',[{k:'title',l:'이름',req:1},{k:'date',l:'날짜',t:'date',req:1},{k:'cid',l:'반',t:'select',o:cidOpts}],o,v=>save('study/'+id,v),()=>del('study/'+id))},true);
 function vTests(){
-  return tsPills()+(tsV==='study'?vStudy():vTestL())}
+  return tsPills()+(tsV==='study'?vStudy():tsV==='sim'?vSim():vTestL())}
 function vTestL(){
   // same layout as the 과제 tab: period (default this month) · class averages · list
   const F=PB.tts.F,all=byDate(S.tests).filter(cidMatch),ts=all.filter(t=>pbIn(F,t.date));
@@ -1030,6 +1030,77 @@ function vLec(kind){
   return `${kind==='file'?`<div class="sec"><h2>개별 오답노트 뽑기</h2>${pickHtml(s)}</div>`:''}<div class="bar"><h2 class="grow" style="margin:0">${kind==='video'?(parent()?'강의 수강 현황':'나의 강의실'):'자료실'}</h2></div>${body}
    ${kind==='video'&&my.length?`<div class="sec"><h2>내 영상 요청</h2><div class="list">${my.map(q=>`<div class="row"><div class="t"><b>${esc(q.text)}</b><small>${esc(md(q.at?.slice(0,10)))}</small></div><span class="tag ${q.status==='done'?'ok':''}">${q.status==='done'?'수강 가능':'요청함'}</span></div>`).join('')}</div></div>`:''}`;
 }
+/* ---------- 유사 문항: a student sends problems (photo, PDF, HWPX) → functions/simread.js reads them → a teacher's screen finds the look-alikes in the bank ---------- */
+const SMST={up:'읽을 차례를 기다리는 중',reading:'문제를 읽는 중',text:'유사 문항을 찾는 중',read:'유사 문항을 찾는 중',done:'찾기 완료',err:'읽지 못함'};
+const SMLV={twin:['숫자만 다름','ok'],near:['거의 같음',''],same:['같은 문제',''],loose:['덜 비슷함','']},smNear=h=>h.lv==='twin'||h.lv==='near';
+const SMGS=['중3 중학수학','고1 공통수학1','고1 공통수학2','고2 대수','고2 미적분1','고2 확률과통계','고2 기하','고3 미적분2'];
+const smL=()=>Object.entries(S.simup||{}).map(([id,x])=>({id,...x})).filter(x=>{const st=S.students[x.sid];return !cls||cls==='all'||(st?.cids||[]).includes(cls)}).sort((a,b)=>(b.at||'').localeCompare(a.at||''));
+const smWhat=x=>[x.gs||'',(x.files||[]).length?`파일 ${x.files.length}개`:'한글 파일',x.memo||''].filter(Boolean).join(' · ');
+let SMP='';// progress of the search on this screen
+function vSim(){const L=smL();
+  return `<p class="note" style="margin:0 0 8px">학생이 올린 자료의 문제와 숫자만 다르거나 거의 같은 문항만 문제은행에서 골라요. 그런 문항이 없으면 비워 두어요.</p><div class="bar"><button type="button" class="btn sm" data-sm="new">+ 자료 올리기</button><span class="note" id="smP">${esc(SMP)}</span></div>${L.length?`<div class="list">${L.map(x=>`<div class="row trow"><button type="button" class="t" data-smsee="${esc(x.id)}" style="all:unset;cursor:pointer;flex:1;min-width:0;display:grid;gap:2px"><b>${x.st==='err'?`<span class="tag no">${SMST.err}</span>`:x.st==='done'?'':`<span class="tag">${SMST[x.st]||''}</span>`}${esc(S.students[x.sid]?.name||'학생 정보 없음')} <span class="note" style="font-weight:400">›</span></b><small>${md((x.at||'').slice(0,10))} · ${esc(smWhat(x))}</small><small>${x.st==='done'?`문제 ${+x.np||0}개 중 ${+x.nh||0}개에서 유사 문항을 찾았어요`:x.st==='err'?esc(x.err||''):''}</small></button>${x.st==='err'?`<button type="button" class="btn ghost sm" data-smre="${esc(x.id)}">다시 읽기</button>`:''}${x.st==='done'?`<button type="button" class="btn sm" data-smsee="${esc(x.id)}">유사 문항 보기</button>`:''}<button type="button" class="btn ghost sm" data-smdel="${esc(x.id)}">삭제</button></div>`).join('')}</div>`:'<div class="empty">올라온 자료가 아직 없어요. 학생은 홈 화면의 유사 문항 받기에서 올려요.</div>'}`}
+// the student's own card: what was sent and how far it is. The problems found are the teacher's to give out
+function smHome(s){const L=Object.entries(S.simup||{}).map(([id,x])=>({id,...x})).filter(x=>x.sid===s.id).sort((a,b)=>(b.at||'').localeCompare(a.at||'')).slice(0,5);
+  return `<div class="sec"><h2><span class="n">4</span>유사 문항 받기</h2><p class="note" style="margin:0 0 10px">더 풀어 보고 싶은 문제를 올리면 비슷한 문항을 찾아요. 선생님이 확인하고 나눠 주세요.</p><button type="button" class="btn" data-sm="new">문제 사진·파일 올리기</button>${L.length?`<div class="list" style="margin-top:10px">${L.map(x=>`<div class="row"><div class="t"><b>${md((x.at||'').slice(0,10))} ${esc(smWhat(x))}</b><small>${x.st==='err'?esc(x.err||SMST.err):x.st==='done'?`문제 ${+x.np||0}개를 읽었어요. 선생님이 확인하고 있어요`:SMST[x.st]||''}</small></div></div>`).join('')}</div>`:''}</div>`}
+function smNew(){const T=teacher(),ss=T?studs().filter(x=>!cls||cls==='all'||inC(x,cls)):[];
+  openSheet(`<h2>문제 올리기</h2><form class="f" id="smF">${T?`<label>학생<select name="sid" required><option value="">학생을 골라 주세요</option>${ss.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select></label>`:''}
+   <label>사진, PDF 또는 한글(HWPX) 파일<input type="file" name="file" accept="image/*,application/pdf,.hwpx" multiple required></label>
+   <p class="note" style="margin:0">사진은 10장까지, PDF는 12쪽까지예요. 문제가 잘리지 않게 밝은 곳에서 똑바로 찍어 주세요. 이름이나 얼굴은 나오지 않게 해 주세요.</p>
+   <label>과목<select name="gs"><option value="">잘 모르겠어요</option>${SMGS.map(g=>`<option>${g}</option>`).join('')}</select></label><label>메모 (선택)<input name="memo" maxlength="60" autocomplete="off" placeholder="예: 학교 프린트 3쪽"></label>
+   <div class="bar" style="margin:0"><button class="btn">올리기</button><button type="button" class="btn ghost" data-close>닫기</button><span class="note" id="smU" role="status"></span></div></form>`)}
+// photos are made smaller before sending: 2000 px on the long side keeps small exponents readable
+async function smShot(f){const b=await createImageBitmap(f,{imageOrientation:'from-image'}).catch(()=>{throw new Error(f.name+': 열 수 없는 사진이에요. JPG나 PNG로 올려 주세요')}),k=Math.min(1,2000/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(b,0,0,c.width,c.height);b.close();
+  const o=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.88));return{u8:new Uint8Array(await o.arrayBuffer()),type:'image/jpeg',name:f.name.slice(0,80)}}
+async function smSend(fm){const sid=teacher()?fm.sid.value:me,F=[...fm.file.files],hx=F.filter(f=>/\.hwpx?$/i.test(f.name)),gs=fm.gs.value,say=t=>{const e=$('#smU');if(e)e.textContent=t};
+  if(!sid)throw new Error('학생을 골라 주세요');if(!F.length)throw new Error('파일을 골라 주세요');if(F.length>10)throw new Error('한 번에 10개까지 올릴 수 있어요');
+  let files=[],text='';
+  if(hx.length){if(F.length>1)throw new Error('한글 파일은 하나씩 따로 올려 주세요');if(!gs)throw new Error('한글 파일은 과목을 골라 주세요');say('한글 파일을 읽는 중…');
+    const{probs}=await parseHwpx(await hx[0].arrayBuffer(),'start','full');text=JSON.stringify(probs.slice(0,100).map((p,i)=>({no:String(i+1),text:p.body.slice(0,3000),tx:1,fig:p.m.g?1:0,gs})));if(new Blob([text]).size>900000)throw new Error('문제가 너무 많아요. 나누어 올려 주세요')}
+  else for(const f of F){if(f.type==='application/pdf'||/\.pdf$/i.test(f.name))files.push({u8:new Uint8Array(await f.arrayBuffer()),type:'application/pdf',name:f.name.slice(0,80)});else if(f.type.startsWith('image/'))files.push(await smShot(f));else throw new Error(f.name+': 사진, PDF, HWPX만 올릴 수 있어요')}
+  if(files.reduce((a,f)=>a+f.u8.length,0)>12e6)throw new Error('파일이 너무 커요. 나누어 올려 주세요');
+  await FB.sim.send(uid(),{sid,gs,memo:fm.memo.value.trim().slice(0,60),at:today()+'T'+nowHMS()},files,text,p=>say(`올리는 중… ${Math.floor(p*100)}%`))}
+/* the search runs on the teacher's screen (only teachers read the bank), by itself, whenever something has been read */
+let smT=0,smOn=false;const smBad=new Set();
+const smSoon=()=>{if(!teacher())return;clearTimeout(smT);smT=setTimeout(smRun,1200)};
+const smSay=t=>{SMP=t;const e=$('#smP');if(e)e.textContent=t};
+async function smRun(){if(smOn||!window.QB||!teacher()||mode!=='ready')return;const x=Object.entries(S.simup||{}).filter(([id,v])=>(v.st==='read'||v.st==='text')&&!smBad.has(id)).sort((a,b)=>(a[1].at||'').localeCompare(b[1].at||''))[0];if(!x)return;
+  smOn=true;const[id,v]=x;
+  try{const r=v.st==='text'?{items:await FB.sim.text(id),at:v.at}:await FB.sim.get(id);if(!r)throw new Error('읽은 문제가 없어요');
+    const gs=v.gs?[v.gs]:[...new Set(r.items.map(p=>p.gs).filter(Boolean))],H=await QB.lookalikes(r.items,{gs,say:smSay});
+    r.items=r.items.map((p,i)=>({...p,hits:H[i]}));await db.doc('simr/'+id).set(r);
+    if(S.simup[id])await db.doc('simup/'+id).set({...S.simup[id],st:'done',np:r.items.length,nh:H.filter(h=>h.some(smNear)).length});smSay('')}
+  catch(e){smBad.add(id);/* tried again when the app is opened next */smSay('유사 문항을 찾지 못했어요: '+(e.message||e))}
+  smOn=false;smSoon()}
+let SM=null;
+const smHtml=p=>p.tx?`<p>${esc(p.text)}</p>`:p.text.split('\n').map(l=>`<p>${l.split(/\$+/).map((t,i)=>i%2?`<span class="q">${esc(t)}</span>`:esc(t)).join('')}</p>`).join('');
+async function smSee(id){const u=S.simup[id];if(!u)return;SM={id};const r=SM;
+  openSheet(`<h2 style="margin:0 0 6px">${esc(S.students[u.sid]?.name||'')} 유사 문항</h2><p class="note" style="margin:0 0 8px">${md((u.at||'').slice(0,10))} · ${esc(smWhat(u))}</p>${(u.files||[]).length?`<details style="margin-bottom:10px" data-smf="${esc(id)}"><summary>올린 자료 보기</summary><div></div></details>`:''}<div id="smB"><p class="note">${u.st==='err'?esc(u.err||''):u.st==='done'?'불러오는 중…':SMST[u.st]||''}</p></div><div class="bar" style="margin:12px 0 0" id="smA"><button type="button" class="btn ghost" data-close>닫기</button></div>`,1);
+  if(u.st!=='done')return;
+  try{const d=await FB.sim.get(id),ids=[...new Set(d.items.flatMap(p=>(p.hits||[]).map(h=>h.id)))],R=new Map();
+    for(const q of ids)try{const[x]=await QB.byIds([q]);R.set(q,bkRowX(x))}catch(e){/* taken out of the bank since */}
+    if(SM!==r||!$('#smB'))return;r.sid=u.sid;r.R=R;r.items=d.items;r.sel=new Set();
+    // two look-alikes for each problem to begin with; the very same problem is shown but not picked
+    d.items.forEach(p=>{p.hits=(p.hits||[]).filter(h=>R.has(h.id));p.hits.filter(smNear).slice(0,2).forEach(h=>r.sel.add(h.id))});
+    const row=h=>{const x=R.get(h.id),[l,c]=SMLV[h.lv]||['',''];return `<div class="row" style="padding:8px 10px"><label style="display:flex;gap:10px;flex:1 1 220px;min-width:0;align-items:flex-start;color:var(--ink)"><input type="checkbox" data-smck="${esc(h.id)}" ${r.sel.has(h.id)?'checked':''} style="width:18px;min-height:18px;flex:none;margin-top:3px"><span style="min-width:0"><b><span class="tag ${c}">${l}</span>${esc(mkName(x))}</b><small style="display:block">${esc(x.type||x.unit)} · 난이도 ${esc(dTx(x.diff))} · 정답 ${esc(x.ans)}${x.from?' · '+esc(x.from):''}</small></span></label><button type="button" class="btn ghost sm" data-smq="${esc(h.id)}">문제 보기</button><div style="flex-basis:100%"></div></div>`};
+    $('#smB').innerHTML=d.items.map((p,i)=>{const top=p.hits.filter(h=>h.lv!=='loose'),low=p.hits.filter(h=>h.lv==='loose');return `<div class="sec" style="border:1px solid var(--line);margin-bottom:10px"><b>올린 문제 ${esc(p.no||i+1)}${/\d$/.test(p.no||i+1)?'번':''}</b>${p.fig?' <span class="tag">그림 있음</span>':''}${p.cut?' <span class="tag no">일부가 잘렸거나 흐려요</span>':''}<div class="qb" style="margin:6px 0 10px">${smHtml(p)}</div>
+      ${top.length?`<div class="list" style="gap:6px">${top.map(row).join('')}</div>${p.fig?'<p class="note" style="margin:6px 0 0">그림은 비교하지 못했어요. 문제 보기에서 그림을 확인해 주세요.</p>':''}`:'<p class="note" style="margin:0">문제은행에 숫자만 다르거나 거의 같은 문항이 없어요.</p>'}${low.length?`<details style="margin-top:8px"><summary class="note" style="cursor:pointer">덜 비슷한 문항 ${low.length}개 보기</summary><div class="list" style="gap:6px;margin-top:6px">${low.map(row).join('')}</div></details>`:''}</div>`}).join('')||'<p class="note">읽은 문제가 없어요.</p>';
+    smBar();await QB.render($('#smB'))}
+  catch(e){const b=$('#smB');if(SM===r&&b&&!r.items)b.innerHTML=`<p class="note">불러오지 못했어요. (${esc(e.message||e)})</p>`}}
+function smBar(){const a=$('#smA'),n=SM?.sel?.size;if(!a||n==null)return;const d=n?'':'disabled';a.innerHTML=`<b>${n}문항 고름</b><button type="button" class="btn" data-smgo="file" ${d}>한글 파일 받기</button><button type="button" class="btn ghost" data-smgo="test" ${d}>이 학생에게 테스트로 배정</button><button type="button" class="btn ghost" data-smgo="study" ${d}>학습 자료로 저장</button><button type="button" class="btn ghost" data-close>닫기</button>`}
+async function smGo(k,b){const r=SM,pick=[...new Set(r.items.flatMap(p=>p.hits.map(h=>h.id)))].filter(q=>r.sel.has(q)).map(q=>r.R.get(q)),st=S.students[r.sid],title=`${today().replace(/-/g,'').slice(2)} ${st?.name||''} 유사 문항`;
+  if(k==='file'){b.disabled=true;await pickFile(pick,title,today(),'유사 문항');b.disabled=false;return}
+  if(k==='test'&&!st){toast('학생 정보를 찾지 못했어요');return}
+  MK={sim:r.sid,study:k==='study',src:[],pick,title,date:today(),kind:'복습테스트',cid:(st?.cids||[]).find(c=>S.classes[c])||''};await mkSave(b)}
+document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-sm],[data-smsee],[data-smre],[data-smdel],[data-smq],[data-smgo]');if(!b)return;const d=b.dataset;if(!teacher()&&(!d.sm||parent()||!meS()))return;e.stopPropagation();
+  if(d.sm)smNew();else if(d.smsee)smSee(d.smsee);else if(d.smgo)smGo(d.smgo,b);
+  else if(d.smre){const x=S.simup[d.smre];if(x)save('simup/'+d.smre,{...x,st:'up',err:''})}
+  else if(d.smdel){if(!b.dataset.arm){b.dataset.arm=1;b.textContent='한 번 더 누르면 삭제';return}try{await FB.sim.del(d.smdel,S.simup[d.smdel]?.files)}catch(x){toast('삭제하지 못했어요: '+(x.message||x))}}
+  else{const x=b.nextElementSibling;if(x.innerHTML){x.innerHTML='';b.textContent='문제 보기';return}b.textContent='닫기';x.innerHTML='<p class="note">불러오는 중…</p>';try{const[q]=await QB.problems([d.smq]);x.innerHTML=`<div class="qb" style="margin-top:6px">${q.q}</div>`;await QB.render(x)}catch(y){x.innerHTML=`<p class="note">문제를 불러오지 못했어요. (${esc(y.message||y)})</p>`}}},true);
+document.addEventListener('change',e=>{const q=e.target.dataset?.smck;if(!q||!SM?.sel)return;document.querySelectorAll('[data-smck]').forEach(c=>{if(c.dataset.smck===q)c.checked=e.target.checked});e.target.checked?SM.sel.add(q):SM.sel.delete(q);smBar()});
+document.addEventListener('toggle',async e=>{const t=e.target;if(!t.dataset?.smf||!t.open||t.dataset.on)return;t.dataset.on=1;const u=S.simup[t.dataset.smf],box=t.querySelector('div');box.innerHTML='<p class="note">불러오는 중…</p>';
+  try{const L=await Promise.all((u.files||[]).map((f,i)=>FB.sim.file(t.dataset.smf,i,f)));box.innerHTML=L.map((b,i)=>{const h=URL.createObjectURL(b);return u.files[i].type==='application/pdf'?`<p><a href="${h}" target="_blank" rel="noopener">${esc(u.files[i].name||'PDF')} 열기</a></p>`:`<img src="${h}" alt="올린 사진 ${i+1}" style="max-width:100%;border-radius:10px;margin-top:8px">`}).join('')}catch(x){box.innerHTML='<p class="note">자료를 불러오지 못했어요.</p>'}},true);
+document.addEventListener('submit',async e=>{if(e.target.id!=='smF')return;e.preventDefault();e.stopPropagation();const fm=e.target,b=fm.querySelector('.btn');if(b.disabled)return;b.disabled=true;
+  try{await smSend(fm);closeSheet();toast('올렸어요. 문제를 읽고 유사 문항을 찾을게요')}catch(x){b.disabled=false;const u=$('#smU');if(u)u.textContent=x.code==='permission-denied'?'아직 올릴 수 없어요. 선생님께 알려 주세요':x.message||String(x)}},true);
 /* ---------- notice (알림장) ---------- */
 const APPURL=location.origin+location.pathname;
 let nSel={},nOpen={},nOut=null,nbStu='';
@@ -1263,6 +1334,7 @@ function vSHome(){
   <div class="sec"><h2><span class="n">1</span>시간표</h2><div class="sched">${sched.map(c=>`<div><b>${esc(c.name)}</b><span>${c.list.map(z=>z.day+' '+hm(z.start)+'–'+hm(z.end)).join(' / ')||'미정'}</span></div>`).join('')||'<p class="note">시간표가 아직 없어요.</p>'}</div></div>
   <div class="sec"><h2><span class="n">2</span>${hwT.length&&!hwOpen.length?'오늘의 과제':'최근 과제'}</h2>${hwShow.length?`<div class="list">${hwShow.map(h=>hwRow(h,s,!parent())).join('')}</div>`:'<p class="note">오늘 과제가 아직 없어요. 수업이 끝나면 선생님이 올려요.</p>'}${x.hws.filter(h=>!hwShow.includes(h)).length?`<details style="margin-top:10px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">지난 과제 모두 보기 (${x.hws.filter(h=>!hwShow.includes(h)).length})</summary><div class="list">${x.hws.filter(h=>!hwShow.includes(h)).map(h=>hwRow(h,s,!parent())).join('')}</div></details>`:''}</div>
   <div class="sec"><h2><span class="n">3</span>테스트 결과</h2>${testCards(s,x,1)}</div>
+  ${parent()?'':smHome(s)}
   </div>`;
 }
 // class completion: students who did not submit count as 0%
@@ -1868,7 +1940,7 @@ async function parseHwpx(buf,mode,chk){
     const ans=ansLine(a.en.map(e=>txtQ(e,1)).join('\n'))||rd(1),cnt=(L,nm)=>L.reduce((c,e)=>c+[...e.getElementsByTagName('*')].filter(x=>ln(x)===nm).length,0),bp=paras.slice(from,to+1).map(p=>p.el);
     // size of the problem and of its solution (in the endnote): used to estimate difficulty
     const m={b:body.length,n:note.length,e:cnt(bp,'equation'),g:cnt(bp,'pic')};
-    return{...(chk?{old:rd(0),old1:rd(1)}:{}),ans,unit:'',type:typeAt(a.k),diff:'',m,pts:1,pv:body.slice(0,60),note:note.slice(0,140),seg:[paras[from].si,paras[from].pi,paras[to].si,paras[to].pi]};
+    return{...(chk==='full'?{body}:chk?{old:rd(0),old1:rd(1)}:{}),ans,unit:'',type:typeAt(a.k),diff:'',m,pts:1,pv:body.slice(0,60),note:note.slice(0,140),seg:[paras[from].si,paras[from].pi,paras[to].si,paras[to].pi]};
   });
   return{probs,secs:secs.length};
 }
@@ -2927,7 +2999,7 @@ const timer=setTimeout(()=>{if(mode!=='ready')$('#view').innerHTML='<div class="
     if(role==='teacher'&&!canEdit)role=null;lgRole=canEdit?'teacher':'student';tab=role==='teacher'?'home':'shome';
     let first=true;if(canEdit)subT();
     COLS.forEach(k=>db.collection(k).onSnapshot(snap=>{
-      const o={};snap.docs.forEach(d=>o[d.id]=k==='hwsub'?firstFill(d.data()):d.data());if(k==='students'){RAW.students=o;mergePriv()}else if(k==='books'){RAW.books=o;mergeTb()}else S[k]=o;live[k]=true;if(k==='tests'||k==='hw'||k==='books')kwSoon();
+      const o={};snap.docs.forEach(d=>o[d.id]=k==='hwsub'?firstFill(d.data()):d.data());if(k==='students'){RAW.students=o;mergePriv()}else if(k==='books'){RAW.books=o;mergeTb()}else S[k]=o;live[k]=true;if(k==='tests'||k==='hw'||k==='books')kwSoon();if(k==='simup')smSoon();
       if(COLS.every(c=>live[c])){if(mode!=='ready'){mode='ready';clearTimeout(timer)}
         if(first){first=false;full();setTimeout(cleanExamples,500)}else if(k==='students'||k==='classes'){drawChrome();drawTools();render()}else render()}
     },err=>{clearTimeout(timer);$('#view').innerHTML='<div class="empty">데이터를 불러오지 못했어요.</div>'}));
