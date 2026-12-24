@@ -2,7 +2,7 @@
 //   qbx/index        {units:[{id,gs,no,unit,n,sh,types:[{no,name,n,g}]}]}
 //   A unit can come in several parts (da01, da01b): same gs and unit name, own ids; group is a number, or the full group of another part ('da01-3-12').
 //   qbx/{unit}_{i}   {j: JSON rows [n, typeNo, group, level 0-2, flags 1 est|2 warn|4 pic|8 vector, answer, preview, pack, source?]}
-//                    source: [year, school, term, exam, number in that exam ('' if unknown)] of a school exam problem; rows give src (text) and from (parts)
+//                    source: [year, school, term, exam, number in that exam ('' if unknown), points?] of an exam problem; rows give src (text) and from (parts)
 //   qbx/alias_{xx}   {j: JSON [[gs, unit, type, [bank types], same type or '']]}: names used by the books that were in the app before
 //   qbp/{unit}_{k}   {n: parts, d: bytes}, further parts in qbp/{unit}_{k}.{i}; a zip with p.json (problems) and i/* (pictures)
 //   qbp/{unit}_base  the same, an HWPX without problems: its styles and page setup are used for export
@@ -17,8 +17,8 @@ const srcText = a => a ? [a[0], a[1], a[2], a[3], a[4] && a[4] + '번'].filter(B
 // head line of a problem: source on the left, difficulty on the right (empty without both)
 const htm = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const headed = (r, q) => {
-  let pts = ''; const s = r.src && htm('[' + r.src + ']'), st = window.QBX.stars(r.diff);
-  if (s) { const e = s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); q = q.replace(new RegExp('<p>\\s*' + e + '\\s*(\\[[\\d.]+점\\])?\\s*</p>'), (_, p) => { pts = p ? ' ' + p : ''; return '' }).replace(new RegExp('^(<p>\\s*)' + e + '\\s*'), '$1') }
+  let pts = r.pts ? ` [${htm(r.pts)}점]` : ''; const s = r.src && htm('[' + r.src + ']'), st = window.QBX.stars(r.diff);
+  if (s) { const e = s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); q = q.replace(new RegExp('<p>\\s*' + e + '\\s*(\\[[\\d.]+점\\])?\\s*</p>'), (_, p) => { pts = p ? ' ' + p : pts; return '' }).replace(new RegExp('^(<p>\\s*)' + e + '\\s*'), '$1') }
   return s || st ? `<div class="qh"><span>${s ? s + pts : ''}</span>${st ? `<span class="qst" role="img" aria-label="난이도 ${htm(r.diff)}">${st}</span>` : ''}</div>` + q : q;
 };
 const bare = t => String(t || '').replace(/^\s*(\d+\s*[.)_-]|\d+\s*단원|#\d+\s*\|?)\s*/, '').replace(/[\s·,()\[\]~\-_/:]/g, '').toLowerCase();
@@ -39,7 +39,7 @@ export function initQB({ fs, probe }) {
     if (!rowsC.has(uid)) rowsC.set(uid, (async () => {
       const u = await unitOf(uid), T = new Map(u.types.map(t => [t.no, t.name]));
       const L = await Promise.all([...Array(u.sh)].map((_, i) => get('qbx', uid + '_' + i)));
-      return L.flatMap(s => { if (!s) throw new Error('문제은행 목록이 덜 저장됐어요. 자료를 다시 넣어 주세요'); return JSON.parse(s.j) }).map(([n, t, g, lv, f, ans, pv, pk, sc]) => ({ id: uid + '-' + n, uid, n, gs: u.gs, unit: u.unit, tno: t, type: T.get(t) || '', diff: DIFF[lv], est: f & 1 ? 1 : 0, warn: f & 2 ? 1 : 0, pic: f & 4 ? 1 : 0, vec: f & 8 ? 1 : 0, grp: typeof g === 'string' ? g : uid + '-' + t + '-' + g, ans, pv, pk, src: srcText(sc), from: sc ? { year: sc[0], school: sc[1], term: sc[2], exam: sc[3], no: sc[4] || '' } : null }))
+      return L.flatMap(s => { if (!s) throw new Error('문제은행 목록이 덜 저장됐어요. 자료를 다시 넣어 주세요'); return JSON.parse(s.j) }).map(([n, t, g, lv, f, ans, pv, pk, sc]) => ({ id: uid + '-' + n, uid, n, gs: u.gs, unit: u.unit, tno: t, type: T.get(t) || '', diff: DIFF[lv], est: f & 1 ? 1 : 0, warn: f & 2 ? 1 : 0, pic: f & 4 ? 1 : 0, vec: f & 8 ? 1 : 0, grp: typeof g === 'string' ? g : uid + '-' + t + '-' + g, ans, pv, pk, src: srcText(sc), pts: sc?.[5] || '', from: sc ? { year: sc[0], school: sc[1], term: sc[2], exam: sc[3], no: sc[4] || '' } : null }))
     })().catch(e => { rowsC.delete(uid); throw e }));
     return rowsC.get(uid);
   }
@@ -116,7 +116,7 @@ export function initQB({ fs, probe }) {
     for (const [uid, X] of by) {
       const base = await bytesOf(uid + '_base');
       X.forEach((x, i) => order.set(x.r.id, uid + ':' + (i + 1)));
-      list.push({ keep: new Set(X.map((_, i) => i + 1)), bk: { __id: uid, name: X[0].r.unit, probs: X.map(x => ({ from: x.r.src, diff: x.r.diff })), __B: async Z => {
+      list.push({ keep: new Set(X.map((_, i) => i + 1)), bk: { __id: uid, name: X[0].r.unit, probs: X.map(x => ({ from: x.r.src, pts: x.r.pts, diff: x.r.diff })), __B: async Z => {
         const zip = await Z.loadAsync(base), f = 'Contents/section0.xml', xml = await zip.file(f).async('string'), end = xml.lastIndexOf('</hs:sec>');
         const d = new DOMParser().parseFromString(xml.slice(0, end) + X.map(x => x.p.x).join('') + '</hs:sec>', 'application/xml');
         if (d.getElementsByTagName('parsererror').length) throw new Error('문항을 읽지 못했어요: ' + X[0].r.unit);

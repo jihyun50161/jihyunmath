@@ -1979,13 +1979,13 @@ const stars=d=>{const n={최하:1,하:1,중하:2,중:2,중상:3,상:3,최상:4}[
 async function bookFrom(list){const Q=list.flatMap(({bk,keep})=>bk.asset?(bk.probs||[]).filter((p,i)=>keep.has(i+1)&&p.qid):[]);if(!Q.length||!window.QB||!teacher())return new Map();
   // one 단원 at a time: a 단원 that is not in the bank must not take the 출처 from the others
   const by=byKey([...new Set(Q.map(p=>p.qid))],q=>q.split('-')[0]),m=new Map();
-  await Promise.all([...by.values()].map(ids=>QB.byIds(ids).then(R=>R.forEach(r=>m.set(r.id,r.src)),()=>{})));return m}
+  await Promise.all([...by.values()].map(ids=>QB.byIds(ids).then(R=>R.forEach(r=>m.set(r.id,r)),()=>{})));return m}
 // first line of a problem: number, [source] [points], stars at the right edge. The number (endnote) moves here and the source line inside the problem is taken off
 function headLine(L,h,doc,NS,ids){const st=stars(h.diff),src=h.from?'['+h.from+']':'';if(!st&&!src||!ids)return;
   // textbook problems can start with empty lines; when the number is not at the start of the text it stays where it is
   const none=q=>!q.textContent.trim()&&!['pic','tbl','rect','container','equation'].some(n=>allEl(q,n).length),k0=Math.max(0,L.findIndex(q=>!none(q))),p=L[k0],px=p.prefix?p.prefix+':':'',el=n=>doc.createElementNS(NS,px+n),ct0=allEl(p,'endNote')[0]?.parentNode,ct=ct0&&ln(ct0)==='ctrl'&&ct0.parentNode.parentNode===p?ct0:null,r0=ct?ct.parentNode:[...p.children].find(r=>ln(r)==='run');if(!r0)return;
-  const own=t=>[...t.getElementsByTagName('*')].filter(e=>{if(ln(e)!=='t')return false;for(let a=e.parentNode;a&&a!==t;a=a.parentNode)if(ln(a)==='endNote')return false;return true});let pts='';
-  if(src){const i=L.findIndex((q,k)=>{const m=k>k0&&!allEl(q,'equation').length&&!allEl(q,'pic').length&&own(q).map(e=>e.textContent).join('').trim();return m&&m.startsWith(src)&&/^(\[[\d.]+점\])?$/.test(m.slice(src.length).trim())&&(pts=m.slice(src.length).trim(),true)});
+  const own=t=>[...t.getElementsByTagName('*')].filter(e=>{if(ln(e)!=='t')return false;for(let a=e.parentNode;a&&a!==t;a=a.parentNode)if(ln(a)==='endNote')return false;return true});let pts=h.pts?`[${h.pts}점]`:'';
+  if(src){const i=L.findIndex((q,k)=>{const m=k>k0&&!allEl(q,'equation').length&&!allEl(q,'pic').length&&own(q).map(e=>e.textContent).join('').trim();return m&&m.startsWith(src)&&/^(\[[\d.]+점\])?$/.test(m.slice(src.length).trim())&&(pts=m.slice(src.length).trim()||pts,true)});
     if(i>0){L[i].remove();L.splice(i,1)}else{const t=own(p)[0];if(t&&t.firstChild?.nodeType===3&&t.firstChild.data.trimStart().startsWith(src))t.firstChild.data=t.firstChild.data.trimStart().slice(src.length)}}
   const q=el('p');[...p.attributes].forEach(a=>q.setAttribute(a.name,a.value));q.setAttribute('id','0');q.setAttribute('paraPrIDRef',ids.para(p.getAttribute('paraPrIDRef')));
   const run=c=>{const r=el('run');r.setAttribute('charPrIDRef',c);q.appendChild(r);return r},cp=r0.getAttribute('charPrIDRef');if(ct)run(cp).appendChild(ct);const g=run(ids.gray(cp)),t=el('t');t.appendChild(doc.createTextNode(' '+src+(pts?' '+pts:'')));
@@ -2030,7 +2030,7 @@ async function mergeWrong(Z,list,order,info){ // list: [{bk,keep}] ; first is th
       [c,...c.getElementsByTagName('*')].forEach(x=>{for(const [cat,a] of Object.entries(HCAT))if(a&&x.hasAttribute(a)&&!SP(x.getAttribute(a)))x.setAttribute(a,O?map[cat](x.getAttribute(a)):'0');if(x.hasAttribute('styleIDRef'))x.setAttribute('styleIDRef','0');if(x.hasAttribute('binaryItemIDRef')&&imap[x.getAttribute('binaryItemIDRef')])x.setAttribute('binaryItemIDRef',imap[x.getAttribute('binaryItemIDRef')]);if(x.hasAttribute('pageBreak'))x.setAttribute('pageBreak','0')});
       return c});nb.key=L.key;blocks.push(nb)}
   }
-  const heads=new Map(),bf=await bookFrom(list);list.forEach(({bk,keep})=>(bk.probs||[]).forEach((p,i)=>{if(keep.has(i+1))heads.set((bk.__id||'')+':'+(i+1),{from:p.from||bf.get(p.qid)||'',diff:p.diff||''})}));
+  const heads=new Map(),bf=await bookFrom(list);list.forEach(({bk,keep})=>(bk.probs||[]).forEach((p,i)=>{if(keep.has(i+1))heads.set((bk.__id||'')+':'+(i+1),{from:p.from||bf.get(p.qid)?.src||'',pts:(p.from!=null?p.pts:'')||bf.get(p.qid)?.pts||'',diff:p.diff||''})}));
   // problems in random order (the endnote numbers follow the new order)
   const ord=(order?blocks.sort((a,b)=>order.indexOf(a.key)-order.indexOf(b.key)):shuffle(blocks)).filter(L=>L.length);
   // one section only: drop the other section files of the base
