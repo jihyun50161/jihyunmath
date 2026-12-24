@@ -2238,7 +2238,7 @@ const bkLoad=()=>BK.wait||(BK.wait=(window.QB?QB.index():Promise.resolve({units:
 const bkPv=q=>{const t=String(q.pv||'').trim(),h='['+q.src+']';return q.src&&t.startsWith(h)?t.slice(h.length).trim():t};
 const bkRowX=q0=>{const q={...q0,pv:bkPv(q0)},uk=uKey(q.unit),k='q:'+q.id;return{k,qid:q.id,bid:'',no:q.n,gs:q.gs,uk,ans:q.ans||'',unit:q.unit,type:q.type,diff:q.diff,est:q.est,from:q.src||'',pv:q.pv||'',tid:tgId(q.gs,uk,q.type),sig:probSig(q,k),ok:!!q.ans&&!q.warn}};
 // rows of one 단원, kept until the 유형 groups change
-const bkX=u=>{const c=BK.x?.get(u.id),g=S.config.types;if(c&&c.g===g)return c.L;const L=BK.rows.get(u.id).map(bkRowX);(BK.x=BK.x||new Map()).set(u.id,{g,L});return L};
+const bkX=u=>{const c=BK.x?.get(u.id),g=S.config.types;if(c&&c.g===g)return c.L;const L=BK.rows.get(u.id).filter(q=>!q.dup).map(bkRowX);(BK.x=BK.x||new Map()).set(u.id,{g,L});return L};
 async function bkRows(us){const L=us.filter(u=>!BK.rows.has(u.id));for(let i=0;i<L.length;i+=4)await Promise.all(L.slice(i,i+4).map(async u=>{const L=await QB.rows(u.id);L.forEach(q=>q.src&&BK.src.set(q.id,q.src));BK.rows.set(u.id,L)}))}
 const useBk=r=>r.from!=='book'&&!!BK.units?.length,useBook=r=>r.from!=='bank'||!BK.units?.length;
 // problems to choose from; a 단원 of the bank that is not read yet stands in as one entry per 유형 (stub, w = how many)
