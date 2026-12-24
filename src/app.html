@@ -728,7 +728,7 @@ function kwHtml(s,F){const log=itemLog(s).filter(x=>pbIn(F,x.date)),R=KW.slice(1
   const say=E.length<2?'':hi.p===lo.p?`<p style="margin:0 0 8px">문항 성질에 따른 차이가 없어요.</p>`:`<p style="margin:0 0 8px;word-break:keep-all">가장 강한 부분은 <b>${nm(hi.p)}</b>(${hi.p}%), 보완할 부분은 <b>${nm(lo.p)}</b>(${lo.p}%)이에요.</p>`;
   return `<div class="cols" style="align-items:center"><svg viewBox="0 0 340 270" role="img" aria-label="문항 성질별 정답률: ${R.map(o=>o.k+' '+(o.n?o.p+'%':'기록 없음')).join(', ')}" style="width:100%;max-width:400px;margin:0 auto;display:block">${[25,50,75,100].map(ring).join('')}${R.map((_,i)=>`<path d="M${cx},${cy}L${xy(i,100)}" stroke="var(--line)"/>`).join('')}${line}${dots}${lab}</svg>
    <div>${say}<table><thead><tr><th>문항 성질</th><th>정답률</th><th>정답/문항</th></tr></thead><tbody>${R.map(o=>`<tr><td>${o.k}</td><td>${o.n?`<b>${o.p}%</b>`:'<span class="note">기록 없음</span>'}${o.n&&o.n<KWMIN?' <span class="note">문항 적음</span>':''}</td><td>${o.n?o.ok+'/'+o.n:'–'}</td></tr>`).join('')}</tbody></table></div></div>
-   <p class="note" style="margin:8px 0 0">바깥쪽일수록 정답률이 높아요. 처음 낸 답 기준이고, 문항의 성질은 추정한 값이에요.${n<log.length?` 푼 ${log.length}문항 중 키워드가 있는 ${n}문항으로 계산했어요.`:''}${nr?` ${nr===n?'모두':n+'문항 중 '+nr+'문항은'} 문제은행에 같은 문제가 없어서 비슷한 문제를 보고 성질을 정했어요.`:''}${R.some(o=>o.n&&o.n<KWMIN)?` ${KWMIN}문항보다 적게 푼 성질은 빈 점으로 표시했으니 참고만 해 주세요.`:''}</p>`}
+   <p class="note" style="margin:8px 0 0">바깥쪽일수록 정답률이 높아요. 처음 낸 답 기준이고, 문항의 성질은 추정한 값이에요.${n<log.length?` 푼 ${log.length}문항 중 키워드가 있는 ${n}문항으로 계산했어요.`:''}${nr?` ${nr===n?'모두':n+'문항 중 '+nr+'문항은'} 문제은행에 같은 문제가 없어서 문제 글을 보고 추정했어요.`:''}${R.some(o=>o.n&&o.n<KWMIN)?` ${KWMIN}문항보다 적게 푼 성질은 빈 점으로 표시했으니 참고만 해 주세요.`:''}</p>`}
 function rpClass(cid){const F=PB.rp.F,ss=studs().filter(s=>inC(s,cid));if(!ss.length)return '<div class="empty">이 반에 배정된 학생이 없어요.</div>';
   const R=ss.map(s=>{const T=rpTests(s,F),H=rpHws(s,F),A=rpAtt(s,F),hr=H.map(h=>hwResZ(h,s.id));return{s,n:A.length,att:A.length?Math.round(A.filter(a=>a.status!=='결석').length/A.length*100):null,late:A.filter(a=>a.status==='지각').length,abs:A.filter(a=>a.status==='결석').length,hn:H.length,miss:hr.filter(r=>!r||r.miss).length,done:avg(hr.map(r=>r?+r.done||0:0)),rate:avg(hr.filter(r=>r&&r.auto).map(r=>r.rate)),rv:kAvg(T,'복습테스트'),wk:kAvg(T,'주간테스트')}});
   const col=(v,lo)=>v==null?'':v<lo?'color:var(--acc);font-weight:700':'';
@@ -1828,7 +1828,8 @@ function ansFrom(note){note=String(note||'');let ans='';const m=note.match(/(?:�
 const badAns=a=>/^[\]\[【】)(>:：.]*$/.test(String(a??'').trim())&&String(a??'').trim()!=='';
 // the head line of exported papers (headLine): not part of the problem when such a file is uploaded again
 const HEADRE=/^(\[[^\]]*\]\s*(\[[\d.]+점\]\s*)?)?(?=[★☆]{4})★+☆*\s*/;
-async function parseHwpx(buf,mode,chk){
+// full: the whole text of each problem (q), of its solution (s) and its number of pictures (pics) as well; never saved
+async function parseHwpx(buf,mode,chk,full){
   const head=new Uint8Array(buf.slice(0,4));
   if(head[0]===0xD0&&head[1]===0xCF)throw new Error('예전 .hwp 형식이에요. 한글에서 "다른 이름으로 저장 → HWPX"로 저장해서 올려 주세요');
   if(!(head[0]===0x50&&head[1]===0x4B))throw new Error('HWPX 파일이 아니에요');
@@ -1868,7 +1869,8 @@ async function parseHwpx(buf,mode,chk){
     const ans=ansLine(a.en.map(e=>txtQ(e,1)).join('\n'))||rd(1),cnt=(L,nm)=>L.reduce((c,e)=>c+[...e.getElementsByTagName('*')].filter(x=>ln(x)===nm).length,0),bp=paras.slice(from,to+1).map(p=>p.el);
     // size of the problem and of its solution (in the endnote): used to estimate difficulty
     const m={b:body.length,n:note.length,e:cnt(bp,'equation'),g:cnt(bp,'pic')};
-    return{...(chk?{old:rd(0),old1:rd(1)}:{}),ans,unit:'',type:typeAt(a.k),diff:'',m,pts:1,pv:body.slice(0,60),note:note.slice(0,140),seg:[paras[from].si,paras[from].pi,paras[to].si,paras[to].pi]};
+    const own=e=>{for(let x=e.parentNode;x;x=x.parentNode)if(ln(x)==='endNote')return false;return true};
+    return{...(full?{q:body,s:note,pics:bp.reduce((c,e)=>c+[...e.getElementsByTagName('*')].filter(x=>ln(x)==='pic'&&own(x)).length,0)}:{}),...(chk?{old:rd(0),old1:rd(1)}:{}),ans,unit:'',type:typeAt(a.k),diff:'',m,pts:1,pv:body.slice(0,60),note:note.slice(0,140),seg:[paras[from].si,paras[from].pi,paras[to].si,paras[to].pi]};
   });
   return{probs,secs:secs.length};
 }
@@ -2018,28 +2020,34 @@ const dfSync=()=>dfRun||(dfRun=(async()=>{if(!window.QB||!teacher()||!db)return 
 async function dfCheck(n=0){if(!window.QB||!teacher())return;if(mode!=='ready'||!RAW.tbooks||!stIn){if(n<30)setTimeout(()=>dfCheck(n+1),2000);return}try{const{units,at}=await QB.index();if(units.length&&(!S.config.bankdiff||S.config.bankdiff.at!==(at||'')))await dfSync()}catch(e){}}
 // 리포트 counts by keyword, and students and parents cannot read the bank: config/kw keeps the keywords of the textbooks, tests and homework.
 //   {v, sig, at, b:{textbook id: one sign per problem}, t:{test or homework id: one sign per item that is in no textbook}, q:{bank unit: {number: keyword}}, h:{source: hash}}
-//   sign: 1-5 the keyword of the same problem in the bank, a-e the same five taken from similar bank problems, 0 unknown. h and at tell which sources changed
-const KWV=2,kwSg=(k,same)=>k?same?String(k):'abcde'[k-1]:'0';
+//   sign: 1-5 the keyword of the same problem in the bank, a-e the same five estimated for a problem that is not in the bank (kw.js), 0 unknown. h and at tell which sources changed
+const KWV=3,kwSg=(k,same)=>k?same?String(k):'abcde'[k-1]:'0';
 const kwAt=it=>{const K=S.config.kw;if(!K)return '0';const q=it.qid||'',u=q.split('-')[0],n=q.slice(u.length+1),i=String(it.kx||'').lastIndexOf(':');
   return [q&&K.q?.[u]?.[n]&&String(K.q[u][n]),it.bid&&K.b?.[it.bid]?.[(+it.no||0)-1],i>0&&K.t?.[it.kx.slice(0,i)]?.[+it.kx.slice(i+1)]].find(c=>c&&c!=='0')||'0'};
 const kwOf=it=>{const c=kwAt(it);return +c||'abcde'.indexOf(c)+1},kwNear=it=>/[a-e]/.test(kwAt(it));
 const kwHash=t=>{let h=5381;for(let i=0;i<t.length;i++)h=(h*33^t.charCodeAt(i))>>>0;return h.toString(36)+t.length.toString(36)};
 let kwRun=null,kwT=0;
-const kwSync=()=>kwRun||(kwRun=(async()=>{if(!window.QB||!teacher()||!db||mode!=='ready'||!RAW.tbooks)return;const{units,at=''}=await QB.index(),old=S.config.kw;if(!units.length||old&&(old.at||'')>at)return;
+// whole texts of the problems of an uploaded book, read from its file: {problem index: {q, sol, pic}}. A picture that nearly every problem has is a number badge
+const kwBad=new Set();
+async function kwText(id){const b=S.books[id];if(!b?.asset)return null;const u=await FB.bytes(b.asset),{probs:P}=await parseHwpx(u.buffer.slice(u.byteOffset,u.byteOffset+u.byteLength),b.mode||'start',0,1),base=P.map(p=>p.pics).sort((x,y)=>x-y)[Math.floor(P.length/10)]||0,
+  one=p=>({q:p.q,sol:p.s,pic:p.pics>base?1:0}),by=new Map(P.map(p=>[p.pv,p]));return b.probs.map((p,i)=>{const x=p.pv&&by.get(p.pv)||(P.length===b.probs.length&&(!p.pv||pvKey(P[i].pv)===pvKey(p.pv))?P[i]:null);return x&&x.q?one(x):null})}
+const kwSync=()=>kwRun||(kwRun=(async()=>{if(!window.QB||!teacher()||!db||mode!=='ready'||!RAW.tbooks)return;const{units,at=''}=await QB.index(),old=S.config.kw;if(!units.length||old&&(old.at||'')>at)return;const T=await QB.kwTable(),tv=kwHash(T.j);
   const Q=new Set(),src=[],pick=x=>[x.qid||'',x.pv||'',x.type||'',x.unit||'',x.diff||'',x.ans||''],add=(c,id,gs,L)=>{if(L.some(Boolean))src.push({c,id,gs,L,h:kwHash(JSON.stringify([gs,L]))})};
   Object.entries(S.books).forEach(([id,b])=>add('b',id,b.gs||'',(b.probs||[]).map(pick)));
   ['tests','hw'].forEach(c=>Object.entries(S[c]).forEach(([id,o])=>{(o.items||[]).forEach(x=>x.qid&&Q.add(x.qid));add('t',id,o.gs||S.books[o.bid]?.gs||'',(o.items||[]).map(x=>x.bid&&S.books[x.bid]?.probs?.[(+x.no||0)-1]?0:pick(x)))}));
-  const sig=kwHash(JSON.stringify([KWV,at,src.map(x=>[x.c,x.id,x.h]).sort(),[...Q].sort()]));if(old?.sig===sig)return;
-  const keep=old?.v===KWV&&(old.at||'')===at,todo=src.filter(x=>!(keep&&old.h?.[x.c+x.id]===x.h)),have=new Set(units.map(u=>u.id)),D=new Map(),q={},out={b:{},t:{}},h={};
+  const sig=kwHash(JSON.stringify([KWV,T.j,at,src.map(x=>[x.c,x.id,x.h]).sort(),[...Q].sort()]));if(old?.sig===sig)return;
+  const keep=old?.v===KWV&&old.tv===tv&&(old.at||'')===at,todo=src.filter(x=>!(keep&&old.h?.[x.c+x.id]===x.h)),have=new Set(units.map(u=>u.id)),D=new Map(),q={},out={b:{},t:{}},h={};
   const need=[...new Set([...[...Q].filter(x=>{const[u,n]=x.split('-');if(!(keep&&old.q?.[u]?.[n]))return true;D.set(x,old.q[u][n])}),...todo.flatMap(x=>x.L.map(p=>p&&p[0]))].filter(Boolean).map(x=>x.split('-')[0]))].filter(u=>have.has(u));
   for(let i=0;i<need.length;i+=4)await Promise.all(need.slice(i,i+4).map(async u=>(await QB.rows(u)).forEach(x=>KW[x.kw]&&D.set(x.id,x.kw))));
-  let t0=performance.now();
+  // without keywords in the bank there is nothing to compare with yet, and the files are not read
+  let t0=performance.now(),miss=0;const any=async x=>(await QB.kwIn(x.gs,x.L.find(Boolean)?.[3]||'')).size;
   for(const x of src){h[x.c+x.id]=x.h;if(!todo.includes(x)){if(old[x.c]?.[x.id])out[x.c][x.id]=old[x.c][x.id];continue}
-    let g='';for(const p of x.L){if(!p){g+='0';continue}const[qid,pv,type,unit,diff,ans]=p;if(D.has(qid)){g+=D.get(qid);continue}if(!pv&&!type){g+='0';continue}
-      const f=(await QB.kwIn(x.gs,unit))({pv,type,diff,ans});g+=kwSg(f.kw,f.same);if(performance.now()-t0>30){await new Promise(r=>setTimeout(r));t0=performance.now()}}
+    let tx=null;if(x.c==='b'&&x.L.some(p=>!D.has(p[0]))&&await any(x)){if(kwBad.has(x.id))miss=1;else try{tx=await kwText(x.id)}catch(e){kwBad.add(x.id);miss=1}if(kwBad.has(x.id))delete h[x.c+x.id]}
+    let g='',i=-1;for(const p of x.L){i++;if(!p){g+='0';continue}const[qid,pv,type,unit,diff,ans]=p;if(D.has(qid)){g+=D.get(qid);continue}if(!pv&&!type){g+='0';continue}
+      const F=await QB.kwIn(x.gs,unit),sm=F.same({pv,ans});g+=sm?kwSg(sm,1):kwSg(tx?.[i]&&F.size?T.rule({...tx[i],type,diff}):F.near({pv,type,diff}),0);if(performance.now()-t0>30){await new Promise(r=>setTimeout(r));t0=performance.now()}}
     if(/[^0]/.test(g))out[x.c][x.id]=g}
   Q.forEach(x=>{if(D.has(x)){const[u,n]=x.split('-');(q[u]=q[u]||{})[n]=D.get(x)}});
-  await db.doc('config/kw').set({v:KWV,sig,at,...out,q,h})})().catch(()=>{}).finally(()=>{kwRun=null;window.QB?.kwFree()}));
+  await db.doc('config/kw').set({v:KWV,sig:miss?'':sig,tv,at,...out,q,h})})().catch(()=>{}).finally(()=>{kwRun=null;window.QB?.kwFree()}));
 const kwSoon=()=>{if(!teacher())return;clearTimeout(kwT);kwT=setTimeout(()=>kwRun||mode!=='ready'||!RAW.tbooks?kwSoon():kwSync(),3000)};
 // review tests copy textbook problems as they are: find each problem in the textbooks by its text and take its 단원·유형·난이도
 const pvKey=t=>String(t||'').replace(/\s+/g,'').replace(/^[\d.)\]번]+/,'');

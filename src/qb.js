@@ -5,11 +5,13 @@
 //                    source: [year, school, term, exam, number in that exam ('' if unknown), points?, '유사문항'?] of an exam problem (year '26년' or '26학년도', school '9월 고1 학력평가' for national exams); rows give src (text) and from (parts)
 //                    factors: [approach, length of the solution, calculation, reasoning], 1 low - 3 high, 0 unknown; keyword: 1 개념확인, 2 계산력, 3 이해력, 4 추론력, 5 문제해결력, 0 unknown; both estimates
 //   qbx/alias_{xx}   {j: JSON [[gs, unit, type, [bank types], same type or '']]}: names used by the books that were in the app before
+//   qbx/kwrule       {j: JSON weight table of kw.js}, optional
 //   qbp/{unit}_{k}   {n: parts, d: bytes}, further parts in qbp/{unit}_{k}.{i}; a zip with p.json (problems) and i/* (pictures)
 //   qbp/{unit}_base  the same, an HWPX without problems: its styles and page setup are used for export
 import { doc, getDoc, setDoc, writeBatch, Bytes } from 'firebase/firestore';
 import JSZip from 'jszip';
-import { kwFinder } from './kw.js';
+import { kwFinder, kwRule } from './kw.js';
+import KWT from './kwtable.json';
 
 const DIFF = ['하', '중', '상', '최상'], KATEX = 'https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/';
 const SRI = { js: 'sha384-a1WQdjRj162i159OYq041X6I4K8NenkrI09LlPmiHg0YOb7CR+wJOraXwK9abpnE', css: 'sha384-WwGtaC6ywCHxA5cstpj/3+xIZvTez8dq2IcBQaXRkenHZ7FVVq1ZROtURwfbtTlG' };
@@ -110,6 +112,9 @@ export function initQB({ fs, probe }) {
     else if (us.length && us.every(u => bare(u.unit) === bare(us[0].unit) && u.gs === us[0].gs)) out = mix((await rowsAll(us[0].id)).filter(ok)).map(r => ({ ...r, by: 'unit' }));
     return out.slice(0, n);
   }
+  // the weight table for keywords: the one in the bank when a bank file brought it, else the one of this version of the app; j tells one table from another
+  let rul = null;
+  const kwTable = () => rul || (rul = get('qbx', 'kwrule').then(d => { const j = d?.j || JSON.stringify(KWT); return { j, rule: kwRule(JSON.parse(j)) } }).catch(e => { rul = null; throw e }));
   // finds the keyword of a problem outside the bank among the bank problems of its subject (kw.js); without a subject the unit name tells it, else every subject is searched
   async function kwIn(gs, unit) {
     const U = (await index()).units, g = String(gs || '').replace('고2 미적분2', '고3 미적분2'), un = bare(unit);
@@ -163,9 +168,9 @@ export function initQB({ fs, probe }) {
       }
       if (w) await b.commit(); i = k; try { localStorage.setItem(key, i) } catch (e) { } say(i, h.docs.length, h.name);
     }
-    if (h.units?.length) { idx = null; const cur = await index(), ids = new Set(h.units.map(u => u.id)); const units = [...cur.units.filter(u => !ids.has(u.id)), ...h.units].sort((a, b) => a.gs.localeCompare(b.gs, 'ko') || a.no - b.no); await setDoc(doc(fs, 'qbx', 'index'), { v: 1, units, at: new Date().toISOString() }); idx = null; ali = null; rowsC.clear(); kwC.clear(); packC.clear() }
+    if (h.units?.length) { idx = null; const cur = await index(), ids = new Set(h.units.map(u => u.id)); const units = [...cur.units.filter(u => !ids.has(u.id)), ...h.units].sort((a, b) => a.gs.localeCompare(b.gs, 'ko') || a.no - b.no); await setDoc(doc(fs, 'qbx', 'index'), { v: 1, units, at: new Date().toISOString() }); idx = null; ali = null; rowsC.clear(); kwC.clear(); rul = null; packC.clear() }
     try { localStorage.removeItem(key) } catch (e) { }
     return h;
   }
-  return { index, rows, kwIn, kwFree: () => kwC.clear(), byIds, problems, render, similar, hwpx, importFile };
+  return { index, rows, kwIn, kwTable, kwFree: () => kwC.clear(), byIds, problems, render, similar, hwpx, importFile };
 }
