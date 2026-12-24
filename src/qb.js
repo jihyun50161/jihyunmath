@@ -12,8 +12,15 @@ import JSZip from 'jszip';
 const DIFF = ['하', '중', '상'], KATEX = 'https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/';
 const SRI = { js: 'sha384-a1WQdjRj162i159OYq041X6I4K8NenkrI09LlPmiHg0YOb7CR+wJOraXwK9abpnE', css: 'sha384-WwGtaC6ywCHxA5cstpj/3+xIZvTez8dq2IcBQaXRkenHZ7FVVq1ZROtURwfbtTlG' };
 const flat = t => String(t || '').replace(/\s+/g, '').replace(/^[\d.)\]번]+/, '');
-// the same text stands at the start of the problem itself, on screen and in the exported file (put there by the data tool)
+// school exam problems also carry this text in the problem itself (put there by the data tool); it is taken off where the head line shows it
 const srcText = a => a ? [a[0], a[1], a[2], a[3], a[4] && a[4] + '번'].filter(Boolean).join(' ') : '';
+// head line of a problem: source on the left, difficulty on the right (empty without both)
+const htm = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const headed = (r, q) => {
+  let pts = ''; const s = r.src && htm('[' + r.src + ']'), st = window.QBX.stars(r.diff);
+  if (s) { const e = s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); q = q.replace(new RegExp('<p>\\s*' + e + '\\s*(\\[[\\d.]+점\\])?\\s*</p>'), (_, p) => { pts = p ? ' ' + p : ''; return '' }).replace(new RegExp('^(<p>\\s*)' + e + '\\s*'), '$1') }
+  return s || st ? `<div class="qh"><span>${s ? s + pts : ''}</span>${st ? `<span class="qst" role="img" aria-label="난이도 ${htm(r.diff)}">${st}</span>` : ''}</div>` + q : q;
+};
 const bare = t => String(t || '').replace(/^\s*(\d+\s*[.)_-]|\d+\s*단원|#\d+\s*\|?)\s*/, '').replace(/[\s·,()\[\]~\-_/:]/g, '').toLowerCase();
 const bg = t => { const m = new Map(); for (let i = 0; i < t.length - 1; i++) { const g = t.slice(i, i + 2); m.set(g, (m.get(g) || 0) + 1) } return m };
 const dice = (A, B) => { let n = 0, a = 0, b = 0; A.forEach(v => a += v); B.forEach(v => b += v); A.forEach((v, g) => { n += Math.min(v, B.get(g) || 0) }); return a + b ? 2 * n / (a + b) : 0 };
@@ -67,12 +74,12 @@ export function initQB({ fs, probe }) {
   async function img(uid, z, n) { const k = uid + '/' + n; if (!urls.has(k)) { const f = z.file('i/' + n); urls.set(k, f ? URL.createObjectURL(new Blob([await f.async('uint8array')], { type: MIME[ext(n)] || '' })) : '') } return urls.get(k) }
   // q (problem) and s (solution) are HTML; put them inside an element with class "qb" and call render(element) for the formulas
   async function problems(ids) {
-    return Promise.all((await load(ids)).map(async ({ r, p, z }) => { const m = {}; for (const n of p.im) m[n] = await img(r.uid, z, n); const f = h => h.replace(/ data-i="([^"]*)"/g, (_, n) => ` src="${m[n] || ''}" alt="그림"`); return { ...r, q: f(p.q), s: f(p.s) } }));
+    return Promise.all((await load(ids)).map(async ({ r, p, z }) => { const m = {}; for (const n of p.im) m[n] = await img(r.uid, z, n); const f = h => h.replace(/ data-i="([^"]*)"/g, (_, n) => ` src="${m[n] || ''}" alt="그림"`); return { ...r, q: headed(r, f(p.q)), s: f(p.s) } }));
   }
   let kt = null;
   const katex = () => kt || (kt = new Promise((ok, no) => {
     const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = KATEX + 'katex.min.css'; l.integrity = SRI.css; l.crossOrigin = 'anonymous'; document.head.appendChild(l);
-    const s = document.createElement('style'); s.textContent = '.qb{line-height:1.9;overflow-wrap:anywhere}.qb p{margin:0;min-height:.6em}.qb img{max-width:100%;height:auto;vertical-align:middle}.qb .tb{display:inline-block;width:2.2em}.qb table{border-collapse:collapse;max-width:100%;margin:4px 0}.qb td{padding:2px 6px;vertical-align:middle}.qb .bl{border-left:1px solid}.qb .br{border-right:1px solid}.qb .bt{border-top:1px solid}.qb .bb{border-bottom:1px solid}.qb span.bl{display:inline-block;height:1.3em;border:1px solid;vertical-align:middle;max-width:100%}.qb .bx{display:inline-block;border:1px solid;padding:0 8px;vertical-align:middle}.qb .bx .ln{display:block}.qb .cr{display:inline-block;position:relative;overflow:hidden;max-width:100%;vertical-align:middle}.qb .cr img{position:absolute;max-width:none}'; document.head.appendChild(s);
+    const s = document.createElement('style'); s.textContent = '.qb{line-height:1.9;overflow-wrap:anywhere}.qh{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:13px;line-height:1.6;margin-bottom:4px}.qst{color:#4c6b2d;white-space:nowrap;letter-spacing:1px}.qb p{margin:0;min-height:.6em}.qb img{max-width:100%;height:auto;vertical-align:middle}.qb .tb{display:inline-block;width:2.2em}.qb table{border-collapse:collapse;max-width:100%;margin:4px 0}.qb td{padding:2px 6px;vertical-align:middle}.qb .bl{border-left:1px solid}.qb .br{border-right:1px solid}.qb .bt{border-top:1px solid}.qb .bb{border-bottom:1px solid}.qb span.bl{display:inline-block;height:1.3em;border:1px solid;vertical-align:middle;max-width:100%}.qb .bx{display:inline-block;border:1px solid;padding:0 8px;vertical-align:middle}.qb .bx .ln{display:block}.qb .cr{display:inline-block;position:relative;overflow:hidden;max-width:100%;vertical-align:middle}.qb .cr img{position:absolute;max-width:none}'; document.head.appendChild(s);
     const j = document.createElement('script'); j.src = KATEX + 'katex.min.js'; j.integrity = SRI.js; j.crossOrigin = 'anonymous'; j.onload = () => ok(window.katex); j.onerror = () => { kt = null; no(new Error('수식 도구를 불러오지 못했어요')) }; document.head.appendChild(j);
   }));
   async function render(el) { const k = await katex(); el.querySelectorAll('.q:not([data-k])').forEach(e => { const t = e.textContent; e.dataset.k = 1; try { k.render('\\displaystyle ' + t, e, { throwOnError: true, strict: false }) } catch (x) { e.textContent = t } }) }
@@ -109,7 +116,7 @@ export function initQB({ fs, probe }) {
     for (const [uid, X] of by) {
       const base = await bytesOf(uid + '_base');
       X.forEach((x, i) => order.set(x.r.id, uid + ':' + (i + 1)));
-      list.push({ keep: new Set(X.map((_, i) => i + 1)), bk: { __id: uid, name: X[0].r.unit, probs: X.map(() => ({})), __B: async Z => {
+      list.push({ keep: new Set(X.map((_, i) => i + 1)), bk: { __id: uid, name: X[0].r.unit, probs: X.map(x => ({ from: x.r.src, diff: x.r.diff })), __B: async Z => {
         const zip = await Z.loadAsync(base), f = 'Contents/section0.xml', xml = await zip.file(f).async('string'), end = xml.lastIndexOf('</hs:sec>');
         const d = new DOMParser().parseFromString(xml.slice(0, end) + X.map(x => x.p.x).join('') + '</hs:sec>', 'application/xml');
         if (d.getElementsByTagName('parsererror').length) throw new Error('문항을 읽지 못했어요: ' + X[0].r.unit);
