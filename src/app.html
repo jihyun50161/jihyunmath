@@ -2832,7 +2832,9 @@ function vacPlan(){
     if(m)o.name=[VACN[m[2]],subjOf(b.gs),m[1]].join(' ');
     // the teacher's own first books, once, together with their folder: marked (2027) because 방학 교재 has books of the same title
     if(!vac&&old&&/^\d+\. /.test(b.name||'')&&(b.bf===old[0]||F[b.bf]?.par===old[0]))o.name=`LINK ${subjOf(b.gs)} ${b.name} (2027)`;
-    if(inVac(b.bf)){const l=(String(o.name).match(/^(LINK|ETCH|DIVE) /)||[])[1]||(vac&&LVS[+id.slice(-1)])||lvIn(b.bf)||'LINK';o.bf=sub(l,subjOf(b.gs))}
+    // one ETCH book was put up under a LINK name (its file is ETCH_공통수학2_1_평면좌표); 방학 교재 has an ETCH book of the same title, so (2027) again
+    if(id==='my1kvl5mjre2'&&b.name==='LINK 공통수학2 1. 평면좌표'){o.name='ETCH 공통수학2 1. 평면좌표 (2027)';o.bf=sub('ETCH','공통수학2')}
+    else if(inVac(b.bf)){const l=(String(o.name).match(/^(LINK|ETCH|DIVE) /)||[])[1]||(vac&&LVS[+id.slice(-1)])||lvIn(b.bf)||'LINK';o.bf=sub(l,subjOf(b.gs))}
     if(o.name!==b.name||o.bf!==b.bf)bw.push(['books/'+id,o]);
   }
   if(old&&!find('LINK',''))last.push(['bfold/'+old[0],{...F[old[0]],name:'LINK'}]);
