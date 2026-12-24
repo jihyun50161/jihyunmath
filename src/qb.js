@@ -1,7 +1,7 @@
 // 문제은행 (teachers only). The bank is never subscribed to: index, rows and problems are read when asked for.
 //   qbx/index        {at (last import), units:[{id,gs,no,unit,n,sh,types:[{no,name,n,g}]}]}
 //   A unit can come in several parts (da01, da01b): same gs and unit name, own ids; group is a number, or the full group of another part ('da01-3-12').
-//   qbx/{unit}_{i}   {j: JSON rows [n, typeNo, group, level 0-3 (하 중 상 최상; 최상 is shown as 상 with four stars), flags 1 est|2 warn|4 pic|8 vector|16 the same problem stands elsewhere (set with 2: kept for saved papers, never offered), answer, preview, pack, source?, factors?, keyword?]}
+//   qbx/{unit}_{i}   {j: JSON rows [n, typeNo, group, level 0-3 (하 중 상 최상), flags 1 est|2 warn|4 pic|8 vector|16 the same problem stands elsewhere (set with 2: kept for saved papers, never offered), answer, preview, pack, source?, factors?, keyword?]}
 //                    source: [year, school, term, exam, number in that exam ('' if unknown), points?, '유사문항'?] of an exam problem (year '26년' or '26학년도', school '9월 고1 학력평가' for national exams); rows give src (text) and from (parts)
 //                    factors: [approach, length of the solution, calculation, reasoning], 1 low - 3 high, 0 unknown; keyword: 1 개념확인, 2 계산력, 3 이해력, 4 추론력, 5 문제해결력, 0 unknown; both estimates
 //   qbx/alias_{xx}   {j: JSON [[gs, unit, type, [bank types], same type or '']]}: names used by the books that were in the app before
@@ -20,7 +20,7 @@ const htm = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const headed = (r, q) => {
   let pts = r.pts ? ` [${htm(r.pts)}점]` : ''; const s = r.src && htm('[' + r.src + ']'), st = window.QBX.stars(r.diff);
   if (s) { const e = s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); q = q.replace(new RegExp('<p>\\s*' + e + '\\s*(\\[[\\d.]+점\\])?\\s*</p>'), (_, p) => { pts = p ? ' ' + p : pts; return '' }).replace(new RegExp('^(<p>\\s*)' + e + '\\s*'), '$1') }
-  return s || st ? `<div class="qh"><span>${s ? s + pts : ''}</span>${st ? `<span class="qst" role="img" aria-label="난이도 ${r.diff === '최상' ? '상' : htm(r.diff)}, 별 ${st.split('★').length - 1}개">${st}</span>` : ''}</div>` + q : q;
+  return s || st ? `<div class="qh"><span>${s ? s + pts : ''}</span>${st ? `<span class="qst" role="img" aria-label="난이도 ${htm(r.diff)}, 별 ${st.split('★').length - 1}개">${st}</span>` : ''}</div>` + q : q;
 };
 const bare = t => String(t || '').replace(/^\s*(\d+\s*[.)_-]|\d+\s*단원|#\d+\s*\|?)\s*/, '').replace(/[\s·,()\[\]~\-_/:]/g, '').toLowerCase();
 const bg = t => { const m = new Map(); for (let i = 0; i < t.length - 1; i++) { const g = t.slice(i, i + 2); m.set(g, (m.get(g) || 0) + 1) } return m };
