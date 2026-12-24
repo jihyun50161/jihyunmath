@@ -1,7 +1,7 @@
 // 문제은행 (teachers only). The bank is never subscribed to: index, rows and problems are read when asked for.
-//   qbx/index        {units:[{id,gs,no,unit,n,sh,types:[{no,name,n,g}]}]}
+//   qbx/index        {at (last import), units:[{id,gs,no,unit,n,sh,types:[{no,name,n,g}]}]}
 //   A unit can come in several parts (da01, da01b): same gs and unit name, own ids; group is a number, or the full group of another part ('da01-3-12').
-//   qbx/{unit}_{i}   {j: JSON rows [n, typeNo, group, level 0-2, flags 1 est|2 warn|4 pic|8 vector|16 the same problem stands elsewhere (set with 2: kept for saved papers, never offered), answer, preview, pack, source?]}
+//   qbx/{unit}_{i}   {j: JSON rows [n, typeNo, group, level 0-3 (하 중 상 최상; 최상 is shown as 상 with four stars), flags 1 est|2 warn|4 pic|8 vector|16 the same problem stands elsewhere (set with 2: kept for saved papers, never offered), answer, preview, pack, source?]}
 //                    source: [year, school, term, exam, number in that exam ('' if unknown), points?, '유사문항'?] of an exam problem (year '26년' or '26학년도', school '9월 고1 학력평가' for national exams); rows give src (text) and from (parts)
 //   qbx/alias_{xx}   {j: JSON [[gs, unit, type, [bank types], same type or '']]}: names used by the books that were in the app before
 //   qbp/{unit}_{k}   {n: parts, d: bytes}, further parts in qbp/{unit}_{k}.{i}; a zip with p.json (problems) and i/* (pictures)
@@ -9,7 +9,7 @@
 import { doc, getDoc, setDoc, writeBatch, Bytes } from 'firebase/firestore';
 import JSZip from 'jszip';
 
-const DIFF = ['하', '중', '상'], KATEX = 'https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/';
+const DIFF = ['하', '중', '상', '최상'], KATEX = 'https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/';
 const SRI = { js: 'sha384-a1WQdjRj162i159OYq041X6I4K8NenkrI09LlPmiHg0YOb7CR+wJOraXwK9abpnE', css: 'sha384-WwGtaC6ywCHxA5cstpj/3+xIZvTez8dq2IcBQaXRkenHZ7FVVq1ZROtURwfbtTlG' };
 const flat = t => String(t || '').replace(/\s+/g, '').replace(/^[\d.)\]번]+/, '');
 // school exam problems also carry this text in the problem itself (put there by the data tool); it is taken off where the head line shows it
@@ -19,7 +19,7 @@ const htm = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const headed = (r, q) => {
   let pts = r.pts ? ` [${htm(r.pts)}점]` : ''; const s = r.src && htm('[' + r.src + ']'), st = window.QBX.stars(r.diff);
   if (s) { const e = s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); q = q.replace(new RegExp('<p>\\s*' + e + '\\s*(\\[[\\d.]+점\\])?\\s*</p>'), (_, p) => { pts = p ? ' ' + p : pts; return '' }).replace(new RegExp('^(<p>\\s*)' + e + '\\s*'), '$1') }
-  return s || st ? `<div class="qh"><span>${s ? s + pts : ''}</span>${st ? `<span class="qst" role="img" aria-label="난이도 ${htm(r.diff)}">${st}</span>` : ''}</div>` + q : q;
+  return s || st ? `<div class="qh"><span>${s ? s + pts : ''}</span>${st ? `<span class="qst" role="img" aria-label="난이도 ${r.diff === '최상' ? '상' : htm(r.diff)}, 별 ${st.split('★').length - 1}개">${st}</span>` : ''}</div>` + q : q;
 };
 const bare = t => String(t || '').replace(/^\s*(\d+\s*[.)_-]|\d+\s*단원|#\d+\s*\|?)\s*/, '').replace(/[\s·,()\[\]~\-_/:]/g, '').toLowerCase();
 const bg = t => { const m = new Map(); for (let i = 0; i < t.length - 1; i++) { const g = t.slice(i, i + 2); m.set(g, (m.get(g) || 0) + 1) } return m };
@@ -153,7 +153,7 @@ export function initQB({ fs, probe }) {
       }
       if (w) await b.commit(); i = k; try { localStorage.setItem(key, i) } catch (e) { } say(i, h.docs.length, h.name);
     }
-    if (h.units?.length) { idx = null; const cur = await index(), ids = new Set(h.units.map(u => u.id)); const units = [...cur.units.filter(u => !ids.has(u.id)), ...h.units].sort((a, b) => a.gs.localeCompare(b.gs, 'ko') || a.no - b.no); await setDoc(doc(fs, 'qbx', 'index'), { v: 1, units }); idx = null; ali = null; rowsC.clear(); packC.clear() }
+    if (h.units?.length) { idx = null; const cur = await index(), ids = new Set(h.units.map(u => u.id)); const units = [...cur.units.filter(u => !ids.has(u.id)), ...h.units].sort((a, b) => a.gs.localeCompare(b.gs, 'ko') || a.no - b.no); await setDoc(doc(fs, 'qbx', 'index'), { v: 1, units, at: new Date().toISOString() }); idx = null; ali = null; rowsC.clear(); packC.clear() }
     try { localStorage.removeItem(key) } catch (e) { }
     return h;
   }
