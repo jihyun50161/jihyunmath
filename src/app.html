@@ -1861,7 +1861,7 @@ let fvK='';
 const bfPath=(f,n=0)=>{const p=f.par&&S.bfold[f.par];return (p&&n<8?bfPath(p,n+1)+' › ':'')+(f.name||'')};
 // a book problem's name in wrong-answer notes: 상위폴더-하위폴더-교재명 (e.g. LINK2027-대수-1.지수)
 const bfParts=(id,n=0)=>{const f=id&&S.bfold[id];return f&&n<8?[...bfParts(f.par,n+1),f.name||'']:[]};
-const srcName=x=>{const b=x.bid&&S.books[x.bid];return b?[...bfParts(b.bf),b.name].filter(Boolean).join('-'):x.src};
+const srcName=x=>{const b=x.bid&&S.books[x.bid];return b?/^(LINK|ETCH|DIVE) /.test(b.name)?b.name/* the title already says it all */:[...bfParts(b.bf),b.name].filter(Boolean).join('-'):x.src};
 const bfList=k=>Object.entries(S.bfold||{}).map(([id,f])=>({id,...f,path:bfPath(f)})).filter(f=>!k||f.kind===k).sort((a,b)=>a.path.localeCompare(b.path,'ko',{numeric:true}));
 const bkSel=new Set(),bfOpen=new Set(),bfShut=new Set();/* top folders start open (bfShut = closed by hand); sub-folders start closed (bfOpen = opened) */
 const bfIsOpen=(id,dp)=>dp?bfOpen.has(id):!bfShut.has(id);
@@ -1888,7 +1888,7 @@ function qbSheet(){openSheet(`<h2 style="margin:0 0 6px">문제은행·교재 �
 async function qbNow(){const e=$('#qbNow');if(!e)return;try{const {units}=await QB.index(),m={};units.forEach(u=>m[u.gs]=(m[u.gs]||0)+u.n);e.textContent=units.length?'지금 들어 있는 문제은행: '+Object.entries(m).map(([g,n])=>`${g} ${n.toLocaleString()}문항`).join(', '):'아직 들어 있는 문제은행이 없어요.'}catch(x){e.textContent=x.message}}
 document.addEventListener('click',async e=>{const b=e.target.closest('#qbOpen,#qbGo');if(!b||!teacher())return;e.stopPropagation();if(b.id==='qbOpen'){qbSheet();return}
   const L=[...($('#qbF').files||[])];if(!L.length){toast('자료 파일을 골라 주세요');return}b.disabled=true;const done=[],m=$('#qbMsg');
-  try{for(const f of L){const h=await QB.importFile(f,(i,n,nm)=>{m.textContent=[...done,`${nm} 넣는 중… ${Math.floor(i/n*100)}%`].join('\n')});done.push(`✓ ${h.name}`);m.textContent=done.join('\n')}m.textContent=[...done,'모두 넣었어요.'].join('\n');qbNow()}
+  try{for(const f of L){const h=await QB.importFile(f,(i,n,nm)=>{m.textContent=[...done,`${nm} 넣는 중… ${Math.floor(i/n*100)}%`].join('\n')});done.push(`✓ ${h.name}`);m.textContent=done.join('\n')}m.textContent=[...done,'모두 넣었어요.'].join('\n');qbNow();setTimeout(vacNames,1500)}
   catch(x){m.textContent=[...done,'멈췄어요: '+(x.message||x)+'\n같은 파일을 다시 고르면 이어서 넣어요.'].join('\n')}b.disabled=false},true);
 function bfPick(k,pre){
   const F=bfList(k);
@@ -2775,8 +2775,17 @@ async function seed(){
 
 const isEx=(c,id,o)=>/^ex[a-z]*\d/.test(id)||/^ex\d+$/.test(o?.sid||'')||/^exh\d/.test(o?.hid||'')||/^exm\d/.test(o?.mid||'')||/(^|_)ex\d+$/.test(id);
 let cleaning=false;
-async function cleanExamples(){if(cleaning||!teacher())return;const ws=[];for(const c of COLS)for(const [id,o] of Object.entries(S[c]||{}))if(isEx(c,id,o))ws.push([c+'/'+id,null]);if(ws.length){cleaning=true;await saveMany(ws);cleaning=false;toast('예시 학생과 예시 기록을 모두 지웠어요')}plainMig();scMig()}
+async function cleanExamples(){if(cleaning||!teacher())return;const ws=[];for(const c of COLS)for(const [id,o] of Object.entries(S[c]||{}))if(isEx(c,id,o))ws.push([c+'/'+id,null]);if(ws.length){cleaning=true;await saveMany(ws);cleaning=false;toast('예시 학생과 예시 기록을 모두 지웠어요')}plainMig();scMig();vacNames()}
 let scm=false;async function scMig(){if(scm||!teacher())return;scm=true;const ws=[];for(const [k,v] of Object.entries(S.codes||{}))if(k.startsWith('s_')&&v.code){const sid=k.slice(2);ws.push(['priv/sc_'+sid,{code:v.code,sid}],['codes/'+k,{h:await scHash(sid,v.code),sid}])}if(ws.length)await saveMany(ws)}
+// 방학 교재 are called LINK (개념), ETCH (실력), DIVE (심화): "1. 지수 개념" → "LINK 대수 1. 지수". The data files still carry the first names,
+// so this runs at every teacher start and after loading files. Only a first name is changed; a name the teacher typed stays.
+const VACN={개념:'LINK',실력:'ETCH',심화:'DIVE'};let vnm=false;
+async function vacNames(){if(vnm||!teacher()||!db)return;const ws=[];
+  for(const [id,b] of Object.entries(RAW.books||{})){const m=id.startsWith('vac_')&&String(b.name||'').match(/^(\d+\. .+) (개념|실력|심화)$/);if(m)ws.push(['books/'+id,{...b,name:[VACN[m[2]],String(b.gs||'').replace(/^\S+\s+/,''),m[1]].filter(Boolean).join(' ')}])}
+  for(const [id,f] of Object.entries(S.bfold||{})){const m=id.startsWith('vac_')&&String(f.name||'').match(/^(\d+\. )(개념|실력|심화)$/);if(m)ws.push(['bfold/'+id,{...f,name:m[1]+VACN[m[2]]}])}
+  if(!ws.length)return;vnm=true;
+  /* straight to books/: the problems of these books live in tbooks/ and are not touched */
+  try{for(let i=0;i<ws.length;i+=10)await Promise.all(ws.slice(i,i+10).map(([p,o])=>db.doc(p).set(o)));toast('방학 교재 이름을 LINK·ETCH·DIVE로 바꿨어요')}catch(e){toast('방학 교재 이름을 바꾸지 못했어요: '+(e.message||e.code||e))}vnm=false}
 let pmig=false;async function plainMig(){if(pmig||!teacher())return;const ws=[];for(const [c,K] of [['books','probs'],['tests','items'],['hw','items']])for(const [id,o] of Object.entries(S[c]||{})){const fixA=x=>{let a=x.ans;if(c==='books'&&badAns(a)&&x.note)a=ansFrom(x.note);else if(c!=='books'&&badAns(a)&&x.bid&&S.books[x.bid]){const P=S.books[x.bid].probs?.[(+x.no||0)-1];if(P)a=badAns(P.ans)&&P.note?ansFrom(P.note):P.ans}return plainAns(a)};if((o[K]||[]).some(x=>PLN.test(String(x.ans??''))||badAns(x.ans)))ws.push([c+'/'+id,{...o,[K]:o[K].map(x=>({...x,ans:fixA(x)}))}])}if(!ws.length)return;pmig=true;await saveMany(ws);pmig=false}
 function mergePriv(){const o={};for(const [id,v] of Object.entries(RAW.students)){o[id]={...v,...(S.priv[id]||{})}}S.students=o}
 const mergeTb=()=>{const o={};for(const [id,b] of Object.entries(RAW.books||{}))o[id]=b.tp?{...b,...(RAW.tbooks?.[id]||{})}:b;S.books=o};
