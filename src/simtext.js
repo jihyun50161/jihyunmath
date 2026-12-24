@@ -44,12 +44,21 @@ export function toks(raw) {
   return out;
 }
 const isKo = c => c >= '가' && c <= '힣', isNum = c => c[0] === '#', isVar = c => /^[a-zA-Z]$/.test(c) || GREEK.includes(c) && c !== 'pi';
-// cost of writing one token for another
-const sub = (a, b) => a === b ? 0 : isNum(a) && isNum(b) ? 0 : isVar(a) && isVar(b) ? .25 : isKo(a) !== isKo(b) ? 1.5 : 1;
-function dist(A, B, cut) { // edit distance, given up once it passes cut
-  let P = Array.from({ length: B.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= A.length; i++) { const Q = [i]; let lo = i; for (let j = 1; j <= B.length; j++) { const v = Math.min(P[j] + 1, Q[j - 1] + 1, P[j - 1] + sub(A[i - 1], B[j - 1])); Q.push(v); if (v < lo) lo = v } if (lo > cut) return Infinity; P = Q }
-  return P[B.length];
+// number, letter, Korean syllable or anything else; remembered, because it is asked for every pair of tokens
+const kinds = new Map(), kind = c => { let k = kinds.get(c); if (k === undefined) kinds.set(c, k = isNum(c) ? 0 : isVar(c) ? 1 : isKo(c) ? 2 : 3); return k };
+// edit distance, given up once it passes cut. Writing a number for a number is free, a letter for a letter costs .25, Korean for anything else 1.5
+function dist(A, B, cut) {
+  const n = B.length, w = Math.floor(cut), KB = B.map(kind); let P = new Float64Array(n + 1), Q = new Float64Array(n + 1); for (let j = 0; j <= n; j++) P[j] = j;
+  for (let i = 1; i <= A.length; i++) {
+    const a = A[i - 1], k = kind(a), from = Math.max(1, i - w), to = Math.min(n, i + w); let lo = i; // further than w from the diagonal costs more than cut
+    Q.fill(Infinity); Q[0] = i;
+    for (let j = from; j <= to; j++) {
+      const l = KB[j - 1], c = a === B[j - 1] || k === 0 && l === 0 ? 0 : k === 1 && l === 1 ? .25 : (k === 2) !== (l === 2) ? 1.5 : 1, v = Math.min(P[j] + 1, Q[j - 1] + 1, P[j - 1] + c);
+      Q[j] = v; if (v < lo) lo = v;
+    }
+    if (lo > cut) return Infinity; const t = P; P = Q; Q = t;
+  }
+  return P[n];
 }
 const ratio = (A, B, min = 0) => { const n = Math.max(A.length, B.length); if (!n) return 1; const d = dist(A, B, (1 - min) * n); return d === Infinity ? 0 : Math.max(0, 1 - d / n) };
 const askOff = T => { const t = T.filter(isKo).join(''); return [...t.replace(ASK, '')] };

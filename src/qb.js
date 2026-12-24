@@ -113,11 +113,11 @@ export function initQB({ fs, probe }) {
   }
   /* ---------- look-alikes of a problem that is not in the bank (a photo, a PDF, an HWPX of a student) ---------- */
   const simC = new Map(), simKey = u => [2, u.n, u.sh, u.t || ''].join('|');
-  // tokens of every problem of a unit: Map n → sig. Read from qbx/sim_*, or made from the contents and kept there
+  // tokens of every problem of a unit: Map n → tokens as one string (the lists themselves would need far more memory). Read from qbx/sim_*, or made from the contents and kept there
   function simOf(u, say) {
     const k = u.id + '|' + simKey(u);
     if (!simC.has(k)) simC.set(k, (async () => {
-      const rd = L => new Map(L.map(([n, t]) => [n, sigOf(t.split(' '))])), h = await get('qbx', 'sim_' + u.id + '_0');
+      const rd = L => new Map(L), h = await get('qbx', 'sim_' + u.id + '_0');
       if (h && h.k === simKey(u)) {
         const P = [h, ...(await Promise.all([...Array(h.n - 1)].map((_, i) => get('qbx', 'sim_' + u.id + '_' + (i + 1)))))];
         if (P.every(x => x && x.k === h.k)) { const a = P.map(x => x.d.toUint8Array()), o = new Uint8Array(a.reduce((s, x) => s + x.length, 0)); let i = 0; a.forEach(x => { o.set(x, i); i += x.length }); return rd(JSON.parse(await (await JSZip.loadAsync(o)).file('s.json').async('string'))) }
@@ -137,21 +137,26 @@ export function initQB({ fs, probe }) {
   // P: [{text}] → for each the bank problems that are the same form, best first: [{id, s, lv}] (lv: LEVELS), then at most 4 loose ones
   // gs: the subject(s) to search; an unknown one means every subject. say(text) tells the progress.
   async function lookalikes(P, { gs, n = 8, say = () => { } } = {}) {
-    const U = (await index()).units, G = [].concat(gs || []).map(g => g.replace('고2 미적분2', '고3 미적분2')), inG = U.filter(u => G.includes(u.gs)), us = inG.length ? inG : U, all = [];
-    for (let i = 0; i < us.length; i++) {
-      const u = us[i]; say(`문제은행 ${u.gs} ${u.unit} 살펴보는 중 (${i + 1}/${us.length})`);
-      const M = await simOf(u, (x, f) => say(`문제은행 ${u.gs} ${u.unit} 처음 한 번 준비하는 중 ${Math.floor(f * 100)}% (${i + 1}/${us.length})`)), R = await rows(u.id);
-      for (const r of R) { const t = M.get(r.n); if (t && !r.warn && !r.dup && r.ans) all.push([r, t]) }
-      await new Promise(ok => setTimeout(ok)); // keep the page alive
-    }
+    const U = (await index()).units, G = [].concat(gs || []).map(g => g.replace('고2 미적분2', '고3 미적분2')), inG = U.filter(u => G.includes(u.gs)), us = inG.length ? inG : U;
+    const Qs = P.map(p => sig(p.text)), Hs = P.map(() => []); let next = 0, done = 0, t0 = Date.now();
+    const rest = async () => { if (Date.now() - t0 > 40) { await new Promise(ok => setTimeout(ok)); t0 = Date.now() } }; // keep the page alive
+    // four units at a time, because most of the time goes into waiting for the network; the lists of a unit are dropped when it is done
+    await Promise.all([...Array(4)].map(async () => {
+      while (next < us.length) {
+        const u = us[next++], [M, R] = await Promise.all([simOf(u, (x, f) => say(`문제은행 ${u.gs} ${u.unit} 처음 한 번 준비하는 중 ${Math.floor(f * 100)}% (${done + 1}/${us.length})`)), rows(u.id)]);
+        for (const r of R) {
+          const s = M.get(r.n); if (!s || r.warn || r.dup || !r.ans) continue; const t = sigOf(s.split(' '));
+          for (let i = 0; i < Qs.length; i++) if (Qs[i].t.length >= 8) { const a = alike(Qs[i], t); if (a.lv) Hs[i].push({ r, a, k: s }); await rest() }
+        }
+        say(`문제은행 ${u.gs} 살펴보는 중 (${++done}/${us.length})`);
+      }
+    }));
     const out = [];
-    for (let i = 0; i < P.length; i++) {
-      say(`비슷한 문항 찾는 중 ${i + 1}/${P.length}`); await new Promise(ok => setTimeout(ok));
-      const q = sig(P[i].text), H = []; if (q.t.length >= 8) for (const [r, t] of all) { const a = alike(q, t); if (a.lv) H.push({ r, a, t }) }
+    for (const H of Hs) {
       const top = H.filter(h => h.a.lv !== 'loose'); if (top.length > n) H.splice(0, H.length, ...top);
-      H.sort((x, y) => LEVELS.indexOf(x.a.lv) - LEVELS.indexOf(y.a.lv) || y.a.s - x.a.s);
+      H.sort((x, y) => LEVELS.indexOf(x.a.lv) - LEVELS.indexOf(y.a.lv) || y.a.s - x.a.s || (x.r.id < y.r.id ? -1 : 1));
       // the same problem kept twice in the bank is offered once
-      const seen = new Set(), L = []; for (const h of H) { const k = h.t.t.join(' '); if (seen.has(k)) continue; seen.add(k); if (h.a.lv === 'loose' && L.filter(x => x.lv === 'loose').length >= 4) break; L.push({ id: h.r.id, s: Math.round(h.a.s * 1000) / 1000, lv: h.a.lv }); if (L.length >= n + 4) break }
+      const seen = new Set(), L = []; for (const h of H) { const k = h.k; if (seen.has(k)) continue; seen.add(k); if (h.a.lv === 'loose' && L.filter(x => x.lv === 'loose').length >= 4) break; L.push({ id: h.r.id, s: Math.round(h.a.s * 1000) / 1000, lv: h.a.lv }); if (L.length >= n + 4) break }
       out.push(L);
     }
     return out;
