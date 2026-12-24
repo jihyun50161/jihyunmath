@@ -131,7 +131,13 @@ const isSeen=(sid,m)=>!!S.checks[sid+'_'+m.id]||(wPct(sid,m.id)??0)>=90;
 const canSeeM=(m,s)=>m.lec?((m.cids||[]).some(c=>s.cids.includes(c))||(m.sids||[]).includes(s.id)||(!!m.date&&rec(m.date,m.cid||(m.cids||[])[0]||'',s.id)?.status==='영상')):m.fid?canSeeF(S.folders[m.fid],s):forS(m.cid,s);
 /* ---------- grading ---------- */
 const plain=v=>String(v??'').replace(/[❶-❿]/g,c=>String(c.charCodeAt(0)-0x2775)).replace(/[➀-➉]/g,c=>String(c.charCodeAt(0)-0x277F)).replace(/[^⁰¹²³⁴⁵⁶⁷⁸⁹]+/g,x=>x.normalize('NFKC')).replace(/[～〜]/g,'~');
-const plainAns=v=>{const t=plain(v).trim();return t.split('|').map(x=>{x=x.trim();return /^[-+]?\d+(\.\d+)?$/.test(x)?String(+x):x}).join('|')};
+// a key may hold several answers of which one is enough: 2|4. A bar that belongs to the math does not separate: {x|x≥1}, |x|, 2|x|+1.
+// when an answer with such a bar needs alternatives, // separates them: |x|//√(x^2); with // in the key no single bar separates
+const mathBar=t=>{let d=0;for(const c of t){if(c==='{')d++;else if(c==='}')d--;else if(c==='|'&&d>0)return true}
+  const P=t.split('|').map(x=>x.trim());return P.length>2&&P.length%2===1&&P.some((x,i)=>!x&&(!i||i===P.length-1&&!/^[-+]?[\d.]+$/.test(P[i-1]))||i&&/^[+*\/^<>≤≥=)]/.test(x)||i<P.length-1&&/[-+*\/^(<>≤≥=]$/.test(x))};
+const altSep=t=>t.includes('//')?'//':mathBar(t)?'':'|';
+const altsOf=t=>{const c=altSep(t);return(c?t.split(c):[t]).map(x=>x.trim()).filter(Boolean)};
+const plainAns=v=>{const t=plain(v).trim(),c=altSep(t);return (c?t.split(c):[t]).map(x=>{x=x.trim();return /^[-+]?\d+(\.\d+)?$/.test(x)?String(+x):x}).join(c)};
 // "또는" between values counts as a comma, <= as ≤
 const orC=t=>t.replace(/또는/g,',').replace(/<=|≦|⩽/g,'≤').replace(/>=|≧|⩾/g,'≥');
 // one answer: numbers as numbers, fractions written as 10/3 (also \frac{10}{3}, {10}over{3}, 3분의10) as a/b
@@ -139,12 +145,12 @@ const canon1=t=>{t=t.replace(/^\\d?frac\{([^{}]*)\}\{([^{}]*)\}$/,'$1/$2').repla
   if(/^[-+]?\d+(\.\d+)?$/.test(t))return String(+t);const m=t.match(/^([-+]?)(\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)$/);return m?(m[1]==='-'?'-':'')+(+m[2])+'/'+(+m[3]):t};
 // typed math → one spelling. 루트7 → √7, 6루트7 → [6]√7 (6제곱근 7: a number right before 루트 is the index), 6*루트7 and 6√7 → 6 times √7
 const supD=t=>t.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]/g,c=>'⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(c));
-const mathIn=v=>orC(plain(v).replace(/\s+/g,'').replace(/=</g,'≤').replace(/=>/g,'≥')).replace(/!=/g,'≠').replace(/[−–—]/g,'-').replace(/[⁄÷]/g,'/').replace(/、/g,',').replace(/[×✕·⋅∙ㆍ]/g,'*').replace(/파이|pi/gi,'π')
+const mathIn=v=>orC(plain(v).replace(/\s+/g,'').replace(/=</g,'≤').replace(/=>/g,'≥')).replace(/!=/g,'≠').replace(/[−–—]/g,'-').replace(/[⁄÷]/g,'/').replace(/、/g,',').replace(/[×✕·⋅∙ㆍ]/g,'*').replace(/[∣ǀㅣᅵ]/g,'|').replace(/파이|pi/gi,'π').replace(/^\{([a-z])[|:;](.+)\}$/i,'$2')/* {x|x≥1} is x≥1 */
   .replace(/세제곱근/g,'3루트').replace(/네제곱근/g,'4루트').replace(/제곱근/g,'루트').replace(/([⁰¹²³⁴⁵⁶⁷⁸⁹]+)(?:√|루트)/g,(m,n)=>'['+supD(n)+']√').replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g,m=>'^'+supD(m))
   .replace(/root(\d+)of/gi,'[$1]√').replace(/(^|[^\d.])(\d+)루트/g,'$1[$2]√').replace(/루트|sqrt|root/gi,'√').replace(/\[0*2\]√/g,'√')
   .replace(/([^,<>≤≥=+\-()]+)분의([^,<>≤≥=+\-()]+)/g,'$2/$1');
-// commas outside parentheses separate answers; (1,2) stays together
-const commaSplit=t=>{const o=[''];let d=0;for(const c of t){if(c==='(')d++;else if(c===')')d=Math.max(0,d-1);if(c===','&&!d)o.push('');else o[o.length-1]+=c}return o};
+// commas outside brackets separate answers; (1,2) and {1,2} stay together
+const commaSplit=t=>{const o=[''];let d=0;for(const c of t){if('([{'.includes(c))d++;else if(')]}'.includes(c))d=Math.max(0,d-1);if(c===','&&!d)o.push('');else o[o.length-1]+=c}return o};
 // every (…) pair of t as [start,end]
 const parens=t=>{const st=[],o=[];[...t].forEach((c,i)=>{if(c==='(')st.push(i);else if(c===')'&&st.length)o.push([st.pop(),i])});return o};
 const unparen=(t,[a,b])=>t.slice(0,a)+t.slice(a+1,b)+t.slice(b+1);
@@ -152,6 +158,8 @@ const unparen=(t,[a,b])=>t.slice(0,a)+t.slice(a+1,b)+t.slice(b+1);
 const topOf=x=>{let d=0,o='';for(const c of x){if(c==='(')d++;if(!d)o+=c;if(c===')')d--}return o};
 const isSum=x=>/[+\-±,<>≤≥=≠]/.test(topOf(x).replace(/^[-+]/,''));
 const canonM=t=>{
+  if(/^\*+$/.test(t))return t;/* × alone is an answer */
+  if(/^\{[^{}]*,[^{}]*\}$/.test(t))return '{'+commaSplit(t.slice(1,-1)).map(canonM).filter(Boolean).sort().join(',')+'}';/* the order inside a set does not matter */
   t=t.replace(/(^|[^\d])\*|\*(?=[^\d])/g,'$1');
   for(let k=0;k<20;k++){const p=parens(t).find(([a,b])=>{const x=t.slice(a+1,b),L=t[a-1]||'',R=t[b+1]||'';
       if(L==='√')return /^[\d.a-zπ]+$/.test(x)&&!/[\d.a-zπ]/.test(R);
@@ -166,11 +174,13 @@ const memo1=(f,m=new Map())=>v=>{const k=String(v??'');let r=m.get(k);if(r===und
 // several answers in one box are separated by commas; their order does not matter
 const normL=memo1(v=>commaSplit(mathIn(v).toLowerCase()).map(canonM).filter(Boolean).sort());
 const norm=v=>normL(v).join(',');
-// spellings accepted for one key: the parentheses around a fraction, its top or its bottom may be left out, (1+√5)/2 → 1+√5/2
-const keyAlts=memo1(t=>{let o=[t];for(let k=0;k<4;k++){const n=new Set(o);o.forEach(x=>parens(x).forEach(p=>{const y=x.slice(p[0]+1,p[1]),L=x[p[0]-1]||'',R=x[p[1]+1]||'';
-    if(L!=='√'&&R!=='^'&&!topOf(y).includes(',')&&(L==='/'||R==='/'||y.includes('/')&&!isSum(y)))n.add(unparen(x,p))}));if(n.size===o.length||n.size>64)break;o=[...n]}return new Set(o)});
+// spellings accepted for one key: the parentheses around a fraction, its top or its bottom may be left out, (1+√5)/2 → 1+√5/2.
+// for a π in the top, 5π/3 → 5/3π, (5/3)π (not the other way: 5/3π as a key can mean 5/(3π))
+const piAlts=t=>{const f=k=>t.replace(/(^|[^\d.a-z√π)\]\/^])(\d*)π\/(\d+)(?![\d.a-z√π(^])/g,(m,l,a,b)=>l+(k?`(${a||1}/${b})π`:`${a||1}/${b}π`));return [t,f(0),f(1)]};
+const keyAlts=memo1(t=>{let o=[...new Set(piAlts(t))];for(let k=0;k<4;k++){const n=new Set(o);o.forEach(x=>parens(x).forEach(p=>{const y=x.slice(p[0]+1,p[1]),L=x[p[0]-1]||'',R=x[p[1]+1]||'';
+    if(L!=='√'&&R!=='^'&&!topOf(y).includes(',')&&(L==='/'||R==='/'||y.includes('/')&&!isSum(y)))n.add(unparen(x,p))}));if(n.size===o.length||n.size>200)break;o=[...n]}return new Set(o)});
 // the comparison used before 루트 was read as a root; answers saved then (x² was kept as x2) stay right
-const oldNorm=memo1(v=>{const t=orC(plain(v).normalize('NFKC').replace(/\s+/g,'').toLowerCase());return /√|루트|제곱근/.test(t)?'':t.includes(',')?t.split(',').map(canon1).filter(Boolean).sort().join(','):canon1(t)});
+const oldNorm=memo1(v=>{const t=orC(plain(v).normalize('NFKC').replace(/\s+/g,'').toLowerCase());return /√|루트|제곱근/.test(t)?'':t.includes(',')?commaSplit(t).map(canon1).filter(Boolean).sort().join(','):canon1(t)});
 const sameOne=(key,a)=>{const K=normL(key),A=normL(a);if(!K.length||!A.length)return false;if(K.join(',')===A.join(','))return true;
   if(K.length===A.length){const left=[...K];if(A.every(x=>{let i=left.indexOf(x);if(i<0)i=left.findIndex(y=>keyAlts(y).has(x));if(i<0)return false;left.splice(i,1);return true}))return true}
   const o=oldNorm(key);return o!==''&&o===oldNorm(a)};
@@ -192,14 +202,22 @@ const mathDraw=t=>{let i=0;
   return sum()};
 const mathHtml=v=>{const t=String(v??'').trim();return MATHY.test(t)?mathDraw(mathIn(t)):''};
 // how to type math on a phone; the left column is drawn from the typed text itself, so it always shows what the app reads
-const MGUIDE=[['분수',['10/3','-1/2']],['분수 (괄호는 없어도 돼요)',['(1+루트5)/2','2*루트2/3']],['루트',['루트7']],['곱하기 루트',['6*루트7'],'숫자와 루트 사이에 * 를 넣어요'],['거듭제곱근',['6루트7','3루트5'],'루트 바로 앞 숫자는 몇 제곱근인지를 뜻해요'],['루트 안이 긴 식',['루트(x+1)'],'루트 안을 괄호로 묶어요'],['거듭제곱',['x^2','2^(n+1)']],['파이',['2파이/3']],['크다, 작다',['x>3','-1<x<2']],['크거나 같다, 작거나 같다',['x>=3','x<=3'],'부등호를 먼저, = 를 나중에 써요'],['답이 여러 개',['2, 5'],'쉼표로 나눠요. 띄어 써도, 순서가 달라도 돼요']];
+const MGUIDE=[['분수',['10/3','-1/2']],['분수 (괄호는 없어도 돼요)',['(1+루트5)/2','2*루트2/3']],['루트',['루트7']],['곱하기 루트',['6*루트7'],'숫자와 루트 사이에 * 를 넣어요'],['거듭제곱근',['6루트7','3루트5'],'루트 바로 앞 숫자는 몇 제곱근인지를 뜻해요'],['루트 안이 긴 식',['루트(x+1)'],'루트 안을 괄호로 묶어요'],['거듭제곱',['x^2','2^(n+1)']],['파이',['2파이/3']],['크다, 작다',['x>3','-1<x<2']],['크거나 같다, 작거나 같다',['x>=3','x<=3'],'부등호를 먼저, = 를 나중에 써요'],['좌표, 순서쌍',['(3,5)','(3,5), (5,3)'],'한 쌍씩 괄호로 묶어요'],['답이 여러 개',['2, 5'],'쉼표로 나눠요. 띄어 써도, 순서가 달라도 돼요']];
 const mathGuide=()=>`<details class="sec" style="margin:0;padding:10px 12px"><summary style="cursor:pointer;font-weight:700">수식 입력 방법 보기</summary><table style="width:100%;margin-top:8px;font-size:14px"><thead><tr><th style="width:36%">종류</th><th>이렇게 입력</th><th>이렇게 보여요</th></tr></thead><tbody>${MGUIDE.map(([l,x,h])=>x.map((e,i)=>`<tr>${i?'':`<td rowspan="${x.length}" style="white-space:normal;word-break:keep-all">${l}${h?`<div class="note" style="font-size:12px">${h}</div>`:''}</td>`}<td style="white-space:nowrap"><b>${esc(e)}</b></td><td style="white-space:nowrap;font-size:16px">${mathHtml(e)||esc(e)}</td></tr>`).join('')).join('')}</tbody></table></details>`;
 const PLN=/[①-⑳❶-❿➀-➉０-９]/;
 // a key with parts, "(1) √21 (2) 120°": the parts are compared in order; they may also be typed without the numbers, separated by commas
-const subAns=v=>{const t=String(v??'').normalize('NFKC'),P=[];let i=0;if(!/^\s*\(1\)/.test(t))return null;for(let n=1,k=0;k>=0;n++){i=k+`(${n})`.length;k=t.indexOf(`(${n+1})`,i);P.push(t.slice(i,k<0?undefined:k).trim().replace(/,$/,''))}return P.length>1&&P.every(Boolean)?P:null};
-const sameAns=(key,a)=>{const K=subAns(key);if(sameOne(key,a))return true;if(!K)return false;const A=subAns(a);if(A)return K.length===A.length&&K.every((k,i)=>sameOne(k,A[i]));
-  const F=commaSplit(orC(String(a??'').normalize('NFKC')));let i=0;return F.length===K.reduce((n,k)=>n+normL(k).length,0)&&K.every(k=>{const n=normL(k).length;i+=n;return sameOne(k,F.slice(i-n,i).join(','))})};
-const isOk=(it,a)=>norm(a)!==''&&String(it.ans??'').split('|').some(x=>sameAns(x,a));
+const subAns=v=>{const t=plain(v),P=[];let i=0;if(!/^\s*\(1\)/.test(t))return null;for(let n=1,k=0;k>=0;n++){i=k+`(${n})`.length;k=t.indexOf(`(${n+1})`,i);P.push(t.slice(i,k<0?undefined:k).trim().replace(/,$/,''))}return P.length>1&&P.every(Boolean)?P:null};
+const partsOk=(K,F,rev)=>{let i=0;return F.length===K.reduce((n,k)=>n+normL(k).length,0)&&K.every(k=>{const n=normL(k).length;i+=n;const f=F.slice(i-n,i).join(',');return rev?sameOne(f,k):sameOne(k,f)})};
+const flat=v=>commaSplit(orC(plain(v))).map(x=>x.trim()).filter(Boolean);
+// ○ and ×, compared in order: ○,×,× may be typed oxx, o x x, ㅇ,x,x or (1) ○ (2) × (3) ×
+const oxOf=v=>{const P=subAns(v),t=(P?P.join(''):plain(v)).replace(/또는/g,',').replace(/[\s,]/g,'').replace(/[○◯〇⭕ㅇᄋo]/gi,'O').replace(/[×✕✖❌x]\uFE0F?/gi,'X');return /^[OX]+$/.test(t)?t:''};
+const oxKey=v=>/[○◯〇⭕×✕✖❌]/.test(v)?oxOf(v):'';
+const sameAns=(key,a)=>{const O=oxKey(key);if(O)return O===oxOf(a);
+  if(sameOne(key,a))return true;const K=subAns(key),A=subAns(a);
+  if(K&&A)return K.length===A.length&&K.every((k,i)=>sameOne(k,A[i]));
+  // only one side is numbered: (1) 4 (2) 3 (3) -2 and 4,3,-2
+  return K?partsOk(K,flat(a)):A?partsOk(A,flat(key),1):false};
+const isOk=(it,a)=>norm(a)!==''&&altsOf(plain(it.ans)).some(x=>sameAns(x,a));
 // qs: homework items the student marked as 질문 — they count as wrong even when the answer is right
 function grade(items,answers,qs){const Q=new Set(qs||[]);
   let sc=0,mx=0,ans=0;const wrong=[];
