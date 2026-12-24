@@ -1754,6 +1754,8 @@ function secFiles(zip){return Object.keys(zip.files).filter(f=>/^Contents\/secti
 function ansFrom(note){note=String(note||'');let ans='';const m=note.match(/(?:정답|답)\s*[\]】〕)>」』:：.]*\s*([①-⑳]+|[-+]?\d+(?:[./]\d+)?|[^\s,.<\[\]【】()]+)/);if(m)ans=m[1];else{const c=note.match(/[①-⑳]/);if(c)ans=c[0];else{const z=note.replace(/[{}\s]/g,'');if(/^[-+]?\d+(\.\d+)?$/.test(z))ans=z}}
   return plainAns([...ans].map(c=>CIRC[c]||c).join(/^[①-⑳]{2,}$/.test(ans)?'|':''))}
 const badAns=a=>/^[\]\[【】)(>:：.]*$/.test(String(a??'').trim())&&String(a??'').trim()!=='';
+// the head line of exported papers (headLine): not part of the problem when such a file is uploaded again
+const HEADRE=/^(\[[^\]]*\]\s*(\[[\d.]+점\]\s*)?)?(?=[★☆]{4})★+☆*\s*/;
 async function parseHwpx(buf,mode,chk){
   const head=new Uint8Array(buf.slice(0,4));
   if(head[0]===0xD0&&head[1]===0xCF)throw new Error('예전 .hwp 형식이에요. 한글에서 "다른 이름으로 저장 → HWPX"로 저장해서 올려 주세요');
@@ -1788,7 +1790,7 @@ async function parseHwpx(buf,mode,chk){
     stops.forEach(k=>{if(k>a.k&&k<=to){to=Math.min(to,k-1);while(to>a.k&&blank(paras[to]))to--}});
     heads.forEach(h=>{if(mode==='end'){if(h.s>=from&&h.e<a.k)from=Math.max(from,h.e+1)}else if(h.s>a.k&&h.s<=to)to=Math.min(to,h.s-1)});
     const note=a.en.map(e=>txtEq(e)).join(' ').replace(/\s+/g,' ').trim();
-    const body=paras.slice(from,to+1).map(p=>{const c=p.el.cloneNode(true);[...c.getElementsByTagName('*')].filter(e=>ln(e)==='endNote').forEach(e=>e.remove());return txtEq(c)}).join(' ').replace(/\s+/g,' ').trim();
+    const body=paras.slice(from,to+1).map(p=>{const c=p.el.cloneNode(true);[...c.getElementsByTagName('*')].filter(e=>ln(e)==='endNote').forEach(e=>e.remove());return txtEq(c)}).join(' ').replace(/\s+/g,' ').trim().replace(HEADRE,'');
     const num=+(a.en[0].getAttribute('number')||[...a.en[0].getElementsByTagName('*')].find(e=>ln(e)==='autoNum')?.getAttribute('num')||0)||i+1;
     const rd=br=>{const qn=a.en.map(e=>txtQ(e,br)).join(' ');return(/^[\s\d.)]*((빠른\s*)?(정답|답)\s*[\]】〕)>」』:：.]*\s*)?(⟦|\(1\))/.test(qn)&&ansQ(qn))||ansFrom(br?a.en.map(e=>txtEq(e,1)).join(' '):note)||quick[num]||''};
     const ans=ansLine(a.en.map(e=>txtQ(e,1)).join('\n'))||rd(1),cnt=(L,nm)=>L.reduce((c,e)=>c+[...e.getElementsByTagName('*')].filter(x=>ln(x)===nm).length,0),bp=paras.slice(from,to+1).map(p=>p.el);
@@ -1994,11 +1996,35 @@ async function loadBook(Z,bk){if(bk.__B)return bk.__B(Z);let raw;try{raw=await F
 function blocksOf(B,bk,keep){const out=[];(bk.probs||[]).forEach((p,i)=>{const sg=B.segs?.[i]||p.seg;if(!keep.has(i+1)||!sg)return;const[s1,p1,s2,p2]=sg,L=[];for(let si=s1;si<=s2;si++){const ks=B.kids[si];for(let pi=(si===s1?p1:0);pi<=(si===s2?p2:ks.length-1);pi++)if(ks[pi]&&ln(ks[pi])==='p')L.push(ks[pi])}if(L.length){L.key=(bk.__id||'')+':'+(i+1);out.push(L)}});return out}
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 function keptParas(B,bk,keep){const set=new Set();(bk.probs||[]).forEach((p,i)=>{const sg=B.segs?.[i]||p.seg;if(!keep.has(i+1)||!sg)return;const[s1,p1,s2,p2]=sg;for(let si=s1;si<=s2;si++){const ks=B.kids[si];for(let pi=(si===s1?p1:0);pi<=(si===s2?p2:ks.length-1);pi++)if(ks[pi]&&ln(ks[pi])==='p')set.add(ks[pi])}});return set}
+// difficulty as stars; '' when it is not set
+const stars=d=>{const n={최하:1,하:1,중하:2,중:2,중상:3,상:3,최상:4}[d];return n?'★'.repeat(n)+'☆'.repeat(4-n):''};
+// 출처 of textbook problems that also stand in the 문제은행 (qid); without the bank they only get their stars
+async function bookFrom(list){const Q=list.flatMap(({bk,keep})=>bk.asset?(bk.probs||[]).filter((p,i)=>keep.has(i+1)&&p.qid):[]);if(!Q.length||!window.QB||!teacher())return new Map();
+  // one 단원 at a time: a 단원 that is not in the bank must not take the 출처 from the others
+  const by=byKey([...new Set(Q.map(p=>p.qid))],q=>q.split('-')[0]),m=new Map();
+  await Promise.all([...by.values()].map(ids=>QB.byIds(ids).then(R=>R.forEach(r=>m.set(r.id,r)),()=>{})));return m}
+// first line of a problem: number, [source] [points], stars at the right edge. The number (endnote) moves here and the source line inside the problem is taken off
+function headLine(L,h,doc,NS,ids){const st=stars(h.diff),src=h.from?'['+h.from+']':'';if(!st&&!src||!ids)return;
+  // textbook problems can start with empty lines; when the number is not at the start of the text it stays where it is
+  const none=q=>!q.textContent.trim()&&!['pic','tbl','rect','container','equation'].some(n=>allEl(q,n).length),k0=Math.max(0,L.findIndex(q=>!none(q))),p=L[k0],px=p.prefix?p.prefix+':':'',el=n=>doc.createElementNS(NS,px+n),ct0=allEl(p,'endNote')[0]?.parentNode,ct=ct0&&ln(ct0)==='ctrl'&&ct0.parentNode.parentNode===p?ct0:null,r0=ct?ct.parentNode:[...p.children].find(r=>ln(r)==='run');if(!r0)return;
+  const own=t=>[...t.getElementsByTagName('*')].filter(e=>{if(ln(e)!=='t')return false;for(let a=e.parentNode;a&&a!==t;a=a.parentNode)if(ln(a)==='endNote')return false;return true});let pts=h.pts?`[${h.pts}점]`:'';
+  if(src){const i=L.findIndex((q,k)=>{const m=k>k0&&!allEl(q,'equation').length&&!allEl(q,'pic').length&&own(q).map(e=>e.textContent).join('').trim();return m&&m.startsWith(src)&&/^(\[[\d.]+점\])?$/.test(m.slice(src.length).trim())&&(pts=m.slice(src.length).trim()||pts,true)});
+    if(i>0){L[i].remove();L.splice(i,1)}else{const t=own(p)[0];if(t&&t.firstChild?.nodeType===3&&t.firstChild.data.trimStart().startsWith(src))t.firstChild.data=t.firstChild.data.trimStart().slice(src.length)}}
+  const q=el('p');[...p.attributes].forEach(a=>q.setAttribute(a.name,a.value));q.setAttribute('id','0');q.setAttribute('paraPrIDRef',ids.para(p.getAttribute('paraPrIDRef')));
+  const run=c=>{const r=el('run');r.setAttribute('charPrIDRef',c);q.appendChild(r);return r},cp=r0.getAttribute('charPrIDRef');if(ct)run(cp).appendChild(ct);
+  // a long 출처 gets smaller letters so that it stays on one line with the stars
+  const w=[...' '+src+(pts?' '+pts:'')].reduce((a,c)=>a+(c>'\u1100'?.95:c===' '?.32:/\d/.test(c)?.58:.42),0),sz=w?Math.max(500,Math.min(800,Math.floor((ids.col-(st?3900:0)-2200)/w/50)*50)):800,g=run(ids.gray(cp+' '+sz)),t=el('t');t.appendChild(doc.createTextNode(' '+src+(pts?' '+pts:'')));
+  if(st){const tab=el('tab');tab.setAttribute('width','4000');tab.setAttribute('leader','0');tab.setAttribute('type','2');t.appendChild(tab)}g.appendChild(t);
+  if(st){const u=el('t');u.textContent=st;run(ids.green(cp)).appendChild(u)}
+  const f=[...p.getElementsByTagName('*')].find(e=>['t','equation','pic','tbl','rect','container'].includes(ln(e)));if(f&&ln(f)==='t'&&f.firstChild?.nodeType===3)f.firstChild.data=f.firstChild.data.replace(/^ +/,'');
+  L.splice(k0,0,q)}
 async function mergeWrong(Z,list,order,info){ // list: [{bk,keep}] ; first is the base document
   if(info?.take)return info.take(list,order);// see paperData
   const base=await loadBook(Z,list[0].bk),bz=base.zip;
   const k0=keptParas(base,list[0].bk,list[0].keep);
   base.kids.forEach(ks=>ks.forEach(p=>{if(ln(p)!=='p'||k0.has(p))return;if(hasSec(p))bareSec(p);else p.remove()}));
+  // a problem that starts on the very first line shares its paragraph with the page setup: the setup stays at the top, the problem moves with the others
+  k0.forEach(p=>{if(!hasSec(p))return;const c=p.cloneNode(true);bareSec(c);p.parentNode.insertBefore(c,p);[...p.getElementsByTagName('*')].filter(e=>ln(e)==='secPr'||(ln(e)==='ctrl'&&allEl(e,'colPr').length)).forEach(e=>e.remove())});
   const blocks=blocksOf(base,list[0].bk,list[0].keep).map(L=>{const f=L.filter(p=>!hasSec(p));f.key=L.key;return f});
   const hx=bz.file('Contents/header.xml'),H=hx?new DOMParser().parseFromString(await hx.async('string'),'application/xml'):null;
   const hpfN=Object.keys(bz.files).find(f=>/content\.hpf$/i.test(f)),HP=hpfN?new DOMParser().parseFromString(await bz.file(hpfN).async('string'),'application/xml'):null;
@@ -2031,6 +2057,7 @@ async function mergeWrong(Z,list,order,info){ // list: [{bk,keep}] ; first is th
       [c,...c.getElementsByTagName('*')].forEach(x=>{for(const [cat,a] of Object.entries(HCAT))if(a&&x.hasAttribute(a)&&!SP(x.getAttribute(a)))x.setAttribute(a,O?map[cat](x.getAttribute(a)):'0');if(x.hasAttribute('styleIDRef'))x.setAttribute('styleIDRef','0');if(x.hasAttribute('binaryItemIDRef')&&imap[x.getAttribute('binaryItemIDRef')])x.setAttribute('binaryItemIDRef',imap[x.getAttribute('binaryItemIDRef')]);if(x.hasAttribute('pageBreak'))x.setAttribute('pageBreak','0')});
       return c});nb.key=L.key;blocks.push(nb)}
   }
+  const heads=new Map(),bf=await bookFrom(list);list.forEach(({bk,keep})=>(bk.probs||[]).forEach((p,i)=>{if(keep.has(i+1))heads.set((bk.__id||'')+':'+(i+1),{from:p.from||bf.get(p.qid)?.src||'',pts:(p.from!=null?p.pts:'')||bf.get(p.qid)?.pts||'',diff:p.diff||''})}));
   // problems in random order (the endnote numbers follow the new order)
   const ord=(order?blocks.sort((a,b)=>order.indexOf(a.key)-order.indexOf(b.key)):shuffle(blocks)).filter(L=>L.length);
   // one section only: drop the other section files of the base
@@ -2050,6 +2077,12 @@ async function mergeWrong(Z,list,order,info){ // list: [{bk,keep}] ; first is th
       c0.parentNode.appendChild(c);c0.parentNode.hasAttribute('itemCnt')&&c0.parentNode.setAttribute('itemCnt',String(allEl(c0.parentNode,'charPr').length));return id};
     big=addCh(2400,1);mid=addCh(1300,0);
     const p0=allEl(H,'paraPr').find(e=>e.getAttribute('id')==='0');if(p0){const c=p0.cloneNode(true);ctr=nid('paraPr');c.setAttribute('id',ctr);allEl(c,'align').forEach(a=>a.setAttribute('horizontal','CENTER'));p0.parentNode.appendChild(c);p0.parentNode.hasAttribute('itemCnt')&&p0.parentNode.setAttribute('itemCnt',String(allEl(p0.parentNode,'paraPr').length))}}
+  if(H&&allEl(H,'tabPr').length){const nid=c=>String(allEl(H,c).reduce((m,e)=>Math.max(m,+e.getAttribute('id')),-1)+1),add=(c,e)=>{const P=e.parentNode;P.hasAttribute('itemCnt')&&P.setAttribute('itemCnt',String(allEl(P,c).length));return e.getAttribute('id')},memo=f=>{const m=new Map();return k=>{if(!m.has(k))m.set(k,f(k));return m.get(k)}},from=(c,id)=>allEl(H,c).find(e=>e.getAttribute('id')===id)||allEl(H,c)[0];
+    const t0=allEl(H,'tabPr')[0],tb=t0.cloneNode(false);tb.setAttribute('id',nid('tabPr'));tb.setAttribute('autoTabLeft','0');tb.setAttribute('autoTabRight','1');t0.parentNode.appendChild(tb);add('tabPr',tb);
+    const ch=col=>memo(k=>{const[id,sz]=k.split(' '),c0=from('charPr',id),c=c0.cloneNode(true);c.setAttribute('id',nid('charPr'));c.setAttribute('height',sz||'800');c.setAttribute('textColor',col);c0.parentNode.appendChild(c);return add('charPr',c)});
+    const pg=allEl(root,'pagePr')[0],mg=pg&&allEl(pg,'margin')[0],v=(e,k)=>+(e?.getAttribute(k)||0),col=pg?Math.floor((v(pg,'width')-v(mg,'left')-v(mg,'right')-v(mg,'gutter')-(v(twoCol,'sameGap')||2268))/2):22536;
+    const ids={col,gray:ch('#595959'),green:ch('#4C6B2D'),para:memo(id=>{const c0=from('paraPr',id),c=c0.cloneNode(true);c.setAttribute('id',nid('paraPr'));c.setAttribute('tabPrIDRef',tb.getAttribute('id'));allEl(c,'align').forEach(a=>a.setAttribute('horizontal','LEFT'));c0.parentNode.appendChild(c);return add('paraPr',c)})};
+    ord.forEach(L=>{const h=heads.get(L.key);h&&headLine(L,h,lastDoc,PNS,ids)})}
   const line=(t,ch,pp,pb)=>{const p=label(t);p.setAttribute('paraPrIDRef',pp||'0');p.firstChild.setAttribute('charPrIDRef',ch||'0');if(pb)p.setAttribute('pageBreak','1');root.appendChild(p);return p};
   if(info){for(let i=0;i<9;i++)line('');line(info.title,big,ctr);line('');line('');
     info.lines.forEach(([k,v])=>{line(k+' : '+(v||'-'),mid,ctr);line('')});
@@ -2064,7 +2097,7 @@ async function mergeWrong(Z,list,order,info){ // list: [{bk,keep}] ; first is th
   const mt=bz.file('mimetype');if(mt)bz.file('mimetype',await mt.async('string'),{compression:'STORE'});
   return bz.generateAsync({type:'uint8array',compression:'DEFLATE',mimeType:'application/hwp+zip'});
 }
-window.QBX={mergeWrong,jszip};// used by 문제은행 (src/qb.js)
+window.QBX={mergeWrong,jszip,stars};// used by 문제은행 (src/qb.js)
 async function exportWrong(sid){
   const L=(pick30[sid]||[]).filter(canPrint);
   if(!L.length){toast('한글 파일에서 가져온 문항이 없어요');return}
