@@ -1,14 +1,15 @@
 // 문제은행 (teachers only). The bank is never subscribed to: index, rows and problems are read when asked for.
-//   qbx/index        {at (last import), units:[{id,gs,no,unit,n,sh,types:[{no,name,n,g}]}]}
+//   qbx/index_{gs}   {gs, at (last import), units:[{id,gs,no,unit,n,sh,types:[{no,name,n,g}]}]}: the units of one subject (one document for all would pass the 1 MiB limit of Firestore)
+//   qbx/index        the same for all subjects, from before the split: read only, and only for units that no index_{gs} has
 //   A unit can come in several parts (da01, da01b): same gs and unit name, own ids; group is a number, or the full group of another part ('da01-3-12').
-//   qbx/{unit}_{i}   {j: JSON rows [n, typeNo, group, level 0-3 (하 중 상 최상; 최상 is shown as 상 with four stars), flags 1 est|2 warn|4 pic|8 vector|16 the same problem stands elsewhere (set with 2: kept for saved papers, never offered), answer, preview, pack, source?, factors?, keyword?]}
+//   qbx/{unit}_{i}   {j: JSON rows [n, typeNo, group, level 0-3 (하 중 상 최상), flags 1 est|2 warn|4 pic|8 vector|16 the same problem stands elsewhere (set with 2: kept for saved papers, never offered), answer, preview, pack, source?, factors?, keyword?]}
 //                    source: [year, school, term, exam, number in that exam ('' if unknown), points?, '유사문항'?] of an exam problem (year '26년' or '26학년도', school '9월 고1 학력평가' for national exams); rows give src (text) and from (parts)
 //                    factors: [approach, length of the solution, calculation, reasoning], 1 low - 3 high, 0 unknown; keyword: 1 개념확인, 2 계산력, 3 이해력, 4 추론력, 5 문제해결력, 0 unknown; both estimates
 //   qbx/alias_{xx}   {j: JSON [[gs, unit, type, [bank types], same type or '']]}: names used by the books that were in the app before
 //   qbx/kwrule       {j: JSON weight table of kw.js}, optional
 //   qbp/{unit}_{k}   {n: parts, d: bytes}, further parts in qbp/{unit}_{k}.{i}; a zip with p.json (problems) and i/* (pictures)
 //   qbp/{unit}_base  the same, an HWPX without problems: its styles and page setup are used for export
-import { doc, getDoc, setDoc, writeBatch, Bytes } from 'firebase/firestore';
+import { doc, getDoc, getDocsFromServer, collection, query, where, documentId, runTransaction, writeBatch, Bytes } from 'firebase/firestore';
 import JSZip from 'jszip';
 import { kwFinder, kwRule } from './kw.js';
 import KWT from './kwtable.json';
@@ -23,7 +24,7 @@ const htm = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const headed = (r, q) => {
   let pts = r.pts ? ` [${htm(r.pts)}점]` : ''; const s = r.src && htm('[' + r.src + ']'), st = window.QBX.stars(r.diff);
   if (s) { const e = s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); q = q.replace(new RegExp('<p>\\s*' + e + '\\s*(\\[[\\d.]+점\\])?\\s*</p>'), (_, p) => { pts = p ? ' ' + p : pts; return '' }).replace(new RegExp('^(<p>\\s*)' + e + '\\s*'), '$1') }
-  return s || st ? `<div class="qh"><span>${s ? s + pts : ''}</span>${st ? `<span class="qst" role="img" aria-label="난이도 ${r.diff === '최상' ? '상' : htm(r.diff)}, 별 ${st.split('★').length - 1}개">${st}</span>` : ''}</div>` + q : q;
+  return s || st ? `<div class="qh"><span>${s ? s + pts : ''}</span>${st ? `<span class="qst" role="img" aria-label="난이도 ${htm(r.diff)}, 별 ${st.split('★').length - 1}개">${st}</span>` : ''}</div>` + q : q;
 };
 const bare = t => String(t || '').replace(/^\s*(\d+\s*[.)_-]|\d+\s*단원|#\d+\s*\|?)\s*/, '').replace(/[\s·,()\[\]~\-_/:]/g, '').toLowerCase();
 const bg = t => { const m = new Map(); for (let i = 0; i < t.length - 1; i++) { const g = t.slice(i, i + 2); m.set(g, (m.get(g) || 0) + 1) } return m };
@@ -34,7 +35,29 @@ export function initQB({ fs, probe }) {
   let idx = null; const kwC = new Map(), rowsC = new Map(), packC = new Map(), urls = new Map();
   const fail = e => { throw e?.code === 'permission-denied' ? new Error('문제은행은 강사만 볼 수 있어요') : e };
   const get = async (c, id) => { const s = await getDoc(doc(fs, c, id)).catch(fail); return s.exists() ? s.data() : null };
-  async function index() { return idx || (idx = (await get('qbx', 'index')) || { units: [] }) }
+  const inOrder = L => L.sort((a, b) => a.gs.localeCompare(b.gs, 'ko') || a.no - b.no);
+  // every index document, the old one first; from the server, because offline getDocs would answer with an empty list ('`' is the character after '_')
+  const indexDocs = async () => (await getDocsFromServer(query(collection(fs, 'qbx'), where(documentId(), '>=', 'index'), where(documentId(), '<', 'index`'))).catch(fail)).docs.map(d => ({ id: d.id, ...d.data() }));
+  function index() {
+    if (idx) return idx;
+    const p = idx = (async () => {
+      const L = await indexDocs(), M = new Map(); let at = '';
+      L.forEach(d => { if (d.at > at) at = d.at; d.units.forEach(u => M.set(u.id, u)) });
+      return { at, units: inOrder([...M.values()]) };
+    })();
+    p.catch(() => { if (idx === p) idx = null }); return p;
+  }
+  // puts units into the documents of their subjects; in a transaction, so that two windows loading files at the same time keep each other's units
+  async function putUnits(units) {
+    const ids = new Set(units.map(u => u.id)), idOf = gs => 'index_' + gs.replace(/\//g, '_'), by = new Map();
+    units.forEach(u => { const k = idOf(u.gs); by.has(k) || by.set(k, []); by.get(k).push(u) });
+    // a unit that moved to another subject leaves the old one
+    const from = (await indexDocs()).filter(d => d.id !== 'index' && !by.has(d.id) && d.units.some(u => ids.has(u.id))).map(d => d.id), K = [...by.keys(), ...from], at = new Date().toISOString();
+    await runTransaction(fs, async tx => {
+      const S = await Promise.all(K.map(k => tx.get(doc(fs, 'qbx', k))));
+      K.forEach((k, i) => { const old = S[i].exists() ? S[i].data() : { gs: by.get(k)[0].gs, units: [] }; tx.set(doc(fs, 'qbx', k), { v: 2, gs: old.gs, units: inOrder([...old.units.filter(u => !ids.has(u.id)), ...(by.get(k) || [])]), at }) });
+    });
+  }
   let ali = null;
   const alias = () => ali || (ali = Promise.all(['m1', 'm2', 'da', 'mi'].map(k => get('qbx', 'alias_' + k))).then(L => L.flatMap(d => d ? JSON.parse(d.j) : [])).catch(e => { ali = null; throw e }));
   const split = k => { const i = k.lastIndexOf('-'); return [k.slice(0, i), +k.slice(i + 1)] };
@@ -168,7 +191,7 @@ export function initQB({ fs, probe }) {
       }
       if (w) await b.commit(); i = k; try { localStorage.setItem(key, i) } catch (e) { } say(i, h.docs.length, h.name);
     }
-    if (h.units?.length) { idx = null; const cur = await index(), ids = new Set(h.units.map(u => u.id)); const units = [...cur.units.filter(u => !ids.has(u.id)), ...h.units].sort((a, b) => a.gs.localeCompare(b.gs, 'ko') || a.no - b.no); await setDoc(doc(fs, 'qbx', 'index'), { v: 1, units, at: new Date().toISOString() }); idx = null; ali = null; rowsC.clear(); packC.clear() }
+    if (h.units?.length) { await putUnits(h.units); idx = null; ali = null; rowsC.clear(); packC.clear() }
     try { localStorage.removeItem(key) } catch (e) { }
     kwC.clear(); rul = null;
     return h;
