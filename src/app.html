@@ -1899,7 +1899,7 @@ function vFiles(){
    <details style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:0 0 8px"><summary style="cursor:pointer"><b>키워드 규칙</b> <span class="note">문항의 성질을 다섯 가지로 나눠요</span></summary>
     <ul style="margin:8px 0;padding-left:1.2em;font-size:14px;line-height:1.7">${KWD.map((t,i)=>`<li><b>${KW[i+1]}</b>: ${t}</li>`).join('')}</ul>
     <ol class="note" style="margin:0 0 6px;padding-left:1.4em;line-height:1.7"><li>문항 설정에서 직접 정한 키워드가 있으면 그대로 써요.</li><li>문제은행에 같은 문제가 있으면 그 키워드를 써요.</li><li>없으면 문제 글과 풀이의 낱말, 길이, 계산 수, 그림, 유형, 난이도에 점수를 매겨 가장 높은 키워드로 추정해요.</li></ol>
-    <p class="note" style="margin:0">추정은 틀릴 수 있어요. 테스트, 과제, 교재의 문항 설정에서 고치면 자동 분석이 다시 바꾸지 않아요.</p></details>
+    <p class="note" style="margin:0">추정은 열 문제 중 일곱 문제쯤 맞아요. 테스트, 과제, 교재의 문항 설정에서 고치면 자동 분석이 다시 바꾸지 않아요.</p></details>
    <p class="note" id="kwNow" style="margin:0 0 8px">${kwNowTx()}</p><button type="button" class="btn sm" id="anaAll">모든 교재·테스트 분석하기</button> <span class="note" id="anaMsg">${esc(anaTxt)}</span></div>
    <div class="sec"><h2>문제은행</h2><p class="note" style="margin:0 0 8px">과목·단원·유형·난이도로 정리한 문항 자료예요. 강사만 볼 수 있어요.</p><button type="button" class="btn sm" id="qbOpen">문제은행·교재 자료 넣기</button></div>`;
   const k=fvK,L=bs.filter(b=>b.kind===k),F=bfList(k),loose=L.filter(b=>!b.bf||!S.bfold[b.bf]);
