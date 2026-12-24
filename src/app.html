@@ -2228,22 +2228,28 @@ const tgId=(gs,uk,type)=>{const k=tKey(type),g=k&&tgMap().get([gs,uk,k].join(TSE
 const probSig=(p,k)=>{const t=pvKey(p.pv);return t.length>=12?t+'|'+norm(p.ans):k};
 const itemSig=it=>{const p=it.bid&&S.books[it.bid]?.probs?.[(+it.no||0)-1];return p?probSig(p,it.bid+':'+it.no):''};
 // every textbook problem; r.ok = it has an answer, so it can be graded
-function mkPool(ids){return booksOf(['교재']).filter(b=>!ids||ids.has(b.id)).flatMap(b=>(b.probs||[]).map((p,i)=>{const gs=b.gs||'',k=b.id+':'+(i+1),uk=uKey(p.unit);return{k,bid:b.id,no:i+1,gs,uk,ans:p.ans||'',unit:p.unit||'',type:p.type||'',diff:p.diff||'',pv:p.pv||'',tid:tgId(gs,uk,p.type),sig:probSig(p,k),ok:!!p.ans}}))}
+function mkPool(ids){return booksOf(['교재']).filter(b=>!ids||ids.has(b.id)).flatMap(b=>(b.probs||[]).map((p,i)=>{const gs=b.gs||'',k=b.id+':'+(i+1),uk=uKey(p.unit);return{k,bid:b.id,no:i+1,gs,uk,ans:p.ans||'',unit:p.unit||'',type:p.type||'',diff:p.diff||'',from:p.from||BK.src.get(p.qid)||'',bq:p.qid||'',pv:p.pv||'',tid:tgId(gs,uk,p.type),sig:probSig(p,k),ok:!!p.ans}}))}
 // 문제은행 as a second source. Its index (names and counts) is read once; the problems of a 단원 only when that 단원 is needed.
-const BK={units:null,rows:new Map(),wait:null,err:''};
+const BK={units:null,rows:new Map(),src:new Map(),wait:null,err:''};
 const bkLoad=()=>BK.wait||(BK.wait=(window.QB?QB.index():Promise.resolve({units:[]})).then(x=>{BK.units=x.units||[];BK.err=''},e=>{BK.wait=null;BK.err=e.message||String(e)}));
 // from: 출처 of a school exam problem; its text opens the preview, so it is taken off there (the same problem of two exams counts as one)
 const bkPv=q=>{const t=String(q.pv||'').trim(),h='['+q.src+']';return q.src&&t.startsWith(h)?t.slice(h.length).trim():t};
 const bkRowX=q0=>{const q={...q0,pv:bkPv(q0)},uk=uKey(q.unit),k='q:'+q.id;return{k,qid:q.id,bid:'',no:q.n,gs:q.gs,uk,ans:q.ans||'',unit:q.unit,type:q.type,diff:q.diff,est:q.est,from:q.src||'',pv:q.pv||'',tid:tgId(q.gs,uk,q.type),sig:probSig(q,k),ok:!!q.ans&&!q.warn}};
 // rows of one 단원, kept until the 유형 groups change
 const bkX=u=>{const c=BK.x?.get(u.id),g=S.config.types;if(c&&c.g===g)return c.L;const L=BK.rows.get(u.id).map(bkRowX);(BK.x=BK.x||new Map()).set(u.id,{g,L});return L};
-async function bkRows(us){const L=us.filter(u=>!BK.rows.has(u.id));for(let i=0;i<L.length;i+=4)await Promise.all(L.slice(i,i+4).map(async u=>BK.rows.set(u.id,await QB.rows(u.id))))}
+async function bkRows(us){const L=us.filter(u=>!BK.rows.has(u.id));for(let i=0;i<L.length;i+=4)await Promise.all(L.slice(i,i+4).map(async u=>{const L=await QB.rows(u.id);L.forEach(q=>q.src&&BK.src.set(q.id,q.src));BK.rows.set(u.id,L)}))}
 const useBk=r=>r.from!=='book'&&!!BK.units?.length,useBook=r=>r.from!=='bank'||!BK.units?.length;
 // problems to choose from; a 단원 of the bank that is not read yet stands in as one entry per 유형 (stub, w = how many)
 const mkAll=r=>[...(useBook(r)?mkPool(mkBids(r)):[]),...(useBk(r)?BK.units.flatMap(u=>BK.rows.has(u.id)?bkX(u):u.types.filter(t=>t.n).map(t=>{const uk=uKey(u.unit);return{stub:1,w:t.n,ok:true,k:'',sig:'',bid:'',gs:u.gs,uk,unit:u.unit,type:t.name,diff:'',tid:tgId(u.gs,uk,t.name)}})):[])];
 const cntL=L=>L.reduce((a,x)=>a+(x.w||1),0);
+// 출처 종류 of a problem, read from its 출처 text
+const SRCK=[['내신','내신기출'],['학평','학력평가'],['수능','수능·모의평가'],['사관','경찰대·사관학교'],['교과서','교과서'],['기타','그 밖의 출처'],['없음','출처 없음']];
+const srcKind=mkMemo(t=>!t?'없음':/\d\s*학기/.test(t)?'내신':/교과서|동아출판|미래엔|지학사|천재교육|YBM/.test(t)?'교과서':/경찰대|사관/.test(t)?'사관':/수능|모의평가|학력고사|예비 ?평가|예시문항/.test(t)?'수능':/학력평가|모의고사|교육청/.test(t)?'학평':/중간|기말/.test(t)?'내신':'기타');
+const srcOk=(x,r)=>!r.sc?.size||r.sc.has(srcKind(x.from));
+// textbook problems that also stand in the bank have their 출처 there: the bank 단원 to read for it
+const srcUnits=L=>{const ids=new Set(L.filter(x=>x.bq&&!x.from).map(x=>x.bq.split('-')[0]));return(BK.units||[]).filter(u=>ids.has(u.id))};
 // bank 단원 the present choice needs
-const bkNeed=r=>!useBk(r)?[]:BK.units.filter(u=>{const uk=uKey(u.unit);return r.ty.size?u.types.some(t=>r.ty.has(tgId(u.gs,uk,t.name))):r.gs.has(u.gs)});
+const bkNeed=r=>[...new Set([...(!useBk(r)?[]:BK.units.filter(u=>{const uk=uKey(u.unit);return r.ty.size?u.types.some(t=>r.ty.has(tgId(u.gs,uk,t.name))):r.gs.has(u.gs)})),...(r.sc?.size&&useBook(r)?srcUnits(mkPool(mkBids(r)).filter(x=>mkIn(x,{...r,sc:null}))):[])])];
 const bkMiss=r=>bkNeed(r).filter(u=>!BK.rows.has(u.id));
 const fromPills=r=>BK.units?.length?`<div><b>어디서 뽑을까요</b><div class="pills" style="flex-wrap:wrap;margin:6px 0 0">${[['both','내 교재 + 문제은행'],['book','내 교재만'],['bank','문제은행만']].map(([v,l])=>`<button type="button" class="pill ${r.from===v?'on':''}" data-mkfrom="${v}">${l}</button>`).join('')}</div></div>`:BK.err?`<p class="note" style="margin:0">문제은행을 읽지 못해 내 교재에서만 뽑아요. (${esc(BK.err)})</p>`:'';
 // 내 교재만: the 교재 a class used in its lessons, from the 진도표 (사용 교재) and the 과제 up to today; without a class, those of every class. Latest first.
@@ -2264,6 +2270,8 @@ function mkBooks(r){if(!mkOnly(r))return '';const U=mkUsedBk(r.cid),us=new Set(U
    <div class="bar" style="margin:0 0 6px;gap:6px"><b>수업에서 쓴 교재</b><span class="note grow">${n?`${n}권 고름`:U.length?'고르지 않으면 아래 목록 전체':''}</span>${n?'<button type="button" class="btn ghost sm" data-mk="bkclear">선택 해제</button>':''}</div>
    ${U.length?`<div id="mkBk" style="display:grid;gap:8px;max-height:30vh;overflow:auto">${U.map(o=>row({id:o.bid,...S.books[o.bid]},[`${[...o.how].join('·')} ${md(o.date)}`,...(r.cid?[]:[[...o.cids].map(cName).join(', ')])])).join('')}</div>`:`<p class="note" style="margin:0">진도표의 사용 교재나 과제에 ${who} 쓴 교재 기록이 아직 없어요. ${n?'':'지금은 내 교재 전체에서 뽑아요. '}아래에서 교재를 직접 고를 수 있어요.</p>`}
    ${R.length?`<details id="mkBo" ${r.bo?'open':''} style="margin-top:8px"><summary><b>다른 교재에서 고르기</b> <span class="note">${R.length}권${nr?` 중 ${nr}권 고름`:''}</span></summary><div id="mkBr" style="display:grid;gap:8px;max-height:36vh;overflow:auto;margin-top:8px">${F.map(([f,L])=>`<div class="note" style="font-weight:700">${esc(f?'📁 '+f:'폴더 없음')}</div>${L.map(b=>row(b,[])).join('')}`).join('')}</div></details>`:''}</div>`}
+// L: problems to count by 출처, or null while they are not all read
+function srcPills(r,L){const m=L&&byKey(L,x=>srcKind(x.from));return `<div><b>출처</b> <span class="note">고르지 않으면 전체</span><div class="pills" style="flex-wrap:wrap;margin:6px 0 0">${SRCK.filter(([v])=>v!=='기타'||r.sc.has(v)||m?.has(v)).map(([v,l])=>`<button type="button" class="pill ${r.sc.has(v)?'on':''}" aria-pressed="${r.sc.has(v)}" data-mks="${v}">${l}${m?` <span class="note">${(m.get(v)?.length||0).toLocaleString()}</span>`:''}</button>`).join('')}</div></div>`}
 const topName=(L,f)=>{const m={};L.forEach(x=>{const v=f(x);if(v)m[v]=(m[v]||0)+1});return Object.entries(m).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'ko',{numeric:true}))[0]?.[0]||''};
 const byKey=(L,f)=>{const m=new Map();L.forEach(x=>{const k=f(x);m.has(k)?m.get(k).push(x):m.set(k,[x])});return m};
 const koCmp=(a,b)=>(a?0:1)-(b?0:1)||a.localeCompare(b,'ko',{numeric:true});
@@ -2274,7 +2282,7 @@ const dfTxt=L=>rtDiffs(L.filter(x=>!x.stub)).map(([d,n])=>(d||'난이도 없음'
 const cdTxt=L=>[cntL(L)+'문항',...(L.some(x=>x.stub)?[]:[dfTxt(L)])].join(' · ');
 let MK=null;
 const mkTitle=r=>r.sim?`${(r.date||today()).replace(/-/g,'').slice(2)} ${S.students[r.sim]?.name||''} 유사 유형`:`${(r.date||today()).replace(/-/g,'').slice(2)} ${[cName(r.cid),r.study?'학습 자료':r.kind].filter(Boolean).join(' ')}`;
-const mkIn=(x,r)=>x.ok&&(!r.gs.size||r.gs.has(x.gs))&&(!r.ty.size||r.ty.has(x.tid));
+const mkIn=(x,r)=>x.ok&&(!r.gs.size||r.gs.has(x.gs))&&(!r.ty.size||r.ty.has(x.tid))&&srcOk(x,r);
 function mkUsed(r){const s=new Set();if(!r.fresh||!r.cid)return s;for(const c of ['tests','hw','study'])Object.values(S[c]).forEach(o=>{if(o.cid===r.cid&&hasItems(o))o.items.forEach(it=>{if(it.qid)s.add('q:'+it.qid);if(it.bid){s.add(it.bid+':'+it.no);const g=itemSig(it);g&&s.add(g)}})});return s}
 const mkCand=r=>{const u=mkUsed(r);return mkAll(r).filter(x=>!x.stub&&mkIn(x,r)&&!u.has(x.k)&&!u.has(x.sig))};
 // n problems, taking one from each 유형 in turn so that no 유형 crowds out the others
@@ -2284,11 +2292,13 @@ function mkTake(L,n,even,taken){const out=[],add=x=>{if(taken.has(x.sig))return 
   while(out.length<n&&Q.some(q=>q.length))for(const q of Q){if(out.length>=n)break;while(q.length&&!add(q.pop()));}
   return out}
 const mkSort=r=>{const di=x=>{const i=DORD.indexOf(x.diff);return i<0?99:-i};if(r.ord==='unit')r.pick.sort((a,b)=>koCmp(a.gs,b.gs)||koCmp(a.unit,b.unit)||koCmp(a.type,b.type)||di(a)-di(b));else if(r.ord==='diff')r.pick.sort((a,b)=>di(a)-di(b));else shuffle(r.pick)};
+// the 출처 filter is mostly about bank problems, so it too needs a 과목 or 단원 first
+const mkBkOnly=r=>useBk(r)&&(r.from==='bank'||!!r.sc?.size);
 async function mkPick(){const r=MK;
-  if(useBk(r)&&r.from==='bank'&&!r.gs.size&&!r.ty.size){toast('문제은행은 문항이 많아요. 과목이나 단원을 먼저 골라 주세요');return}
+  if(mkBkOnly(r)&&!r.gs.size&&!r.ty.size){toast('문제은행은 문항이 많아요. 과목이나 단원을 먼저 골라 주세요');return}
   if(bkMiss(r).length){r.busy='문제은행을 읽는 중이에요…';mkRe();try{await bkRows(bkMiss(r))}catch(e){toast(e.message||String(e));r.busy='';mkRe();return}r.busy='';if(MK!==r)return}
   const L=mkCand(r),dn=rtDN(r),taken=new Set();
-  if(!L.length){toast('조건에 맞는 문항이 없어요');return}
+  if(!L.length){toast('조건에 맞는 문항이 없어요');r.pick=null;mkRe();return}
   if(dn.length){r.pick=dn.flatMap(([d,n])=>mkTake(L.filter(x=>x.diff===d),n,r.even,taken));r.want=dn.reduce((a,[,n])=>a+n,0)}
   else{r.pick=mkTake(L.filter(x=>!r.ds.size||r.ds.has(x.diff)),r.n,r.even,taken);r.want=r.n}
   mkSort(r);mkDraw()}
@@ -2304,9 +2314,9 @@ function simOf(it,pool,taken,to){const src=it.bid&&S.books[it.bid]?.probs?.[(+it
 const mkSeen=sid=>{const s=new Set();itemLog({id:sid}).forEach(x=>{if(x.bid)s.add(x.bid+':'+x.no);if(x.qid)s.add('q:'+x.qid);const g=itemSig(x);g&&s.add(g)});return s};
 // similar problems of one wrong one, best first: the same form in the bank, then the same 유형 in the books and the bank
 async function simAll(r,it,taken){const src=it.bid&&S.books[it.bid]?.probs?.[(+it.no||0)-1],diff=it.diff||src?.diff||'',out=[];
-  if(useBook(r)){const{L,by}=simOf(it,mkPool(),taken,r.to);L.forEach((x,i)=>out.push({x:{...x,by},s:1+dGap(diff,x.diff,r.to)*.8+i/1000}))}
-  if(useBk(r)){const L=await QB.similar({qid:it.qid||src?.qid,gs:it.gs||S.books[it.bid]?.gs||'',unit:it.unit||src?.unit||'',type:it.type||src?.type||'',pv:src?.pv||''},{n:400});
-    L.forEach((q,i)=>{const x=bkRowX(q);if(q.by!=='unit'&&x.ok&&!taken.has(x.k)&&!taken.has(x.sig))out.push({x:{...x,by:q.by==='grp'?'형태':'유형'},s:(q.by==='grp'?0:1)+dGap(diff,x.diff,r.to)*.8+Math.random()*.1})})}
+  if(useBook(r)){if(r.sc?.size)await bkRows(srcUnits(mkPool().filter(x=>x.uk===uKey(it.unit||src?.unit))));const{L,by}=simOf(it,mkPool().filter(x=>srcOk(x,r)),taken,r.to);L.forEach((x,i)=>out.push({x:{...x,by},s:1+dGap(diff,x.diff,r.to)*.8+i/1000}))}
+  if(useBk(r)){const L=await QB.similar({qid:it.qid||src?.qid,gs:it.gs||S.books[it.bid]?.gs||'',unit:it.unit||src?.unit||'',type:it.type||src?.type||'',pv:src?.pv||''},{n:r.sc?.size?1e5:400});
+    L.forEach((q,i)=>{const x=bkRowX(q);if(q.by!=='unit'&&x.ok&&srcOk(x,r)&&!taken.has(x.k)&&!taken.has(x.sig))out.push({x:{...x,by:q.by==='grp'?'형태':'유형'},s:(q.by==='grp'?0:1)+dGap(diff,x.diff,r.to)*.8+Math.random()*.1})})}
   return out.sort((a,b)=>a.s-b.s).map(o=>o.x)}
 async function mkSim(){const r=MK,run=r.run=(r.run||0)+1,taken=mkSeen(r.sim),none=[],pick=[];r.busy='유사 유형을 찾는 중이에요…';mkDraw();
   try{for(let si=0;si<r.src.length;si++){const L=await simAll(r,r.src[si],taken);if(MK!==r||r.run!==run)return;let n=0;for(const x of L){if(n>=r.k)break;if(taken.has(x.sig))continue;taken.add(x.sig);taken.add(x.k);pick.push({...x,si});n++}if(n<r.k)none.push([si,n])}r.none=none;r.pick=pick}
@@ -2330,31 +2340,32 @@ function mkResult(r){if(!r.pick)return '';if(!r.pick.length)return '<p class="no
 function mkDraw(){const r=MK,el=$('#mkB');if(!r||!el)return;
   const head=`<label>시험지 이름<input data-mkf="title" value="${esc(r.title)}" autocomplete="off"></label>`;
   if(r.sim){const nn=r.none||[];
-    el.innerHTML=`<p class="note" style="margin:0">고른 오답 ${r.src.length}문항과 같은 단원·유형의 문항이에요. 이 학생이 이미 푼 문항은 빼고 뽑아요.</p>${fromPills(r)}${head}
+    el.innerHTML=`<p class="note" style="margin:0">고른 오답 ${r.src.length}문항과 같은 단원·유형의 문항이에요. 이 학생이 이미 푼 문항은 빼고 뽑아요.</p>${fromPills(r)}${srcPills(r)}${head}
      <div class="bar" style="gap:12px;margin:0"><label style="display:flex;gap:6px;align-items:center">틀린 문항마다<select data-mkf="k" style="width:auto">${[1,2,3,4,5].map(k=>`<option value="${k}" ${k===r.k?'selected':''}>${k}문항</option>`).join('')}</select></label><label style="display:flex;gap:6px;align-items:center">난이도<select data-mkf="to" style="width:auto">${[['same','비슷하게'],['easy','더 쉽게'],['hard','더 어렵게']].map(([v,l])=>`<option value="${v}" ${v===r.to?'selected':''}>${l}</option>`).join('')}</select></label><button type="button" class="btn ghost" data-mk="sim" ${r.busy?'disabled':''}>다시 뽑기</button>${r.busy?`<span class="note">${esc(r.busy)}</span>`:''}</div>
      ${nn.length?`<details style="${mkBox}"><summary><b>유사 문항이 모자란 오답 ${nn.length}개</b></summary><div class="note" style="margin-top:6px">${nn.map(([si,n])=>{const x=r.src[si];return `${esc(mkName(x))} (${esc(x.unit||'단원 없음')} · ${esc(x.type||'유형 없음')}) ${n}개 찾음`}).join('<br>')}</div></details>`:''}
      ${mkResult(r)}`;return}
-  const all=mkAll(r),miss=bkMiss(r),need=!r.gs.size&&!r.ty.size&&useBk(r),subs=[...byKey(all,x=>x.gs)].sort((a,b)=>koCmp(a[0],b[0])),inG=all.filter(x=>!r.gs.size||r.gs.has(x.gs)),tree=mkTree(inG.filter(x=>x.ok)),C=mkCand(r),dfs=(()=>{const D=rtDiffs(C);if(useBk(r))['상','중','하'].forEach(d=>{if(!D.some(x=>x[0]===d))D.push([d,0])});return D})(),dn=rtDN(r),n0=inG.filter(x=>!x.ok&&!x.qid).length,nw=inG.filter(x=>!x.ok&&x.qid).length,part=miss.length||need,can=dn.length?C:C.filter(x=>!r.ds.size||r.ds.has(x.diff));
+  const all=mkAll(r),miss=bkMiss(r),need=!r.gs.size&&!r.ty.size&&useBk(r),subs=[...byKey(all,x=>x.gs)].sort((a,b)=>koCmp(a[0],b[0])),inG=all.filter(x=>!r.gs.size||r.gs.has(x.gs)),tree=mkTree(inG.filter(x=>x.ok)),C0=mkCand({...r,sc:null}),C=C0.filter(x=>srcOk(x,r)),dfs=(()=>{const D=rtDiffs(C);if(useBk(r))['상','중','하'].forEach(d=>{if(!D.some(x=>x[0]===d))D.push([d,0])});return D})(),dn=rtDN(r),n0=inG.filter(x=>!x.ok&&!x.qid).length,nw=inG.filter(x=>!x.ok&&x.qid).length,part=miss.length||need,can=dn.length?C:C.filter(x=>!r.ds.size||r.ds.has(x.diff));
   if(!all.length){const any=booksOf(['교재']).length;el.innerHTML=fromPills(r)+(any?mkBooks(r):'')+`<p class="note">${any?'고른 교재에 나눠진 문항이 없어요. 다른 교재를 골라 주세요.':'올린 교재가 없어요. 문제 파일 탭에서 교재를 먼저 올려 주세요.'}</p>`;return}
   const multi=new Set(tree.map(u=>u.gs)).size>1;
   el.innerHTML=`<div><b>무엇을 만들까요</b><div class="pills" style="flex-wrap:wrap;margin:6px 0 0">${[['','테스트'],['1','학습 자료']].map(([v,l])=>`<button type="button" class="pill ${!!r.study===!!v?'on':''}" aria-pressed="${!!r.study===!!v}" data-mkstudy="${v}">${l}</button>`).join('')}</div>${r.study?'<p class="note" style="margin:6px 0 0">테스트 목록과 성적에 들어가지 않아요. 저장하면 테스트 탭의 학습 자료에 모여요.</p>':''}</div>${fromPills(r)}${mkBooks(r)}<div><b>과목</b> <span class="note">고르지 않으면 전체</span><div class="pills" style="flex-wrap:wrap;margin:6px 0 0">${subs.map(([g,L])=>`<button type="button" class="pill ${r.gs.has(g)?'on':''}" data-mkg="${esc(g)}">${esc(g||'과목 미지정')} <span class="note">${cntL(L).toLocaleString()}</span></button>`).join('')}</div></div>
    <div><div class="bar" style="margin:0 0 6px;gap:6px"><b>단원 · 유형</b><span class="note grow">${r.ty.size?`유형 ${r.ty.size}개 고름`:'고르지 않으면 전체'}</span>${r.ty.size?'<button type="button" class="btn ghost sm" data-mk="clear">선택 해제</button>':''}<button type="button" class="btn ghost sm" data-mk="group">비슷한 유형 묶기</button></div>
     <div style="display:grid;gap:6px;max-height:42vh;overflow:auto" id="mkTree">${tree.map(u=>{const on=u.types.filter(t=>r.ty.has(t.id)).length,op=r.open.has(u.id);return `<div style="${mkBox}"><div style="display:flex;align-items:center;gap:8px"><input type="checkbox" data-mku="${esc(u.id)}" ${on===u.types.length?'checked':''} ${on&&on<u.types.length?'data-part="1"':''} aria-label="${esc(u.name||'단원 없음')} 전체" style="${mkChk}"><button type="button" data-mko="${esc(u.id)}" aria-expanded="${op}" style="all:unset;cursor:pointer;flex:1;font-size:14px;color:var(--ink)"><b>${multi?esc((u.gs||'과목 미지정')+' › '):''}${esc(u.name||'단원 없음')}</b> <span class="note">${esc(cdTxt(u.L))}</span></button><span aria-hidden="true" style="color:var(--mute)">${op?'▴':'▾'}</span></div>
       ${op?`<div style="display:grid;gap:4px;margin:6px 0 2px 26px">${u.types.map(t=>`<label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--ink)"><input type="checkbox" data-mkt="${esc(t.id)}" ${r.ty.has(t.id)?'checked':''} style="${mkChk}"><span>${esc(t.name||'유형 없음')} <span class="note">${esc(cdTxt(t.L))}</span></span></label>`).join('')}</div>`:''}</div>`}).join('')}</div></div>
+   ${srcPills(r,part||bkMiss({...r,sc:new Set(['내신'])}).length?null:C0)}
    <div><b>난이도</b> <span class="note">고르지 않으면 전체</span><div class="pills" style="flex-wrap:wrap;margin:6px 0 0">${dfs.map(([d,n])=>`<button type="button" class="pill ${r.ds.has(d)?'on':''}" data-mkd="${esc(d)}" ${dn.length?'disabled style="opacity:.45"':''}>${esc(d||'난이도 없음')} ${part?'':`<span class="note">${n}</span>`}</button>`).join('')}</div>
     <details ${r.dop||dn.length?'open':''} id="mkDn" style="${mkBox};margin-top:8px"><summary><b>난이도별로 문항 수 정하기</b></summary><p class="note" style="margin:6px 0">칸을 채우면 위의 난이도와 아래 문항 수 대신 이 수만큼 뽑아요.</p><div class="bar" style="gap:10px;margin:0">${dfs.map(([d,n])=>`<label style="display:flex;align-items:center;gap:4px;font-size:14px">${esc(d||'난이도 없음')} ${part?'':`<span class="note">(${n})</span>`}<input type="number" min="0" inputmode="numeric" data-mkdn="${esc(d)}" value="${r.dn[d]||''}" placeholder="0" style="width:64px;min-height:34px"></label>`).join('')}</div></details></div>
    <div class="bar" style="gap:14px;margin:0"><label style="display:flex;gap:6px;align-items:center">문항 수<input type="number" min="1" inputmode="numeric" data-mkf="n" value="${r.n}" style="width:76px"></label><label style="display:flex;gap:6px;align-items:center">순서<select data-mkf="ord" style="width:auto">${[['unit','단원 순'],['diff','쉬운 문항부터'],['rand','섞기']].map(([v,l])=>`<option value="${v}" ${v===r.ord?'selected':''}>${l}</option>`).join('')}</select></label>
     ${mkLab('유형마다 고르게',`<input type="checkbox" data-mkf="even" ${r.even?'checked':''} style="${mkChk}">`)}${mkLab('이 반이 풀었던 문항 빼기',`<input type="checkbox" data-mkf="fresh" ${r.fresh?'checked':''} style="${mkChk}">`)}</div>
    <div class="bar" style="gap:8px;margin:0">${mkOnly(r)?'':mkClsSel(r)}${r.study?'':`<label style="flex:1 1 120px">종류<select data-mkf="kind">${['복습테스트','주간테스트'].map(k=>`<option ${k===r.kind?'selected':''}>${k}</option>`).join('')}</select></label>`}<label style="flex:0 0 auto">날짜<input type="date" data-mkf="date" value="${esc(r.date)}"></label></div>${head}
-   <div class="bar" style="margin:0"><button type="button" class="btn" data-mk="pick" ${!r.busy&&(can.length||part)?'':'disabled'}>${r.pick?'다시 뽑기':'문항 뽑기'}</button><span>${r.busy?esc(r.busy):need?(r.from==='bank'?'과목이나 단원을 골라 주세요':'과목이나 단원을 고르면 문제은행에서도 뽑아요'):miss.length?`고른 범위의 문항 <b>${cntL(inG.filter(x=>x.ok&&(!r.ty.size||r.ty.has(x.tid)))).toLocaleString()}개</b>`:`뽑을 수 있는 문항 <b>${can.length.toLocaleString()}개</b>`}</span></div>
+   <div class="bar" style="margin:0"><button type="button" class="btn" data-mk="pick" ${!r.busy&&(can.length||part)?'':'disabled'}>${r.pick?'다시 뽑기':'문항 뽑기'}</button><span>${r.busy?esc(r.busy):need?(mkBkOnly(r)?'과목이나 단원을 골라 주세요':'과목이나 단원을 고르면 문제은행에서도 뽑아요'):miss.length?`고른 범위의 문항 <b>${cntL(inG.filter(x=>x.ok&&(!r.ty.size||r.ty.has(x.tid)))).toLocaleString()}개</b>${r.sc.size?' 중 고른 출처에서 뽑아요':''}`:`뽑을 수 있는 문항 <b>${can.length.toLocaleString()}개</b>`}</span></div>
    ${n0?`<p class="note" style="margin:0">정답이 비어 있는 ${n0}문항은 채점할 수 없어 뽑지 않아요. 교재에는 그대로 남아 있고, 정답을 넣으면 바로 뽑을 수 있어요.</p>`:''}${nw?`<p class="note" style="margin:0">문제은행에서 정답이나 그림을 확인해야 하는 ${nw.toLocaleString()}문항은 빼고 뽑아요. 문제은행에는 그대로 남아 있어요.</p>`:''}${mkResult(r)}`;
   el.querySelectorAll('[data-part]').forEach(x=>x.indeterminate=true)}
 // keep the lists where they were after a tap
 function mkRe(){const ids=['#mkTree','#mkBk','#mkBr'],s=ids.map(i=>$(i)?.scrollTop||0);mkDraw();ids.forEach((i,k)=>{const t=$(i);if(t)t.scrollTop=s[k]})}
 const mkOpen=h=>{openSheet(`<h2 style="margin:0 0 10px">${h}</h2><div class="f" id="mkB"></div><div class="bar" style="margin:12px 0 0"><button type="button" class="btn ghost" data-close>닫기</button></div>`,1);mkDraw()};
-function mkSheet(){const o=MK&&!MK.sim?MK:null;MK={from:o?.from||'both',bk:o?.bk||new Set(),gs:o?.gs||new Set(),ty:o?.ty||new Set(),open:o?.open||new Set(),ds:o?.ds||new Set(),dn:o?.dn||{},n:o?.n||20,ord:o?.ord||'unit',even:o?.even??true,fresh:o?.fresh||false,kind:o?.kind||'복습테스트',study:tab==='tests'?tsV==='study':!!o?.study,cid:cls&&S.classes[cls]?cls:o?.cid||clsList()[0]?.id||'',date:today(),pick:null};if(o&&o.cid!==MK.cid&&mkOnly(MK)){MK.bk=new Set();mkReset(MK)}MK.title=mkTitle(MK);mkOpen('시험지 만들기');const r=MK;if(!BK.units)bkLoad().then(()=>{if(MK===r)mkRe()})}
+function mkSheet(){const o=MK&&!MK.sim?MK:null;MK={from:o?.from||'both',bk:o?.bk||new Set(),gs:o?.gs||new Set(),ty:o?.ty||new Set(),open:o?.open||new Set(),ds:o?.ds||new Set(),sc:o?.sc||new Set(),dn:o?.dn||{},n:o?.n||20,ord:o?.ord||'unit',even:o?.even??true,fresh:o?.fresh||false,kind:o?.kind||'복습테스트',study:tab==='tests'?tsV==='study':!!o?.study,cid:cls&&S.classes[cls]?cls:o?.cid||clsList()[0]?.id||'',date:today(),pick:null};if(o&&o.cid!==MK.cid&&mkOnly(MK)){MK.bk=new Set();mkReset(MK)}MK.title=mkTitle(MK);mkOpen('시험지 만들기');const r=MK;if(!BK.units)bkLoad().then(()=>{if(MK===r)mkRe()})}
 function mkSimSheet(sid){const src=[...(pick30[sid]||[])];if(!src.length){toast('먼저 오답 문항을 뽑아 주세요');return}
-  MK={sim:sid,from:'both',src,k:2,to:'same',date:today(),kind:'복습테스트',cid:(S.students[sid]?.cids||[]).find(c=>S.classes[c])||'',pick:null};MK.title=mkTitle(MK);mkOpen(`${esc(S.students[sid]?.name||'')} 유사 유형 뽑기`);const r=MK;bkLoad().then(()=>{if(MK===r)mkSim()})}
+  MK={sim:sid,from:'both',sc:new Set(),src,k:2,to:'same',date:today(),kind:'복습테스트',cid:(S.students[sid]?.cids||[]).find(c=>S.classes[c])||'',pick:null};MK.title=mkTitle(MK);mkOpen(`${esc(S.students[sid]?.name||'')} 유사 유형 뽑기`);const r=MK;bkLoad().then(()=>{if(MK===r)mkSim()})}
 const uniqTitle=(t0,c='tests')=>{const same=new Set(Object.values(S[c]).map(x=>x.title));if(!same.has(t0))return t0;let k=2;while(same.has(`${t0} (${k})`))k++;return `${t0} (${k})`};
 const canPrint=x=>!!(x.qid&&!x.bid&&window.QB||x.bid&&x.no&&S.books[x.bid]?.asset);
 const mkName=x=>x.qid&&!x.bid?`문제은행 ${x.unit||''} ${x.qid.split('-').pop()}번`:`${srcName(x)} ${x.no}번`;
@@ -2411,7 +2422,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-tg],
   else if(d.tgm!=null){const u=tree[d.tgm],c=u.types.filter(t=>TG.sel.has(t.id));if(c.length<2){toast('묶을 유형을 2개 이상 골라 주세요');return}g=tgJoin(g,u,c,$(`[data-tgn="${d.tgm}"]`).value.trim()||bigName(c));n=1}
   else g=g.filter(x=>x.id!==d.tgx);
   b.disabled=true;if(await tgSave(g)){TG.sel.clear();if(MK&&!MK.sim)MK.ty=new Set();toast(n?`${n}개 묶음을 만들었어요`:'묶음을 풀었어요');tgDraw()}else b.disabled=false},true);
-document.addEventListener('click',async e=>{const b=e.target.closest('#mkTest,[data-simq],[data-mk],[data-mkg],[data-mko],[data-mkd],[data-mksw],[data-mkrm],[data-mkfrom],[data-mksee],[data-mkstudy]');if(!b||!teacher())return;e.stopPropagation();const d=b.dataset,r=MK;
+document.addEventListener('click',async e=>{const b=e.target.closest('#mkTest,[data-simq],[data-mk],[data-mkg],[data-mko],[data-mkd],[data-mks],[data-mksw],[data-mkrm],[data-mkfrom],[data-mksee],[data-mkstudy]');if(!b||!teacher())return;e.stopPropagation();const d=b.dataset,r=MK;
   if(b.id==='mkTest'){mkSheet();return}
   if(d.simq){mkSimSheet(d.simq);return}
   if(!r)return;const flip=(s,k)=>s.has(k)?s.delete(k):s.add(k);
@@ -2420,6 +2431,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('#mkTest,[d
   else if(d.mksee)mkSee(+d.mksee,b);
   else if(d.mkg!=null){flip(r.gs,d.mkg);r.ty=new Set([...r.ty].filter(k=>!r.gs.size||r.gs.has(k.split(TSEP)[0])));r.pick=null;mkRe()}
   else if(d.mko){flip(r.open,d.mko);mkRe();if(r.open.has(d.mko)&&useBk(r)){const us=BK.units.filter(u=>u.gs+TSEP+uKey(u.unit)===d.mko&&!BK.rows.has(u.id));if(us.length)bkRows(us).then(()=>{if(MK===r)mkRe()},e=>toast(e.message||String(e)))}}
+  else if(d.mks){flip(r.sc,d.mks);if(r.sim)mkSim();else{r.pick=null;mkRe()}}
   else if(d.mkd!=null){flip(r.ds,d.mkd);r.pick=null;mkRe()}
   else if(d.mksw)mkSwap(+d.mksw);
   else if(d.mkrm){r.pick.splice(+d.mkrm,1);if(!r.sim)r.want=r.pick.length;mkRe()}
