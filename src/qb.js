@@ -5,10 +5,13 @@
 //                    source: [year, school, term, exam, number in that exam ('' if unknown), points?, '유사문항'?] of an exam problem (year '26년' or '26학년도', school '9월 고1 학력평가' for national exams); rows give src (text) and from (parts)
 //                    factors: [approach, length of the solution, calculation, reasoning], 1 low - 3 high, 0 unknown; keyword: 1 개념확인, 2 계산력, 3 이해력, 4 추론력, 5 문제해결력, 0 unknown; both estimates
 //   qbx/alias_{xx}   {j: JSON [[gs, unit, type, [bank types], same type or '']]}: names used by the books that were in the app before
+//   qbx/kwrule       {j: JSON weight table of kw.js}, optional
 //   qbp/{unit}_{k}   {n: parts, d: bytes}, further parts in qbp/{unit}_{k}.{i}; a zip with p.json (problems) and i/* (pictures)
 //   qbp/{unit}_base  the same, an HWPX without problems: its styles and page setup are used for export
 import { doc, getDoc, setDoc, writeBatch, Bytes } from 'firebase/firestore';
 import JSZip from 'jszip';
+import { kwFinder, kwRule } from './kw.js';
+import KWT from './kwtable.json';
 
 const DIFF = ['하', '중', '상', '최상'], KATEX = 'https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/';
 const SRI = { js: 'sha384-a1WQdjRj162i159OYq041X6I4K8NenkrI09LlPmiHg0YOb7CR+wJOraXwK9abpnE', css: 'sha384-WwGtaC6ywCHxA5cstpj/3+xIZvTez8dq2IcBQaXRkenHZ7FVVq1ZROtURwfbtTlG' };
@@ -28,7 +31,7 @@ const dice = (A, B) => { let n = 0, a = 0, b = 0; A.forEach(v => a += v); B.forE
 const MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', bmp: 'image/bmp', gif: 'image/gif', svg: 'image/svg+xml' }, ext = n => n.split('.').pop().toLowerCase();
 
 export function initQB({ fs, probe }) {
-  let idx = null; const rowsC = new Map(), packC = new Map(), urls = new Map();
+  let idx = null; const kwC = new Map(), rowsC = new Map(), packC = new Map(), urls = new Map();
   const fail = e => { throw e?.code === 'permission-denied' ? new Error('문제은행은 강사만 볼 수 있어요') : e };
   const get = async (c, id) => { const s = await getDoc(doc(fs, c, id)).catch(fail); return s.exists() ? s.data() : null };
   async function index() { return idx || (idx = (await get('qbx', 'index')) || { units: [] }) }
@@ -109,6 +112,17 @@ export function initQB({ fs, probe }) {
     else if (us.length && us.every(u => bare(u.unit) === bare(us[0].unit) && u.gs === us[0].gs)) out = mix((await rowsAll(us[0].id)).filter(ok)).map(r => ({ ...r, by: 'unit' }));
     return out.slice(0, n);
   }
+  // the weight table for keywords: the one in the bank when a bank file brought it, else the one of this version of the app; j tells one table from another
+  let rul = null;
+  const kwTable = () => rul || (rul = get('qbx', 'kwrule').then(d => { const j = d?.j || JSON.stringify(KWT); return { j, rule: kwRule(JSON.parse(j)) } }).catch(e => { rul = null; throw e }));
+  // finds the keyword of a problem outside the bank among the bank problems of its subject (kw.js); without a subject the unit name tells it, else every subject is searched
+  async function kwIn(gs, unit) {
+    const U = (await index()).units, g = String(gs || '').replace('고2 미적분2', '고3 미적분2'), un = bare(unit);
+    let S = g ? U.filter(u => u.gs === g || u.gs.startsWith(g + ' ')) : []; if (!S.length && un) S = U.filter(u => bare(u.unit) === un); if (!S.length) S = U;
+    const G = [...new Set(S.map(u => u.gs))].sort(), key = G.join('|');
+    if (!kwC.has(key)) kwC.set(key, (async () => { const L = [], us = U.filter(u => G.includes(u.gs)); for (let i = 0; i < us.length; i += 4) L.push(...(await Promise.all(us.slice(i, i + 4).map(u => rows(u.id)))).flat()); return kwFinder(L) })().catch(e => { kwC.delete(key); throw e }));
+    return kwC.get(key);
+  }
   // one HWPX in the app's usual layout (window.QBX comes from app.html); info as in mergeWrong, or null for no cover
   async function hwpx(ids, info) {
     ids = [...new Set(ids)]; if (!ids.length) throw new Error('고른 문항이 없어요');
@@ -156,7 +170,8 @@ export function initQB({ fs, probe }) {
     }
     if (h.units?.length) { idx = null; const cur = await index(), ids = new Set(h.units.map(u => u.id)); const units = [...cur.units.filter(u => !ids.has(u.id)), ...h.units].sort((a, b) => a.gs.localeCompare(b.gs, 'ko') || a.no - b.no); await setDoc(doc(fs, 'qbx', 'index'), { v: 1, units, at: new Date().toISOString() }); idx = null; ali = null; rowsC.clear(); packC.clear() }
     try { localStorage.removeItem(key) } catch (e) { }
+    kwC.clear(); rul = null;
     return h;
   }
-  return { index, rows, byIds, problems, render, similar, hwpx, importFile };
+  return { index, rows, kwIn, kwTable, kwFree: () => kwC.clear(), byIds, problems, render, similar, hwpx, importFile };
 }
