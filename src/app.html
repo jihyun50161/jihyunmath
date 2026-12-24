@@ -1543,7 +1543,7 @@ const bookIco=(sz=12)=>`<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fi
 const planProg=(cid,d)=>{const p=S.plan[cid+'_'+d];if(!p)return '';return [p.done||p.exp||'',...pBooks(p).map(x=>(S.books[x.bid]?.name||x.name||'교재')+(x.rng?' '+x.rng:''))].filter(Boolean).join(' / ')};
 const pBooks=p=>(p&&Array.isArray(p.books)?p.books:[]).filter(x=>x&&(x.bid||x.rng));
 const pBookTxt=x=>`${esc(S.books[x.bid]?.name||x.name||'교재')}${x.rng?' · '+esc(x.rng):''}`;
-const bookGroups=sel=>{const G={};booksOf(['교재']).forEach(b=>{const f=b.bf&&S.bfold?.[b.bf],g=f?'📁 '+bfPath(f):'폴더 없음';(G[g]=G[g]||[]).push(b)});return Object.keys(G).sort((a,c)=>a==='폴더 없음'?1:c==='폴더 없음'?-1:a.localeCompare(c,'ko',{numeric:true})).map(g=>`<optgroup label="${esc(g)}">${G[g].map(b=>`<option value="${b.id}" ${b.id===sel?'selected':''}>${esc(b.name)}</option>`).join('')}</optgroup>`).join('')};
+const bookGroups=sel=>{const G={};booksOf(['교재']).forEach(b=>{const f=b.bf&&S.bfold?.[b.bf],g=f?'📁 '+bfPath(f):'폴더 없음';(G[g]=G[g]||[]).push(b)});return Object.keys(G).sort((a,c)=>a==='폴더 없음'?1:c==='폴더 없음'?-1:lvKey(a).localeCompare(lvKey(c),'ko',{numeric:true})).map(g=>`<optgroup label="${esc(g)}">${G[g].map(b=>`<option value="${b.id}" ${b.id===sel?'selected':''}>${esc(b.name)}</option>`).join('')}</optgroup>`).join('')};
 const bookRow=(x={})=>`<div class="bar plb" style="gap:6px;margin:0"><select name="pb" style="flex:1 1 160px"><option value="">교재 선택</option>${bookGroups(x.bid)}${x.bid&&!S.books[x.bid]?`<option value="${esc(x.bid)}" selected>${esc(x.name||'지운 교재')}</option>`:''}</select><input name="pr" value="${esc(x.rng||'')}" placeholder="예: 25-40번, p.12~15" style="flex:1 1 160px"></div>`;
 function dayHw(ds,cid){const st=!teacher()&&meS()?{...meS(),id:me,cids:meS().cids||[]}:null;const hs=byDate(S.hw).filter(h=>h.date===ds&&(!h.cid||h.cid===cid)&&(!st||forHw(h,st)));
   return `<div class="sec" style="margin-top:12px"><h2 style="margin:0 0 6px">오늘의 과제 <span class="note">${hs.length}개</span></h2>${hs.length?`<div class="list">${hs.map(h=>st?hwRow(h,st,!parent()):`<div class="row"><div class="t"><b>${esc(h.title)}</b><small>${hasItems(h)?h.items.length+'문항':''}${h.due?' · 마감 '+dueTxt(h.due):''}${h.desc?' · '+esc(h.desc):''}</small></div>${hasItems(h)?`<button type="button" class="btn ghost sm" data-hwst="${h.id}">제출 현황</button>`:''}<button type="button" class="btn ghost sm" data-items="hw" data-id="${h.id}">문항 설정</button><button type="button" class="btn sm" data-edhw="${h.id}">수정</button></div>`).join('')}</div>`:'<p class="note" style="margin:0">이 수업일에 낸 과제가 없어요.</p>'}${st?'':`<button type="button" class="btn ghost sm" data-addhw="${ds}" data-cid="${cid}" style="margin-top:8px">+ 이 날 과제 추가</button>`}</div>`}
@@ -1862,7 +1862,9 @@ const bfPath=(f,n=0)=>{const p=f.par&&S.bfold[f.par];return (p&&n<8?bfPath(p,n+1
 // a book problem's name in wrong-answer notes: 상위폴더-하위폴더-교재명 (e.g. LINK2027-대수-1.지수)
 const bfParts=(id,n=0)=>{const f=id&&S.bfold[id];return f&&n<8?[...bfParts(f.par,n+1),f.name||'']:[]};
 const srcName=x=>{const b=x.bid&&S.books[x.bid];return b?/^(LINK|ETCH|DIVE) /.test(b.name)?b.name/* the title already says it all */:[...bfParts(b.bf),b.name].filter(Boolean).join('-'):x.src};
-const bfList=k=>Object.entries(S.bfold||{}).map(([id,f])=>({id,...f,path:bfPath(f)})).filter(f=>!k||f.kind===k).sort((a,b)=>a.path.localeCompare(b.path,'ko',{numeric:true}));
+// LINK, ETCH, DIVE come first and in this order
+const lvKey=p=>String(p).replace(/^(📁 )?(LINK|ETCH|DIVE)(?= ›|$)/,(m,i,l)=>'0'+['LINK','ETCH','DIVE'].indexOf(l));
+const bfList=k=>Object.entries(S.bfold||{}).map(([id,f])=>({id,...f,path:bfPath(f)})).filter(f=>!k||f.kind===k).sort((a,b)=>lvKey(a.path).localeCompare(lvKey(b.path),'ko',{numeric:true}));
 const bkSel=new Set(),bfOpen=new Set(),bfShut=new Set();/* top folders start open (bfShut = closed by hand); sub-folders start closed (bfOpen = opened) */
 const bfIsOpen=(id,dp)=>dp?bfOpen.has(id):!bfShut.has(id);
 document.addEventListener('click',e=>{const x=e.target.closest('[data-bfopen]');if(!x)return;e.stopPropagation();const id=x.dataset.bfopen,S0=x.dataset.dp==='0'?bfShut:bfOpen;S0.has(id)?S0.delete(id):S0.add(id);render()},true);
@@ -2265,7 +2267,7 @@ function mkReset(r){const g=new Set(mkAll(r).map(x=>x.gs));r.gs=new Set([...r.gs
 const mkClsSel=r=>`<label style="flex:1 1 130px">반<select data-mkf="cid">${r.study?`<option value="">전체 반</option>`:''}${clsList().map(c=>`<option value="${esc(c.id)}" ${c.id===r.cid?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>`;
 function mkBooks(r){if(!mkOnly(r))return '';const U=mkUsedBk(r.cid),us=new Set(U.map(o=>o.bid)),R=booksOf(['교재']).filter(b=>!us.has(b.id)),n=[...r.bk].filter(b=>S.books[b]).length,nr=R.filter(b=>r.bk.has(b.id)).length,who=r.cid?'이 반이':'반에서';
   const row=(b,sub)=>`<label style="display:flex;gap:8px;align-items:flex-start;font-size:14px;color:var(--ink);font-weight:400"><input type="checkbox" data-mkb="${esc(b.id)}" ${r.bk.has(b.id)?'checked':''} style="${mkChk}"><span style="min-width:0;overflow-wrap:anywhere">${gsTag(b.gs)} ${esc(b.name||'이름 없음')} <span class="note">${esc([(b.probs||[]).length+'문항',...sub].join(' · '))}</span></span></label>`;
-  const F=[...byKey(R,b=>{const f=b.bf&&S.bfold?.[b.bf];return f?bfPath(f):''})].sort((a,b)=>koCmp(a[0],b[0]));
+  const F=[...byKey(R,b=>{const f=b.bf&&S.bfold?.[b.bf];return f?bfPath(f):''})].sort((a,b)=>koCmp(lvKey(a[0]),lvKey(b[0])));
   return `<div style="${mkBox}"><div class="bar" style="gap:8px;margin:0 0 8px">${mkClsSel(r)}</div>
    <div class="bar" style="margin:0 0 6px;gap:6px"><b>수업에서 쓴 교재</b><span class="note grow">${n?`${n}권 고름`:U.length?'고르지 않으면 아래 목록 전체':''}</span>${n?'<button type="button" class="btn ghost sm" data-mk="bkclear">선택 해제</button>':''}</div>
    ${U.length?`<div id="mkBk" style="display:grid;gap:8px;max-height:30vh;overflow:auto">${U.map(o=>row({id:o.bid,...S.books[o.bid]},[`${[...o.how].join('·')} ${md(o.date)}`,...(r.cid?[]:[[...o.cids].map(cName).join(', ')])])).join('')}</div>`:`<p class="note" style="margin:0">진도표의 사용 교재나 과제에 ${who} 쓴 교재 기록이 아직 없어요. ${n?'':'지금은 내 교재 전체에서 뽑아요. '}아래에서 교재를 직접 고를 수 있어요.</p>`}
@@ -2810,15 +2812,38 @@ const isEx=(c,id,o)=>/^ex[a-z]*\d/.test(id)||/^ex\d+$/.test(o?.sid||'')||/^exh\d
 let cleaning=false;
 async function cleanExamples(){if(cleaning||!teacher())return;const ws=[];for(const c of COLS)for(const [id,o] of Object.entries(S[c]||{}))if(isEx(c,id,o))ws.push([c+'/'+id,null]);if(ws.length){cleaning=true;await saveMany(ws);cleaning=false;toast('예시 학생과 예시 기록을 모두 지웠어요')}plainMig();scMig();vacNames()}
 let scm=false;async function scMig(){if(scm||!teacher())return;scm=true;const ws=[];for(const [k,v] of Object.entries(S.codes||{}))if(k.startsWith('s_')&&v.code){const sid=k.slice(2);ws.push(['priv/sc_'+sid,{code:v.code,sid}],['codes/'+k,{h:await scHash(sid,v.code),sid}])}if(ws.length)await saveMany(ws)}
-// 방학 교재 are called LINK (개념), ETCH (실력), DIVE (심화): "1. 지수 개념" → "LINK 대수 1. 지수". The data files still carry the first names,
-// so this runs at every teacher start and after loading files. Only a first name is changed; a name the teacher typed stays.
-const VACN={개념:'LINK',실력:'ETCH',심화:'DIVE'};let vnm=false;
-async function vacNames(){if(vnm||!teacher()||!db)return;const ws=[];
-  for(const [id,b] of Object.entries(RAW.books||{})){const m=id.startsWith('vac_')&&String(b.name||'').match(/^(\d+\. .+) (개념|실력|심화)$/);if(m)ws.push(['books/'+id,{...b,name:[VACN[m[2]],String(b.gs||'').replace(/^\S+\s+/,''),m[1]].filter(Boolean).join(' ')}])}
-  for(const [id,f] of Object.entries(S.bfold||{})){const m=id.startsWith('vac_')&&String(f.name||'').match(/^(\d+\. )(개념|실력|심화)$/);if(m)ws.push(['bfold/'+id,{...f,name:m[1]+VACN[m[2]]}])}
-  if(!ws.length)return;vnm=true;
-  /* straight to books/: the problems of these books live in tbooks/ and are not touched */
-  try{for(let i=0;i<ws.length;i+=10)await Promise.all(ws.slice(i,i+10).map(([p,o])=>db.doc(p).set(o)));toast('방학 교재 이름을 LINK·ETCH·DIVE로 바꿨어요')}catch(e){toast('방학 교재 이름을 바꾸지 못했어요: '+(e.message||e.code||e))}vnm=false}
+// 교재 folders are LINK (개념), ETCH (실력), DIVE (심화), each with one sub-folder per subject. The data files still bring 방학 교재 as
+// 방학 교재 › 고2 대수 › 1. 개념 with names like "1. 지수 개념", so this runs at every teacher start and after loading files:
+// first names become "LINK 대수 1. 지수", books still inside the 방학 교재 folder (vac) go to 단계 › 과목, and the emptied vac folders are deleted.
+// A name the teacher typed and a book the teacher put elsewhere stay. Ids never change, so 과제, 성적 and 진도표 keep their books.
+const LVS=['LINK','ETCH','DIVE'],VACN={개념:'LINK',실력:'ETCH',심화:'DIVE'},subjOf=gs=>String(gs||'').replace(/^\S+\s+/,'')||'기타';
+function vacPlan(){
+  const F=S.bfold||{},B=RAW.books||{},mk=[],bw=[],last=[],
+    old=Object.entries(F).find(([,f])=>f.kind==='교재'&&!f.par&&f.name==='LINK2027'),
+    inVac=(id,n=0)=>!!id&&n<9&&(/^vac(_|$)/.test(id)||inVac(F[id]?.par,n+1)),
+    lvIn=(id,n=0)=>{const f=F[id];if(!f||n>8)return '';const m=String(f.name).match(/^(?:\d+\. )?(LINK|ETCH|DIVE|개념|실력|심화)$/);return m?VACN[m[1]]||m[1]:lvIn(f.par,n+1)},
+    find=(nm,par)=>(Object.entries(F).find(([id,f])=>f.kind==='교재'&&f.name===nm&&(f.par||'')===par&&!inVac(id))||[])[0],
+    need=(id,o)=>{if(!F[id]&&!mk.some(([p])=>p==='bfold/'+id))mk.push(['bfold/'+id,o]);return id},
+    top=l=>find(l,'')||(l==='LINK'&&old?old[0]:need('lv_'+l,{kind:'교재',name:l})),
+    sub=(l,sj)=>{const t=top(l);return find(sj,t)||need('lv_'+l+'_'+sj.replace(/\//g,'-'),{kind:'교재',name:sj,par:t})};
+  for(const [id,b] of Object.entries(B)){
+    if(b.kind!=='교재')continue;
+    const o={...b},vac=id.startsWith('vac_'),m=vac&&String(b.name||'').match(/^(\d+\. .+) (개념|실력|심화)$/);
+    if(m)o.name=[VACN[m[2]],subjOf(b.gs),m[1]].join(' ');
+    // the teacher's own first books, once, together with their folder: marked (2027) because 방학 교재 has books of the same title
+    if(!vac&&old&&/^\d+\. /.test(b.name||'')&&(b.bf===old[0]||F[b.bf]?.par===old[0]))o.name=`LINK ${subjOf(b.gs)} ${b.name} (2027)`;
+    if(inVac(b.bf)){const l=(String(o.name).match(/^(LINK|ETCH|DIVE) /)||[])[1]||(vac&&LVS[+id.slice(-1)])||lvIn(b.bf)||'LINK';o.bf=sub(l,subjOf(b.gs))}
+    if(o.name!==b.name||o.bf!==b.bf)bw.push(['books/'+id,o]);
+  }
+  if(old&&!find('LINK',''))last.push(['bfold/'+old[0],{...F[old[0]],name:'LINK'}]);
+  for(const id of Object.keys(F))if(F[id].kind==='교재'&&inVac(id))last.push(['bfold/'+id,null]);
+  return [mk,bw,last];
+}
+let vnm=false;
+async function vacNames(){if(vnm||!teacher()||!db)return;const P=vacPlan();if(!P.some(w=>w.length))return;vnm=true;
+  /* in this order, so that a stop half way is finished at the next start. Straight to books/: the problems of 방학 교재 live in tbooks/ and are not touched */
+  try{for(const ws of P)for(let i=0;i<ws.length;i+=10)await Promise.all(ws.slice(i,i+10).map(([p,o])=>o?db.doc(p).set(o):db.doc(p).delete()));toast('교재를 LINK·ETCH·DIVE 폴더로 정리했어요')}
+  catch(e){toast('교재 폴더를 정리하지 못했어요: '+(e.message||e.code||e))}vnm=false}
 let pmig=false;async function plainMig(){if(pmig||!teacher())return;const ws=[];for(const [c,K] of [['books','probs'],['tests','items'],['hw','items']])for(const [id,o] of Object.entries(S[c]||{})){const fixA=x=>{let a=x.ans;if(c==='books'&&badAns(a)&&x.note)a=ansFrom(x.note);else if(c!=='books'&&badAns(a)&&x.bid&&S.books[x.bid]){const P=S.books[x.bid].probs?.[(+x.no||0)-1];if(P)a=badAns(P.ans)&&P.note?ansFrom(P.note):P.ans}return plainAns(a)};if((o[K]||[]).some(x=>PLN.test(String(x.ans??''))||badAns(x.ans)))ws.push([c+'/'+id,{...o,[K]:o[K].map(x=>({...x,ans:fixA(x)}))}])}if(!ws.length)return;pmig=true;await saveMany(ws);pmig=false}
 function mergePriv(){const o={};for(const [id,v] of Object.entries(RAW.students)){o[id]={...v,...(S.priv[id]||{})}}S.students=o}
 const mergeTb=()=>{const o={};for(const [id,b] of Object.entries(RAW.books||{}))o[id]=b.tp?{...b,...(RAW.tbooks?.[id]||{})}:b;S.books=o};
