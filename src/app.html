@@ -714,7 +714,21 @@ function rpStudent(s){const F=PB.rp.F,T=rpTests(s,F),H=rpHws(s,F),A=rpAtt(s,F),h
    <div class="sec"><h2>성적 추이</h2><div class="cols">${rpTrend(T,'복습테스트')}${rpTrend(T,'주간테스트')}</div></div>
    <div class="sec"><h2>테스트 결과 <span class="note">${T.length}개</span></h2>${T.length?`<div class="scroll"><table><thead><tr><th>날짜</th><th>테스트</th><th>점수</th><th>반평균</th><th>석차</th><th>오답</th><th></th></tr></thead><tbody>${T.map(tRow).join('')}</tbody></table></div>${twBox(tT,'twrong',1)}`:'<p class="note">이 기간에 본 테스트가 없어요.</p>'}</div>
    <div class="sec"><h2>과제 결과 <span class="note">${H.length}개</span></h2>${H.length?`<div class="scroll"><table><thead><tr><th>날짜</th><th>과제</th><th>완성도</th><th>정답률</th><th>성취도</th><th>오답</th><th></th></tr></thead><tbody>${hr.map(hRow).join('')}</tbody></table></div>${twBox(tH,'hwwrong',1)}`:'<p class="note">이 기간에 과제가 없어요.</p>'}</div>
+   <div class="sec"><h2>문항 성질 분석</h2>${kwHtml(s,F)}</div>
    <div class="sec"><h2>취약 단원·유형</h2>${weakHtml(s,false,false,F)}</div>`}
+// 문항 성질 분석: the share of right first answers for each keyword on a pentagon. Fewer than KWMIN problems: hollow dot; none: no dot, and the shape stays open there
+const KWMIN=5;
+function kwHtml(s,F){const log=itemLog(s).filter(x=>pbIn(F,x.date)),R=KW.slice(1).map((k,i)=>{const L=log.filter(x=>kwOf(x)===i+1),ok=L.filter(x=>x.ok).length;return{k,n:L.length,ok,p:L.length?Math.round(ok/L.length*100):null}}),n=R.reduce((a,o)=>a+o.n,0);
+  if(!n)return `<p class="note">${log.length?'이 기간에 푼 문항에 아직 키워드가 없어요. 키워드가 들어오면 자동으로 나와요.':'이 기간에 푼 문항이 없어요.'}</p>`;
+  const cx=170,cy=140,r=88,pt=(i,v)=>{const a=(i*72-90)*Math.PI/180;return[cx+r*v/100*Math.cos(a),cy+r*v/100*Math.sin(a)]},xy=(i,v)=>pt(i,v).map(z=>z.toFixed(1)).join(','),ring=v=>`<polygon points="${R.map((_,i)=>xy(i,v)).join(' ')}" fill="none" stroke="var(--line)"/>`,full=R.every(o=>o.n);
+  const line=full?`<polygon points="${R.map((o,i)=>xy(i,o.p)).join(' ')}" fill="var(--blue2)" fill-opacity=".16" stroke="var(--blue2)" stroke-width="2" stroke-linejoin="round"/>`:R.map((o,i)=>{const j=(i+1)%5;return o.n&&R[j].n?`<path d="M${xy(i,o.p)}L${xy(j,R[j].p)}" stroke="var(--blue2)" stroke-width="2" stroke-linecap="round"/>`:''}).join('');
+  const lab=R.map((o,i)=>{const[x,y]=pt(i,118),an=['middle','start','start','end','end'][i],dy=[-10,0,8,8,0][i];return `<text x="${x.toFixed(1)}" y="${(y+dy).toFixed(1)}" text-anchor="${an}" font-size="13" fill="var(--ink)">${o.k}<tspan x="${x.toFixed(1)}" dy="16" font-weight="700" fill="${o.n?'var(--ink)':'var(--mute)'}">${o.n?o.p+'%':'기록 없음'}</tspan></text>`}).join('');
+  const dots=R.map((o,i)=>{if(!o.n)return '';const[x,y]=pt(i,o.p).map(z=>z.toFixed(1)),few=o.n<KWMIN;return `<g><title>${o.k} ${o.p}% (${o.n}문항 중 ${o.ok}문항 정답)</title><circle cx="${x}" cy="${y}" r="14" fill="transparent"/><circle cx="${x}" cy="${y}" r="4.5" fill="${few?'var(--card)':'var(--blue2)'}" stroke="${few?'var(--blue2)':'var(--card)'}" stroke-width="2"/></g>`}).join('');
+  const E=R.filter(o=>o.n>=KWMIN).sort((a,b)=>b.p-a.p),hi=E[0],lo=E[E.length-1],nm=p=>E.filter(o=>o.p===p).map(o=>o.k).join('·');
+  const say=E.length<2?'':hi.p===lo.p?`<p style="margin:0 0 8px">문항 성질에 따른 차이가 없어요.</p>`:`<p style="margin:0 0 8px;word-break:keep-all">가장 강한 부분은 <b>${nm(hi.p)}</b>(${hi.p}%), 보완할 부분은 <b>${nm(lo.p)}</b>(${lo.p}%)이에요.</p>`;
+  return `<div class="cols" style="align-items:center"><svg viewBox="0 0 340 270" role="img" aria-label="문항 성질별 정답률: ${R.map(o=>o.k+' '+(o.n?o.p+'%':'기록 없음')).join(', ')}" style="width:100%;max-width:400px;margin:0 auto;display:block">${[25,50,75,100].map(ring).join('')}${R.map((_,i)=>`<path d="M${cx},${cy}L${xy(i,100)}" stroke="var(--line)"/>`).join('')}${line}${dots}${lab}</svg>
+   <div>${say}<table><thead><tr><th>문항 성질</th><th>정답률</th><th>정답/문항</th></tr></thead><tbody>${R.map(o=>`<tr><td>${o.k}</td><td>${o.n?`<b>${o.p}%</b>`:'<span class="note">기록 없음</span>'}${o.n&&o.n<KWMIN?' <span class="note">문항 적음</span>':''}</td><td>${o.n?o.ok+'/'+o.n:'–'}</td></tr>`).join('')}</tbody></table></div></div>
+   <p class="note" style="margin:8px 0 0">바깥쪽일수록 정답률이 높아요. 처음 낸 답 기준이고, 문항의 성질은 추정한 값이에요.${n<log.length?` 푼 ${log.length}문항 중 키워드가 있는 ${n}문항으로 계산했어요.`:''}${R.some(o=>o.n&&o.n<KWMIN)?` ${KWMIN}문항보다 적게 푼 성질은 빈 점으로 표시했으니 참고만 해 주세요.`:''}</p>`}
 function rpClass(cid){const F=PB.rp.F,ss=studs().filter(s=>inC(s,cid));if(!ss.length)return '<div class="empty">이 반에 배정된 학생이 없어요.</div>';
   const R=ss.map(s=>{const T=rpTests(s,F),H=rpHws(s,F),A=rpAtt(s,F),hr=H.map(h=>hwResZ(h,s.id));return{s,n:A.length,att:A.length?Math.round(A.filter(a=>a.status!=='결석').length/A.length*100):null,late:A.filter(a=>a.status==='지각').length,abs:A.filter(a=>a.status==='결석').length,hn:H.length,miss:hr.filter(r=>!r||r.miss).length,done:avg(hr.map(r=>r?+r.done||0:0)),rate:avg(hr.filter(r=>r&&r.auto).map(r=>r.rate)),rv:kAvg(T,'복습테스트'),wk:kAvg(T,'주간테스트')}});
   const col=(v,lo)=>v==null?'':v<lo?'color:var(--acc);font-weight:700':'';
@@ -1894,7 +1908,7 @@ function qbSheet(){openSheet(`<h2 style="margin:0 0 6px">문제은행·교재 �
 async function qbNow(){const e=$('#qbNow');if(!e)return;try{const {units}=await QB.index(),m={};units.forEach(u=>m[u.gs]=(m[u.gs]||0)+u.n);e.textContent=units.length?'지금 들어 있는 문제은행: '+Object.entries(m).map(([g,n])=>`${g} ${n.toLocaleString()}문항`).join(', '):'아직 들어 있는 문제은행이 없어요.'}catch(x){e.textContent=x.message}}
 document.addEventListener('click',async e=>{const b=e.target.closest('#qbOpen,#qbGo');if(!b||!teacher())return;e.stopPropagation();if(b.id==='qbOpen'){qbSheet();return}
   const L=[...($('#qbF').files||[])];if(!L.length){toast('자료 파일을 골라 주세요');return}b.disabled=true;const done=[],m=$('#qbMsg');
-  try{for(const f of L){const h=await QB.importFile(f,(i,n,nm)=>{m.textContent=[...done,`${nm} 넣는 중… ${Math.floor(i/n*100)}%`].join('\n')});done.push(`✓ ${h.name}`);m.textContent=done.join('\n')}m.textContent=[...done,'모두 넣었어요.'].join('\n');bkReset();qbNow();setTimeout(()=>dfSync().catch(e=>toast('난이도를 문제은행과 맞추지 못했어요: '+(e.message||e))),2500);setTimeout(vacNames,1500);setTimeout(dupBook,4000)}
+  try{for(const f of L){const h=await QB.importFile(f,(i,n,nm)=>{m.textContent=[...done,`${nm} 넣는 중… ${Math.floor(i/n*100)}%`].join('\n')});done.push(`✓ ${h.name}`);m.textContent=done.join('\n')}m.textContent=[...done,'모두 넣었어요.'].join('\n');bkReset();qbNow();setTimeout(()=>dfSync().catch(e=>toast('난이도를 문제은행과 맞추지 못했어요: '+(e.message||e))),2500);setTimeout(vacNames,1500);setTimeout(dupBook,4000);kwSoon()}
   catch(x){m.textContent=[...done,'멈췄어요: '+(x.message||x)+'\n같은 파일을 다시 고르면 이어서 넣어요.'].join('\n');bkReset()}b.disabled=false},true);
 function bfPick(k,pre){
   const F=bfList(k);
@@ -1978,7 +1992,7 @@ async function anaAll(say){let nb=0,nt=0;const books=Object.entries(S.books).fil
   say('테스트·과제에 넣는 중…');const ws=[];
   for(const c of ['tests','hw'])for(const[id,o]of Object.entries(S[c])){if(!hasItems(o))continue;let ch=0;const it=o.items.map(x=>{const P=x.bid&&S.books[x.bid]?.probs?.[(+x.no||0)-1];if(!P)return x;const y={...x,unit:x.unit||P.unit||'',type:x.type||P.type||'',diff:P.diff||x.diff||'',ans:x.ans||plainAns(P.ans||'')};if(y.unit!==x.unit||y.type!==x.type||y.diff!==x.diff||y.ans!==x.ans)ch=1;return y});if(ch){ws.push([c+'/'+id,{...o,items:it}]);nt++}}
   for(let i=0;i<ws.length;i+=200)await saveMany(ws.slice(i,i+200));return{nb,nt}}
-// what a 문제은행 problem asks for: one keyword (KW, 1-5) beside its 난이도; the four scores behind it only in 문제 보기. Estimates, read from the bank only for the teacher and never saved elsewhere
+// what a 문제은행 problem asks for: one keyword (KW, 1-5) beside its 난이도; the four scores behind it only in 문제 보기. Estimates; the four scores never leave the bank, the keyword of used problems is copied for the 리포트 (kwSync)
 const KW=['','개념확인','계산력','이해력','추론력','문제해결력'],kwTag=k=>KW[k]?`<span class="tag" title="추정한 값이에요" style="white-space:nowrap">${KW[k]}</span>`:'';
 const facTx=x=>{const f=x.fac||[],L=[['접근',f[0]],['풀이',f[1],['짧음','보통','긺']],['계산',f[2]],['추론',f[3]]].filter(y=>y[1]).map(([n,v,w])=>n+'\u00a0'+(w||['낮음','보통','높음'])[v-1]);if(KW[x.kw])L.unshift(KW[x.kw]);return L.length?'추정: '+L.join(' · '):''};
 // the place of the keyword; facFill reads what is missing after the screen is drawn
@@ -2002,6 +2016,18 @@ const dfSync=()=>dfRun||(dfRun=(async()=>{if(!window.QB||!teacher()||!db)return 
   await db.doc('config/bankdiff').set({at,done:today()+'T'+nowHMS()});if(n)toast(`문항 ${n.toLocaleString()}개의 난이도를 문제은행과 맞췄어요`);return n})().finally(()=>{dfRun=null}));
 // once for each change of the bank, when the teacher opens the app
 async function dfCheck(n=0){if(!window.QB||!teacher())return;if(mode!=='ready'||!RAW.tbooks||!stIn){if(n<30)setTimeout(()=>dfCheck(n+1),2000);return}try{const{units,at}=await QB.index();if(units.length&&(!S.config.bankdiff||S.config.bankdiff.at!==(at||'')))await dfSync()}catch(e){}}
+// 리포트 counts by keyword, and students and parents cannot read the bank: config/kw keeps the keywords of the problems that tests and homework use.
+//   {sig, at, b:{textbook id: one digit per problem, 0 unknown}, q:{bank unit: {number: keyword}}}; sig tells whether the problems or the bank changed
+const kwOf=it=>{const K=S.config.kw;if(!K)return 0;const [u,n]=String(it.qid||'').split('-');return +(it.qid?K.q?.[u]?.[n]:it.bid?K.b?.[it.bid]?.[(+it.no||0)-1]:0)||0};
+const kwHash=t=>{let h=5381;for(let i=0;i<t.length;i++)h=(h*33^t.charCodeAt(i))>>>0;return h.toString(36)+t.length.toString(36)};
+let kwRun=null,kwT=0;
+const kwSync=()=>kwRun||(kwRun=(async()=>{if(!window.QB||!teacher()||!db||mode!=='ready'||!RAW.tbooks)return;const{units,at=''}=await QB.index(),old=S.config.kw;if(!units.length||old&&(old.at||'')>at)return;
+  const B=new Set(),Q=new Set();['tests','hw'].forEach(c=>Object.values(S[c]).forEach(o=>(o.items||[]).forEach(x=>{if(x.qid)Q.add(x.qid);else if(x.bid)B.add(x.bid)})));
+  const P=[...B].sort().map(b=>[b,(S.books[b]?.probs||[]).map(p=>p.qid||'')]).filter(x=>x[1].some(Boolean)),sig=kwHash(JSON.stringify([at,P,[...Q].sort()]));if(old?.sig===sig)return;
+  const have=new Set(units.map(u=>u.id)),us=[...new Set([...Q,...P.flatMap(x=>x[1])].map(q=>q.split('-')[0]))].filter(u=>have.has(u)),D=new Map();for(let i=0;i<us.length;i+=4)await Promise.all(us.slice(i,i+4).map(async u=>(await QB.rows(u)).forEach(x=>KW[x.kw]&&D.set(x.id,x.kw))));
+  const b={},q={};P.forEach(([id,L])=>{const t=L.map(x=>D.get(x)||0).join('');if(/[1-9]/.test(t))b[id]=t});Q.forEach(x=>{if(D.has(x)){const[u,n]=x.split('-');(q[u]=q[u]||{})[n]=D.get(x)}});
+  await db.doc('config/kw').set({sig,at,b,q})})().catch(()=>{}).finally(()=>{kwRun=null}));
+const kwSoon=()=>{if(!teacher())return;clearTimeout(kwT);kwT=setTimeout(()=>kwRun||mode!=='ready'||!RAW.tbooks?kwSoon():kwSync(),3000)};
 // review tests copy textbook problems as they are: find each problem in the textbooks by its text and take its 단원·유형·난이도
 const pvKey=t=>String(t||'').replace(/\s+/g,'').replace(/^[\d.)\]번]+/,'');
 const bigr=t=>{const m=new Map();for(let i=0;i<t.length-1;i++){const g=t.slice(i,i+2);m.set(g,(m.get(g)||0)+1)}return m};
@@ -2886,7 +2912,7 @@ async function dupBook(n=0){const keep='my1kvl5mjre2',cp='vac_m201_1';if(!teache
 let pmig=false;async function plainMig(){if(pmig||!teacher())return;const ws=[];for(const [c,K] of [['books','probs'],['tests','items'],['hw','items']])for(const [id,o] of Object.entries(S[c]||{})){const fixA=x=>{let a=x.ans;if(c==='books'&&badAns(a)&&x.note)a=ansFrom(x.note);else if(c!=='books'&&badAns(a)&&x.bid&&S.books[x.bid]){const P=S.books[x.bid].probs?.[(+x.no||0)-1];if(P)a=badAns(P.ans)&&P.note?ansFrom(P.note):P.ans}return plainAns(a)};if((o[K]||[]).some(x=>PLN.test(String(x.ans??''))||badAns(x.ans)))ws.push([c+'/'+id,{...o,[K]:o[K].map(x=>({...x,ans:fixA(x)}))}])}if(!ws.length)return;pmig=true;await saveMany(ws);pmig=false}
 function mergePriv(){const o={};for(const [id,v] of Object.entries(RAW.students)){o[id]={...v,...(S.priv[id]||{})}}S.students=o}
 const mergeTb=()=>{const o={};for(const [id,b] of Object.entries(RAW.books||{}))o[id]=b.tp?{...b,...(RAW.tbooks?.[id]||{})}:b;S.books=o};
-let tSubs=null,stIn=false;function subT(){if(tSubs||!db)return;setTimeout(dfCheck,3000);tSubs=['priv','cons','tbooks','study'].map(k=>db.collection(k).onSnapshot(snap=>{const o={};snap.docs.forEach(d=>o[d.id]=d.data());if(k==='tbooks'){RAW.tbooks=o;mergeTb()}else S[k]=o;if(k==='study')stIn=true;if(k==='priv')mergePriv();if(mode==='ready'){if(k==='priv')setTimeout(movePriv,600);render()}},()=>{}))}
+let tSubs=null,stIn=false;function subT(){if(tSubs||!db)return;setTimeout(dfCheck,3000);tSubs=['priv','cons','tbooks','study'].map(k=>db.collection(k).onSnapshot(snap=>{const o={};snap.docs.forEach(d=>o[d.id]=d.data());if(k==='tbooks'){RAW.tbooks=o;mergeTb()}else S[k]=o;if(k==='study')stIn=true;if(k==='tbooks')kwSoon();if(k==='priv')mergePriv();if(mode==='ready'){if(k==='priv')setTimeout(movePriv,600);render()}},()=>{}))}
 let moving=false;async function movePriv(){if(moving||!teacher())return;const ws=[];for(const [id,v] of Object.entries(RAW.students))if(PF.some(k=>k in v))ws.push(['students/'+id,{...v,...(S.priv[id]||{}),...Object.fromEntries(PF.filter(k=>k in v&&!(S.priv[id]&&k in S.priv[id])).map(k=>[k,v[k]]))}]);if(!ws.length)return;moving=true;await saveMany(ws);moving=false}
 // new-version check: GitHub Pages caches pages for a few minutes; offer a reload when a newer build is live
 async function verCheck(){if(!window.APPV||location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();if(j.v&&j.v!==window.APPV&&!document.getElementById('newv')){const d=document.createElement('button');d.id='newv';d.type='button';d.textContent='새 버전이 있어요 · 눌러서 새로고침';d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:12px;z-index:99;background:var(--blue);color:#fff;border:0;border-radius:99px;padding:10px 18px;font:inherit;font-weight:700;box-shadow:0 4px 16px rgba(0,0,0,.25);cursor:pointer';d.onclick=()=>location.reload();document.body.appendChild(d)}}catch(e){}}
@@ -2901,7 +2927,7 @@ const timer=setTimeout(()=>{if(mode!=='ready')$('#view').innerHTML='<div class="
     if(role==='teacher'&&!canEdit)role=null;lgRole=canEdit?'teacher':'student';tab=role==='teacher'?'home':'shome';
     let first=true;if(canEdit)subT();
     COLS.forEach(k=>db.collection(k).onSnapshot(snap=>{
-      const o={};snap.docs.forEach(d=>o[d.id]=k==='hwsub'?firstFill(d.data()):d.data());if(k==='students'){RAW.students=o;mergePriv()}else if(k==='books'){RAW.books=o;mergeTb()}else S[k]=o;live[k]=true;
+      const o={};snap.docs.forEach(d=>o[d.id]=k==='hwsub'?firstFill(d.data()):d.data());if(k==='students'){RAW.students=o;mergePriv()}else if(k==='books'){RAW.books=o;mergeTb()}else S[k]=o;live[k]=true;if(k==='tests'||k==='hw'||k==='books')kwSoon();
       if(COLS.every(c=>live[c])){if(mode!=='ready'){mode='ready';clearTimeout(timer)}
         if(first){first=false;full();setTimeout(cleanExamples,500)}else if(k==='students'||k==='classes'){drawChrome();drawTools();render()}else render()}
     },err=>{clearTimeout(timer);$('#view').innerHTML='<div class="empty">데이터를 불러오지 못했어요.</div>'}));
