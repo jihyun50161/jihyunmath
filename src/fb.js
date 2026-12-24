@@ -85,6 +85,19 @@ window.FB = {
     } finally { await deleteApp(sec).catch(() => { }) }
     await signOut(auth); await signInWithEmailAndPassword(auth, await tMail(id), tPass(pw));
   },
+  // 유사 문항 찾기: contents first, the request itself last (it starts the reading). files: [{u8, type, name}] or text: JSON of the problems read in the browser
+  sim: {
+    async send(id, meta, files, text, say = () => { }) {
+      const L = [], N = files.reduce((a, f) => a + Math.ceil(f.u8.length / CHUNK), 0); let k = 0;
+      for (const [i, f] of files.entries()) { const n = Math.ceil(f.u8.length / CHUNK); for (let j = 0; j < n; j++) { await setDoc(doc(fs, 'simf', id + '_' + i + '_' + j), { d: toBytes(f.u8.subarray(j * CHUNK, (j + 1) * CHUNK)) }); say(++k / N) } L.push({ n, type: f.type, size: f.u8.length, name: f.name }) }
+      if (text) await setDoc(doc(fs, 'simf', id + '_t'), { j: text });
+      await setDoc(doc(fs, 'simup', id), { ...meta, files: L, st: text ? 'text' : 'up' });
+    },
+    async file(id, i, f) { const P = await Promise.all([...Array(f.n)].map((_, j) => getDoc(doc(fs, 'simf', id + '_' + i + '_' + j)))); return new Blob(P.map(d => d.data().d.toUint8Array()), { type: f.type }) },
+    async text(id) { const d = await getDoc(doc(fs, 'simf', id + '_t')); return JSON.parse(d.data().j) },
+    async get(id) { const d = await getDoc(doc(fs, 'simr', id)); return d.exists() ? d.data() : null },
+    async del(id, files) { const b = writeBatch(fs); (files || []).forEach((f, i) => { for (let j = 0; j < f.n; j++) b.delete(doc(fs, 'simf', id + '_' + i + '_' + j)) }); b.delete(doc(fs, 'simf', id + '_t')); b.delete(doc(fs, 'simr', id)); b.delete(doc(fs, 'simup', id)); await b.commit() }
+  },
   async importAll(data, onStep) {
     let n = 0; const jobs = [];
     for (const [c, docs] of Object.entries(data)) for (const [id, v] of Object.entries(docs)) jobs.push([c, id, v]);

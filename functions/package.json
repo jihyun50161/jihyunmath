@@ -2,9 +2,13 @@
   "name": "jhyunmath-functions",
   "private": true,
   "main": "index.js",
-  "engines": { "node": "22" },
+  "engines": {
+    "node": "22"
+  },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "firebase-admin": "^12.7.0",
-    "firebase-functions": "^6.1.0"
+    "firebase-functions": "^6.1.0",
+    "pdf-lib": "^1.17.1"
   }
 }
