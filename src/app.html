@@ -734,13 +734,13 @@ function rpStudent(s){const F=PB.rp.F,T=rpTests(s,F),H=rpHws(s,F),A=rpAtt(s,F),h
    <div class="sec"><h2>과제 결과 <span class="note">${H.length}개</span></h2>${H.length?`<div class="scroll"><table><thead><tr><th>날짜</th><th>과제</th><th>완성도</th><th>정답률</th><th>성취도</th><th>오답</th><th></th></tr></thead><tbody>${hr.map(hRow).join('')}</tbody></table></div>${twBox(tH,'hwwrong',1)}`:'<p class="note">이 기간에 과제가 없어요.</p>'}</div>
    <div class="sec"><h2>문항 성질 분석</h2>${kwHtml(s,F)}</div>
    <div class="sec"><h2>취약 단원·유형</h2>${weakHtml(s,false,false,F)}</div>`}
-// 문항 성질 분석: the share of right first answers for each keyword on a pentagon. Fewer than KWMIN problems: hollow dot; none: no dot, and the shape stays open there
+// 문항 성질 분석: the share of right first answers for each keyword on a square, one corner each. Fewer than KWMIN problems: hollow dot; none: no dot, and the shape stays open there
 const KWMIN=5;
-function kwHtml(s,F){const log=itemLog(s).filter(x=>pbIn(F,x.date)),R=KW.slice(1).map((k,i)=>{const L=log.filter(x=>kwOf(x)===i+1),ok=L.filter(x=>x.ok).length;return{k,n:L.length,ok,p:L.length?Math.round(ok/L.length*100):null}}),n=R.reduce((a,o)=>a+o.n,0);
+function kwHtml(s,F){const log=itemLog(s).filter(x=>pbIn(F,x.date)),R=KW.slice(2).map((k,i)=>{const L=log.filter(x=>kwOf(x)===i+2),ok=L.filter(x=>x.ok).length;return{k,n:L.length,ok,p:L.length?Math.round(ok/L.length*100):null}}),n=R.reduce((a,o)=>a+o.n,0);
   const nr=log.filter(kwNear).length;if(!n)return `<p class="note">${log.length?'이 기간에 푼 문항에 아직 키워드가 없어요. 키워드가 들어오면 자동으로 나와요.':'이 기간에 푼 문항이 없어요.'}</p>`;
-  const cx=170,cy=140,r=88,pt=(i,v)=>{const a=(i*72-90)*Math.PI/180;return[cx+r*v/100*Math.cos(a),cy+r*v/100*Math.sin(a)]},xy=(i,v)=>pt(i,v).map(z=>z.toFixed(1)).join(','),ring=v=>`<polygon points="${R.map((_,i)=>xy(i,v)).join(' ')}" fill="none" stroke="var(--line)"/>`,full=R.every(o=>o.n);
-  const line=full?`<polygon points="${R.map((o,i)=>xy(i,o.p)).join(' ')}" fill="var(--blue2)" fill-opacity=".16" stroke="var(--blue2)" stroke-width="2" stroke-linejoin="round"/>`:R.map((o,i)=>{const j=(i+1)%5;return o.n&&R[j].n?`<path d="M${xy(i,o.p)}L${xy(j,R[j].p)}" stroke="var(--blue2)" stroke-width="2" stroke-linecap="round"/>`:''}).join('');
-  const lab=R.map((o,i)=>{const[x,y]=pt(i,118),an=['middle','start','start','end','end'][i],dy=[-10,0,8,8,0][i];return `<text x="${x.toFixed(1)}" y="${(y+dy).toFixed(1)}" text-anchor="${an}" font-size="13" fill="var(--ink)">${o.k}<tspan x="${x.toFixed(1)}" dy="16" font-weight="700" fill="${o.n?'var(--ink)':'var(--mute)'}">${o.n?o.p+'%':'기록 없음'}</tspan></text>`}).join('');
+  const cx=170,cy=140,r=88,pt=(i,v)=>{const a=(i*90-90)*Math.PI/180;return[cx+r*v/100*Math.cos(a),cy+r*v/100*Math.sin(a)]},xy=(i,v)=>pt(i,v).map(z=>z.toFixed(1)).join(','),ring=v=>`<polygon points="${R.map((_,i)=>xy(i,v)).join(' ')}" fill="none" stroke="var(--line)"/>`,full=R.every(o=>o.n);
+  const line=full?`<polygon points="${R.map((o,i)=>xy(i,o.p)).join(' ')}" fill="var(--blue2)" fill-opacity=".16" stroke="var(--blue2)" stroke-width="2" stroke-linejoin="round"/>`:R.map((o,i)=>{const j=(i+1)%4;return o.n&&R[j].n?`<path d="M${xy(i,o.p)}L${xy(j,R[j].p)}" stroke="var(--blue2)" stroke-width="2" stroke-linecap="round"/>`:''}).join('');
+  const lab=R.map((o,i)=>{const[x,y]=pt(i,118),an=['middle','start','middle','end'][i],dy=[-10,-3,4,-3][i];return `<text x="${x.toFixed(1)}" y="${(y+dy).toFixed(1)}" text-anchor="${an}" font-size="13" fill="var(--ink)">${o.k}<tspan x="${x.toFixed(1)}" dy="16" font-weight="700" fill="${o.n?'var(--ink)':'var(--mute)'}">${o.n?o.p+'%':'기록 없음'}</tspan></text>`}).join('');
   const dots=R.map((o,i)=>{if(!o.n)return '';const[x,y]=pt(i,o.p).map(z=>z.toFixed(1)),few=o.n<KWMIN;return `<g><title>${o.k} ${o.p}% (${o.n}문항 중 ${o.ok}문항 정답)</title><circle cx="${x}" cy="${y}" r="14" fill="transparent"/><circle cx="${x}" cy="${y}" r="4.5" fill="${few?'var(--card)':'var(--blue2)'}" stroke="${few?'var(--blue2)':'var(--card)'}" stroke-width="2"/></g>`}).join('');
   const E=R.filter(o=>o.n>=KWMIN).sort((a,b)=>b.p-a.p),hi=E[0],lo=E[E.length-1],nm=p=>E.filter(o=>o.p===p).map(o=>o.k).join('·');
   const say=E.length<2?'':hi.p===lo.p?`<p style="margin:0 0 8px">문항 성질에 따른 차이가 없어요.</p>`:`<p style="margin:0 0 8px;word-break:keep-all">가장 강한 부분은 <b>${nm(hi.p)}</b>(${hi.p}%), 보완할 부분은 <b>${nm(lo.p)}</b>(${lo.p}%)이에요.</p>`;
@@ -794,8 +794,8 @@ function parseQuick(txt){
   for(const k in out)out[k]=String(out[k]).replace(/#/g,'').replace(/\|+/g,'|').trim();
   return out}
 function itemSheet(col,id){
-  const o=S[col][id],KEY=col==='books'?'probs':'items',defP=col==='tests'&&(o.kind||'')==='복습테스트'?10:1;/* 복습테스트: 10 points per item by default */let rows=(o[KEY]||[]).map((x,i)=>({...x,ans:plainAns(x.ans),kwm:kwFx(kwRowIt(col,id,x,i))||''})).map(x=>({...x,kw0:x.kwm}));
-  const kwSel=(r,i)=>{const a=kwNo(kwAuto(kwRowIt(col,id,r,i)));return `<select data-i="${i}" data-f="kwm" aria-label="${esc(r.no||i+1)}번 키워드" style="width:154px;padding-left:6px;padding-right:2px${r.kwm?';font-weight:700':''}"><option value="">자동${a?' · '+KW[a]:''}</option>${KW.slice(1).map((k,j)=>`<option value="${j+1}" ${+r.kwm===j+1?'selected':''}>${k}</option>`).join('')}</select>`};
+  const o=S[col][id],KEY=col==='books'?'probs':'items',defP=col==='tests'&&(o.kind||'')==='복습테스트'?10:1;/* 복습테스트: 10 points per item by default */let rows=(o[KEY]||[]).map((x,i)=>({...x,ans:plainAns(x.ans),kwm:kwOwn(kwRowIt(col,id,x,i))||''})).map(x=>({...x,kw0:x.kwm}));
+  const kwSel=(r,i)=>{const a=kwNo(kwAuto(kwRowIt(col,id,r,i)));return `<select data-i="${i}" data-f="kwm" aria-label="${esc(r.no||i+1)}번 키워드" style="width:154px;padding-left:6px;padding-right:2px${r.kwm?';font-weight:700':''}"><option value="">자동${KW[a]?' · '+KW[a]:''}</option>${+r.kwm===1?'<option value="1" selected>개념확인 (예전)</option>':''}${KW.slice(2).map((k,j)=>`<option value="${j+2}" ${+r.kwm===j+2?'selected':''}>${k}</option>`).join('')}</select>`};
   const allIt=[...Object.values(S.tests),...Object.values(S.hw)].flatMap(x=>x.items||[]).concat(Object.values(S.books).flatMap(b=>b.probs||[]));
   const units=[...new Set(allIt.map(i=>i.unit).filter(Boolean))],types=[...new Set(allIt.map(i=>i.type).filter(Boolean))];
   const draw=()=>{$('#itRows').innerHTML=rows.map((r,i)=>`<tr><td>${esc(r.no||i+1)}${r.pv?`<div class="note" style="max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.pv)}</div>`:''}</td><td><input data-i="${i}" data-f="ans" value="${esc(r.ans)}" style="width:60px"></td><td><select data-i="${i}" data-f="diff" ${bkQid(r)?'disabled title="문제은행의 난이도를 따라가요"':''} style="width:76px;padding-left:6px;padding-right:2px">${['',...DLV,...(r.diff&&!DLV.includes(r.diff)?[r.diff]:[])].map(d=>`<option value="${esc(d)}" ${(r.diff||'')===d?'selected':''}>${esc(dTx(d))}</option>`).join('')}</select></td><td>${kwSel(r,i)}</td><td><input data-i="${i}" data-f="unit" list="uList" value="${esc(r.unit)}" style="width:100%;min-width:120px"></td><td><input data-i="${i}" data-f="type" list="tList" value="${esc(r.type)}" style="width:100%;min-width:110px"></td><td><input data-i="${i}" data-f="pts" type="number" step="any" value="${esc(r.pts??'')}" style="width:70px" placeholder="${defP}"></td></tr>`).join('')};
@@ -807,7 +807,7 @@ function itemSheet(col,id){
    <details open style="border:1px solid var(--line);border-radius:10px;padding:8px 10px"><summary><b>범위로 한꺼번에 설정</b> <span class="note">문항 번호 범위를 정해 단원·유형·난이도·키워드를 한 번에 넣어요</span></summary>
     <div class="bar" style="gap:6px;margin:8px 0 0;align-items:end"><label style="flex:0 0 auto">시작 번호<input id="bkA" type="number" min="1" style="width:80px"></label><label style="flex:0 0 auto">끝 번호<input id="bkB" type="number" min="1" style="width:80px"></label>
      <label style="flex:1 1 140px">단원<input id="bkU" list="uList" placeholder="비우면 그대로"></label><label style="flex:1 1 130px">유형<input id="bkT" list="tList" placeholder="비우면 그대로"></label>
-     <label style="flex:0 0 auto">난이도<select id="bkD" style="width:96px"><option value="">그대로</option>${DLV.map(d=>`<option value="${d}">${dTx(d)}</option>`).join('')}</select></label><label style="flex:0 0 auto">키워드<select id="bkK" style="width:128px"><option value="">그대로</option><option value="0">자동</option>${KW.slice(1).map((k,j)=>`<option value="${j+1}">${k}</option>`).join('')}</select></label><button type="button" class="btn ghost sm" id="bkGo2">적용</button></div><p class="note" id="bkMsg" style="margin:6px 0 0"></p></details>
+     <label style="flex:0 0 auto">난이도<select id="bkD" style="width:96px"><option value="">그대로</option>${DLV.map(d=>`<option value="${d}">${dTx(d)}</option>`).join('')}</select></label><label style="flex:0 0 auto">키워드<select id="bkK" style="width:128px"><option value="">그대로</option><option value="0">자동</option>${KW.slice(2).map((k,j)=>`<option value="${j+2}">${k}</option>`).join('')}</select></label><button type="button" class="btn ghost sm" id="bkGo2">적용</button></div><p class="note" id="bkMsg" style="margin:6px 0 0"></p></details>
    <details><summary>엑셀에서 붙여넣기</summary><p class="note">한 줄에 한 문항, 정답 · 단원 · 유형 · 난이도 · 배점 · 키워드 순서로 칸을 나눠 붙여넣으세요. 복수 정답은 2|4처럼 적어요. 키워드 칸은 없어도 돼요.</p><textarea id="itPaste" rows="5"></textarea><button type="button" class="btn ghost sm" id="itPasteGo">붙여넣은 내용으로 채우기</button></details>
    <div class="scroll"><table style="width:100%"><thead><tr><th style="width:1%;white-space:nowrap">번호</th><th style="width:1%;white-space:nowrap">정답</th><th style="width:1%;white-space:nowrap">난이도</th><th style="width:1%;white-space:nowrap">키워드</th><th>단원</th><th>유형</th><th>배점</th></tr></thead><tbody id="itRows"></tbody></table></div>
    <datalist id="uList">${units.map(u=>`<option value="${esc(u)}">`).join('')}</datalist><datalist id="tList">${types.map(u=>`<option value="${esc(u)}">`).join('')}</datalist>
@@ -815,7 +815,7 @@ function itemSheet(col,id){
   draw();
   $('#itRows').addEventListener('input',e=>{const t=e.target;if(t.dataset.i!=null)rows[+t.dataset.i][t.dataset.f]=t.value});
   $('#itRows').addEventListener('change',e=>{const t=e.target;if(t.dataset.i!=null)rows[+t.dataset.i][t.dataset.f]=t.value});
-  document.getElementById('itImport')?.addEventListener('click',()=>{const bid=$('#itBook').value,b=S.books[bid];rows=(b.probs||[]).map((p,i)=>({ans:p.ans,unit:p.unit,type:p.type,diff:p.diff,pts:'',pv:p.pv,bid,no:i+1,kwm:kwFx({bid,no:i+1})||'',kw0:kwFx({bid,no:i+1})||''}));$('#itN').value=rows.length;draw();toast(rows.length+'문항을 가져왔어요')});
+  document.getElementById('itImport')?.addEventListener('click',()=>{const bid=$('#itBook').value,b=S.books[bid];rows=(b.probs||[]).map((p,i)=>({ans:p.ans,unit:p.unit,type:p.type,diff:p.diff,pts:'',pv:p.pv,bid,no:i+1,kwm:kwOwn({bid,no:i+1})||'',kw0:kwOwn({bid,no:i+1})||''}));$('#itN').value=rows.length;draw();toast(rows.length+'문항을 가져왔어요')});
   $('#itApply').addEventListener('click',()=>{const n=Math.max(0,Math.floor(+$('#itN').value||0));while(rows.length<n){const p=rows[rows.length-1]||{};rows.push({ans:'',unit:p.unit||'',type:'',diff:'중',pts:p.pts||''})}rows.length=n;draw()});
   document.getElementById('itSrcGo')?.addEventListener('click',()=>{const{probs,hit}=srcMatch(rows,$('#itSrc').value);rows=probs;draw();$('#itSrcMsg').textContent=`${rows.length}문항 중 ${hit}문항을 교재에서 찾았어요 · 저장을 눌러야 반영돼요`});
   document.getElementById('itRe')?.addEventListener('click',async()=>{const m=$('#itReMsg');m.textContent='원본을 읽는 중…';try{const raw=await FB.bytes(o.asset);const{probs}=await parseHwpx(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength),o.mode||'start');
@@ -828,7 +828,7 @@ function itemSheet(col,id){
     if(!a||!rows.length){$('#bkMsg').textContent='시작 번호를 적어 주세요';return}if(!u&&!t&&!d&&!k){$('#bkMsg').textContent='단원, 유형, 난이도, 키워드 중 하나는 적어 주세요';return}
     let n=0;rows.forEach((r,i)=>{const no=+(r.no||i+1);if(no>=a&&no<=b){if(u)r.unit=u;if(t)r.type=t;if(d&&!bkQid(r))r.diff=d;if(k)r.kwm=+k||'';n++}});draw();
     $('#bkMsg').textContent=n?`${a}~${b}번 ${n}문항에 ${[u&&'단원 '+u,t&&'유형 '+t,d&&'난이도 '+d,k&&'키워드 '+(KW[+k]||'자동')].filter(Boolean).join(', ')}을(를) 넣었어요 · 저장을 눌러야 반영돼요`:'그 범위에 해당하는 문항이 없어요'});
-  $('#itPasteGo').addEventListener('click',()=>{const ls=$('#itPaste').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);const old=rows;rows=ls.map((l,i)=>{const c=l.split(/\t|,/).map(x=>x.trim()),k=KW.indexOf(c[5]||'-');return{kw0:old[i]?.kw0,kwm:k>0?k:old[i]?.kwm||'',ans:c[0]||'',unit:c[1]||'',type:c[2]||'',diff:c[3]||'',pts:c[4]||''}});$('#itN').value=rows.length;draw()});
+  $('#itPasteGo').addEventListener('click',()=>{const ls=$('#itPaste').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);const old=rows;rows=ls.map((l,i)=>{const c=l.split(/\t|,/).map(x=>x.trim()),k=KW.indexOf((c[5]||'-').replace('능력','력'));return{kw0:old[i]?.kw0,kwm:k>0?k:old[i]?.kwm||'',ans:c[0]||'',unit:c[1]||'',type:c[2]||'',diff:c[3]||'',pts:c[4]||''}});$('#itN').value=rows.length;draw()});
   $('#itf').addEventListener('submit',async e=>{e.preventDefault();const items=rows.map(r=>({...(col==='books'?{pv:r.pv||'',note:r.note||'',seg:r.seg,...(r.qid?{qid:r.qid}:{}),...(r.m?{m:r.m}:{})}:{}),...(r.qid&&col!=='books'?{qid:r.qid}:{}),...(r.bid?{bid:r.bid,no:+r.no||0}:{}),ans:plainAns(r.ans),unit:String(r.unit??'').trim(),type:String(r.type??'').trim(),diff:r.diff||'',pts:+r.pts||defP}));
     if(await save(col+'/'+id,{...S[col][id],[KEY]:items})&&await kwFixSave(col,id,rows)){closeSheet();toast(items.length+'문항을 저장했어요');syncBook(col,id,items)}});
 }
@@ -1914,11 +1914,11 @@ function vFiles(){
   if(!fvK||!BKINDS.includes(fvK))return `<div class="list">${BKINDS.map(k=>{const L=bs.filter(b=>b.kind===k),F=bfList(k);return `<div class="row"><button type="button" data-fvk="${k}" style="all:unset;cursor:pointer;flex:1;min-width:0"><b style="font-size:17px">${k}</b><br><small class="note">폴더 ${F.length}개 · 파일 ${L.length}개</small></button>${plusBtn(k)}<button type="button" class="btn ghost sm" data-fvk="${k}">열기 ›</button></div>`}).join('')}</div>
    <p class="note">＋를 누르면 폴더를 고르거나 새로 만든 뒤 한글(HWPX) 파일을 올려요. 종류를 누르면 폴더별 파일 목록이 나와요.</p>
    <div class="sec"><h2>유형·난이도·키워드 자동 분석</h2><p class="note" style="margin:0 0 8px">올린 모든 교재와 시험지를 원본에서 다시 읽어 비어 있는 유형(#01 | 유형명 제목)과 난이도를 채우고, 그 파일로 만든 테스트·과제 문항에도 넣어요. 이미 넣은 값은 바꾸지 않아요. 난이도는 풀이(미주) 길이, 문제 길이, 수식·그림 수로 추정해요.</p>
-   <details style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:0 0 8px"><summary style="cursor:pointer"><b>키워드 규칙</b> <span class="note">문항의 성질을 다섯 가지로 나눠요</span></summary>
-    <ul style="margin:8px 0;padding-left:1.2em;font-size:14px;line-height:1.7">${KWD.map((t,i)=>`<li><b>${KW[i+1]}</b>: ${t}</li>`).join('')}</ul>
+   <details style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:0 0 8px"><summary style="cursor:pointer"><b>키워드 규칙</b> <span class="note">문항의 성질을 네 가지로 나눠요</span></summary>
+    <ul style="margin:8px 0;padding-left:1.2em;font-size:14px;line-height:1.7">${KWD.map((t,i)=>`<li><b>${KW[i+2]}</b><ul style="margin:0 0 4px;padding-left:1.2em">${t.map(x=>`<li>${x}</li>`).join('')}</ul></li>`).join('')}</ul>
     <ol class="note" style="margin:0 0 6px;padding-left:1.4em;line-height:1.7"><li>문항 설정에서 직접 정한 키워드가 있으면 그대로 써요.</li><li>문제은행에 같은 문제가 있으면 그 키워드를 써요.</li><li>없으면 문제 글과 풀이의 낱말, 길이, 계산 수, 그림, 유형, 난이도에 점수를 매겨 가장 높은 키워드로 추정해요.</li></ol>
-    <p class="note" style="margin:0">추정은 열 문제 중 일곱 문제쯤 맞아요. 테스트, 과제, 교재의 문항 설정에서 고치면 자동 분석이 다시 바꾸지 않아요.</p></details>
-   <p class="note" id="kwNow" style="margin:0 0 8px">${kwNowTx()}</p><button type="button" class="btn sm" id="anaAll">모든 교재·테스트 분석하기</button> <span class="note" id="anaMsg">${esc(anaTxt)}</span></div>
+    <p class="note" style="margin:0">추정은 틀릴 수 있어요. 테스트, 과제, 교재의 문항 설정에서 고치면 자동 분석이 다시 바꾸지 않아요.</p></details>
+   <p class="note" id="kwNow" style="margin:0 0 8px">${kwNowTx()}</p>${kwOld().length?`<p class="note" style="margin:0 0 8px">'개념확인'으로 직접 정한 문항이 있어요: ${esc(kwOld().slice(0,5).join(', '))}${kwOld().length>5?` 외 ${kwOld().length-5}곳`:''}. 이제 쓰지 않는 키워드라 지금은 자동 키워드로 계산해요. 문항 설정에서 다시 골라 주세요.</p>`:''}<button type="button" class="btn sm" id="anaAll">모든 교재·테스트 분석하기</button> <span class="note" id="anaMsg">${esc(anaTxt)}</span></div>
    <div class="sec"><h2>문제은행</h2><p class="note" style="margin:0 0 8px">과목·단원·유형·난이도로 정리한 문항 자료예요. 강사만 볼 수 있어요.</p><button type="button" class="btn sm" id="qbOpen">문제은행·교재 자료 넣기</button></div>`;
   const k=fvK,L=bs.filter(b=>b.kind===k),F=bfList(k),loose=L.filter(b=>!b.bf||!S.bfold[b.bf]);
   [...bkSel].forEach(id=>{if(!S.books[id]||S.books[id].kind!==k)bkSel.delete(id)});
@@ -2018,8 +2018,8 @@ async function anaAll(say){let nb=0,nt=0;const books=Object.entries(S.books).fil
   say('테스트·과제에 넣는 중…');const ws=[];
   for(const c of ['tests','hw'])for(const[id,o]of Object.entries(S[c])){if(!hasItems(o))continue;let ch=0;const it=o.items.map(x=>{const P=x.bid&&S.books[x.bid]?.probs?.[(+x.no||0)-1];if(!P)return x;const y={...x,unit:x.unit||P.unit||'',type:x.type||P.type||'',diff:P.diff||x.diff||'',ans:x.ans||plainAns(P.ans||'')};if(y.unit!==x.unit||y.type!==x.type||y.diff!==x.diff||y.ans!==x.ans)ch=1;return y});if(ch){ws.push([c+'/'+id,{...o,items:it}]);nt++}}
   for(let i=0;i<ws.length;i+=200)await saveMany(ws.slice(i,i+200));return{nb,nt}}
-// what a 문제은행 problem asks for: one keyword (KW, 1-5) beside its 난이도; the four scores behind it only in 문제 보기. Estimates; the four scores never leave the bank, the keyword is copied for the 리포트 (kwSync)
-const KW=['','개념확인','계산력','이해력','추론력','문제해결력'],kwTag=(k,own)=>KW[k]?`<span class="tag" title="${own?'직접 정한 값이에요':'추정한 값이에요'}" style="white-space:nowrap">${KW[k]}</span>`:'';
+// what a 문제은행 problem asks for: one keyword (KW, 2-5; 1 was 개념확인, no longer used) beside its 난이도; the four scores behind it only in 문제 보기. Estimates; the four scores never leave the bank, the keyword is copied for the 리포트 (kwSync)
+const KW=['','','계산력','이해력','추론력','문제해결력'],kwTag=(k,own)=>KW[k]?`<span class="tag" title="${own?'직접 정한 값이에요':'추정한 값이에요'}" style="white-space:nowrap">${KW[k]}</span>`:'';
 const facTx=x=>{const f=x.fac||[],L=[['접근',f[0]],['풀이',f[1],['짧음','보통','긺']],['계산',f[2]],['추론',f[3]]].filter(y=>y[1]).map(([n,v,w])=>n+'\u00a0'+(w||['낮음','보통','높음'])[v-1]);const own=kwFx({qid:x.id});if(!own&&KW[x.kw])L.unshift(KW[x.kw]);return (own?'키워드: '+KW[own]+(L.length?' · ':''):'')+(L.length?'추정: '+L.join(' · '):'')};
 // the place of the keyword; facFill reads what is missing after the screen is drawn
 const facM=new Map();let facT=0;
@@ -2045,13 +2045,15 @@ async function dfCheck(n=0){if(!window.QB||!teacher())return;if(mode!=='ready'||
 // 리포트 counts by keyword, and students and parents cannot read the bank: config/kw keeps the keywords of the textbooks, tests and homework.
 //   {v, sig, at, b:{textbook id: one sign per problem}, r, t:{test or homework id: one sign per item that is in no textbook}, q:{bank unit: {number: keyword}}, h:{source: hash}}
 //   r: what the weight table said for each problem of a textbook, so that its file is read only once
-//   sign: 1-5 the keyword of the same problem in the bank, a-e the same five estimated for a problem that is not in the bank (kw.js), 0 unknown. h and at tell which sources changed
-const KWV=4,kwSg=(k,same)=>k?same?String(k):'abcde'[k-1]:'0';
-// config/kwfix {m:{key:1-5}}: keywords the teacher set in 문항 설정. They stand apart from the problems and from config/kw, so no calculation, bank file or new split of a book touches them.
+//   sign: 2-5 the keyword of the same problem in the bank, b-e the same four estimated for a problem that is not in the bank (kw.js), 0 unknown. h and at tell which sources changed
+const KWV=5,kwSg=(k,same)=>k?same?String(k):'abcde'[k-1]:'0';
+// config/kwfix {m:{key:2-5}}: keywords the teacher set in 문항 설정; a 1 (개념확인) from before is kept and shown there, but counts as automatic until the teacher picks again. They stand apart from the problems and from config/kw, so no calculation, bank file or new split of a book touches them.
 //   key: number of the bank problem, B:textbook:no, or T:test or homework:item for a problem that is in neither. A bank problem is also written under the
 //   teacher-only textbooks that hold it, because students cannot see its bank number there
 const kwKeys=it=>{const q=bkQid(it);return [q,it.bid&&it.no?'B:'+it.bid+':'+it.no:'',it.kx?'T:'+it.kx:''].filter(Boolean)};
-const kwFx=it=>{const M=S.config.kwfix?.m;if(M)for(const k of kwKeys(it))if(KW[M[k]])return M[k];return 0};
+const kwOwn=it=>{const M=S.config.kwfix?.m;if(M)for(const k of kwKeys(it))if(M[k])return M[k];return 0},kwFx=it=>{const v=kwOwn(it);return KW[v]?v:0};
+// the books, tests and homework where a 개념확인 set by hand waits for a new choice
+const kwOld=()=>[...new Set(Object.entries(S.config.kwfix?.m||{}).filter(([,v])=>v===1).map(([k])=>{const[c,id]=k.split(':');return c==='B'?S.books[id]?.name:c==='T'?(S.tests[id]||S.hw[id])?.title:'문제은행 문항'}).filter(Boolean))];
 // rows of the 문항 설정 of one book, test or homework: kwm holds the keyword set by hand, '' for the automatic one; kw0 what it was when the sheet opened
 const kwRowIt=(col,id,x,i)=>col==='books'?{qid:x.qid,bid:id,no:i+1}:{qid:x.qid,bid:x.bid,no:x.no,kx:id+':'+i};
 async function kwFixSave(col,id,rows){const old=S.config.kwfix?.m||{},M={...old},pre=(col==='books'?'B:':'T:')+id+':';Object.keys(M).forEach(k=>k.startsWith(pre)&&delete M[k]);
@@ -2060,9 +2062,12 @@ async function kwFixSave(col,id,rows){const old=S.config.kwfix?.m||{},M={...old}
     if(ch&&q){put(q);Object.entries(S.books).forEach(([b,o])=>o.tp&&(o.probs||[]).forEach((p,j)=>p.qid===q&&put('B:'+b+':'+(j+1))))}});
   const st=o=>JSON.stringify(Object.entries(o).sort());return st(old)===st(M)||save('config/kwfix',{m:M})}
 const kwAuto=it=>{const K=S.config.kw;if(!K)return '0';const q=it.qid||'',u=q.split('-')[0],n=q.slice(u.length+1),i=String(it.kx||'').lastIndexOf(':');
-  return [q&&K.q?.[u]?.[n]&&String(K.q[u][n]),it.bid&&K.b?.[it.bid]?.[(+it.no||0)-1],i>0&&K.t?.[it.kx.slice(0,i)]?.[+it.kx.slice(i+1)]].find(c=>c&&c!=='0')||'0'};
+  return [q&&K.q?.[u]?.[n]&&String(K.q[u][n]),it.bid&&K.b?.[it.bid]?.[(+it.no||0)-1],i>0&&K.t?.[it.kx.slice(0,i)]?.[+it.kx.slice(i+1)]].find(c=>c&&!'01a'.includes(c))||'0'};
 const kwNo=c=>+c||'abcde'.indexOf(c.toLowerCase())+1,kwAt=it=>{const f=kwFx(it);return f?'ABCDE'[f-1]:kwAuto(it)};
-const KWD=['정의나 공식을 바로 쓰면 풀리는 문제','방법은 뻔하고 계산이 길거나 복잡한 문제','문장·그래프·도형을 식으로 옮기는 것이 핵심인 문제','조건을 엮거나 경우를 나누어 결론을 찾는 문제','여러 개념을 묶어 여러 단계로 푸는 문제'];
+const KWD=[['기본적인 공식이나 계산법을 적용하는 능력','전형적인 풀이 절차(알고리즘)를 적용하는 능력','연산의 기본 법칙이나 성질을 적용하여 주어진 식을 간단히 하는 능력'],
+  ['문제에 주어진 수학적 용어, 기호, 식, 표, 그래프의 성질을 알고 적용하는 능력','교과서에 나오는 기본 예제나 정형화된 응용문제를 해결하는 능력','주어진 상황을 수학적으로 표현하는 능력','수학적 표현을 다른 표현으로 바꾸어 표현하는 능력'],
+  ['문제 해결의 핵심 원리를 발견하는 능력','참, 거짓을 판별하는 능력','주어진 증명을 읽고 결론을 도출하는 능력'],
+  ['2가지 이상의 수학적 개념, 원리, 법칙의 관련성을 파악하고 종합하여 문제를 해결하는 능력','2단계 이상의 사고 과정을 거쳐서 문제를 해결하는 능력','타 교과 소재를 사용한 상황에서 수학적 개념을 파악하고 이를 적용하여 문제를 해결하는 능력']];
 const kwNowTx=()=>{const c=kwCount();return S.config.kw?`지금 키워드: 문제은행과 같은 문제 ${c.same.toLocaleString()}문항, 추정 ${c.est.toLocaleString()}문항${c.none?`, 알 수 없음 ${c.none.toLocaleString()}문항`:''}${c.own?` · 직접 정한 키워드가 있어요`:''}`:'키워드는 강사 화면을 열어 두면 자동으로 분석돼요.'};
 const kwOf=it=>kwNo(kwAt(it)),kwNear=it=>/[a-e]/.test(kwAt(it));
 const kwHash=t=>{let h=5381;for(let i=0;i<t.length;i++)h=(h*33^t.charCodeAt(i))>>>0;return h.toString(36)+t.length.toString(36)};

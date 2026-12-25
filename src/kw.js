@@ -1,7 +1,7 @@
-// Keywords (1 개념확인, 2 계산력, 3 이해력, 4 추론력, 5 문제해결력) for problems that are not in the 문제은행: uploaded textbooks and tests.
+// Keywords (2 계산력, 3 이해력, 4 추론력, 5 문제해결력; 1 was 개념확인 and is no longer given) for problems that are not in the 문제은행: uploaded textbooks and tests.
 // In this order: the same problem in the bank (kwFinder.same), the weight table on the whole text (kwRule), the most similar bank problems (kwFinder.near).
 
-// The weight table: every word, pattern, length and 난이도 adds five scores, the highest one wins. The table (kwtable.json, or qbx/kwrule {j} from a bank file)
+// The weight table: every word, pattern, length and 난이도 adds one score per keyword, the highest one wins. Tables with five scores still have 개념확인 first, which is passed over; tables with four start at 계산력. The table (kwtable.json, or qbx/kwrule {j} from a bank file)
 // is made outside the app from LaTeX text; here the text comes from HWP formulas, so lengths and calculations are counted to match.
 //   d: q the whole problem, sol its solution, pic 1 when it has a picture of its own, type 유형, diff 난이도; all but q may be empty
 const CMD = /\b(LEFT|RIGHT|over|sqrt|root|of|lim|sum|int|log|times|cdots|therefore|because|rm|it|bold|leq|geq|le|ge|alpha|beta|theta|rarrow|cases|pile|matrix|eqalign|bar|deg|inf|sin|cos|tan)\b|log`?_|[{}\s`~\\&#]/gi, LATEX = 1.35;
@@ -9,12 +9,13 @@ export function kwRule(T) {
   const RX = T.문제정규식.map(([r, w]) => [new RegExp(r), w]), W = Object.values(T.수);
   return ({ q, sol, pic, type, diff }) => {
     q = (pic ? '[[그림]] ' : '') + String(q || '').replace(/^\s*\[[^[\]\n]{0,60}(?:번|고|중|학기|평가|수능|모의|교과서|사관|경찰|EBS)[^[\]\n]{0,40}\]\s*[★☆]*/, '').replace(/\[\s*[\d.]+\s*점\s*\]/g, '').split('①')[0]; sol = String(sol || '');
-    const S = [...T.절편], add = (w, k = 1) => { if (w) for (let i = 0; i < 5; i++) S[i] += w[i] * k }, body = q.replace('[[그림]]', '');
+    const S = [...T.절편], add = (w, k = 1) => { if (w) for (let i = 0; i < S.length; i++) S[i] += w[i] * k }, body = q.replace('[[그림]]', '');
     new Set(body.match(/[가-힣]{2,5}/g)).forEach(w => add(T.문제낱말[w])); new Set(String(type || '').match(/[가-힣]{2,6}/g)).forEach(w => add(T.유형낱말[w])); RX.forEach(([r, w]) => r.test(q) && add(w));
     const n = body.replace(/[\s`~]|LEFT|RIGHT/g, '').length * LATEX, ln = sol.replace(CMD, '').length, has = ln > 15, ca = (sol.match(/=/g) || []).length + .5 * (sol.match(/over|sqrt|\b(sum|int)|lim|log/g) || []).length;
     [Math.min(n, 900) / 300, +(n < 60), has ? Math.min(ln, 800) / 300 : 0, has ? Math.min(ca, 50) / 20 : 0, +(has && ln < 60), +!has].forEach((v, i) => add(W[i], v));
     add(T.난이도[lv(diff)] || T.난이도.모름); if (!type) add(T.유형없음);
-    return S.indexOf(Math.max(...S)) + 1;
+    if (S.length === 5) S[0] = -Infinity;
+    return S.indexOf(Math.max(...S)) + 6 - S.length;
   };
 }
 
