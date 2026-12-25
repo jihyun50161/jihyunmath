@@ -2020,7 +2020,7 @@ async function syncBook(col,id,items){
 // 난이도 the app gives by itself carries ad: 2 (QB.levels, the rules in DFD), 1 (before that: the rank by length among the textbook problems, dfOld). Without ad a teacher chose it, and it is never changed here.
 // A 1 can also stand on a value chosen in a test that shares the problem; so a 1 is only given anew when dfOld still says the same.
 // X: the same problems with their whole text (parseHwpx full)
-const DFD=[['하','식에 넣거나 공식을 그대로 쓰면 되는 단순한 계산 문제'],['중','변형이나 응용이 들어간 문제. 추론이 있어도 풀이 과정이 길지 않으면 중이에요'],['상','추론이나 문제해결력이 필요하고 풀이 과정이 긴 문제'],['최상','푸는 데 5분 이상 걸리는 킬러 문항']];
+const DFD=[['하','공식을 그대로 쓰는 단순한 계산 문제나, 개념을 바로 쓰는 기본 이해력 문제'],['중','변형이나 응용이 들어간 문제. 추론이 있어도 풀이 과정이 길지 않으면 중이에요'],['상','추론이나 문제해결력이 필요하고 풀이 과정이 긴 문제'],['최상','푸는 데 5분 이상 걸리는 킬러 문항']];
 function dfOld(probs){const ref=Object.values(S.books).filter(b=>b.kind==='교재').flatMap(b=>(b.probs||[]).map(p=>p.m).filter(Boolean)).concat(probs.map(p=>p.m).filter(Boolean));
   const col=k=>ref.map(m=>m[k]||0).sort((a,b)=>a-b),C={b:col('b'),n:col('n'),e:col('e'),g:col('g')},at=(A,v,up)=>{let l=0,r=A.length;while(l<r){const c=(l+r)>>1;if(up?A[c]<=v:A[c]<v)l=c+1;else r=c}return l},pr=(k,v=0)=>(at(C[k],v)+at(C[k],v,1))/2/C[k].length;
   return probs.map(p=>{if(!p.m)return '';const sc=.45*pr('n',p.m.n)+.25*pr('b',p.m.b)+.2*pr('e',p.m.e)+.1*pr('g',p.m.g);return sc>=.67?'상':sc<.33?'하':'중'})}

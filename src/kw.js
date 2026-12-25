@@ -19,15 +19,14 @@ export function kwRule(T) {
   };
 }
 
-// 난이도 for problems that are not in the 문제은행, from the keyword k and the solution: 하 plain calculation, 중 problems with a variation or a short way to the answer,
+// 난이도 for problems that are not in the 문제은행, from the keyword k and the solution: 하 plain calculation or a concept used directly, 중 problems with a variation or a short way to the answer,
 // 상 reasoning and problem solving with a long solution. 최상 (more than 5 minutes) cannot be told from the text and is never given here.
 // LONG is where the solutions called long in the bank start, counted like the solutions in kwRule.
-// UNDERSTAND: the level of a short 이해력 problem; to be confirmed by the teacher before this goes live.
-const LONG = 260, SHORT = 115, UNDERSTAND = '하';
+const LONG = 260, SHORT = 115;
 export function dfLevel(k, sol) {
   const n = String(sol || '').replace(CMD, '').length;
   if (k === 2) return n > LONG ? '중' : '하';
-  if (k === 3) return n > SHORT ? '중' : UNDERSTAND;
+  if (k === 3) return n > SHORT ? '중' : '하';
   return k > 3 ? (n > LONG ? '상' : '중') : '';
 }
 
