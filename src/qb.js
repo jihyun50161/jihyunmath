@@ -11,7 +11,7 @@
 //   qbp/{unit}_base  the same, an HWPX without problems: its styles and page setup are used for export
 import { doc, getDoc, getDocsFromServer, collection, query, where, documentId, runTransaction, writeBatch, Bytes } from 'firebase/firestore';
 import JSZip from 'jszip';
-import { kwFinder, kwRule } from './kw.js';
+import { kwFinder, kwRule, dfLevel } from './kw.js';
 import KWT from './kwtable.json';
 
 const DIFF = ['하', '중', '상', '최상'], KATEX = 'https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/';
@@ -149,6 +149,12 @@ export function initQB({ fs, probe }) {
     if (!kwC.has(key)) kwC.set(key, (async () => { const L = [], us = U.filter(u => G.includes(u.gs)); for (let i = 0; i < us.length; i += 4) L.push(...(await Promise.all(us.slice(i, i + 4).map(u => rows(u.id)))).flat()); return kwFinder(L) })().catch(e => { kwC.delete(key); throw e }));
     return kwC.get(key);
   }
+  // 난이도 of problems outside the bank, [{q, sol, pic, type, pv, ans}] of one subject: the same problem in the bank first, then dfLevel
+  async function levels(L, gs, unit) {
+    const { rule } = await kwTable(), F = gs || unit ? await kwIn(gs, unit) : null, out = []; let t = performance.now();
+    for (const p of L) { out.push(F?.sameDiff(p) || dfLevel(rule({ ...p, diff: '' }), p.sol)); if (performance.now() - t > 30) { await new Promise(r => setTimeout(r)); t = performance.now() } }
+    return out;
+  }
   // one HWPX in the app's usual layout (window.QBX comes from app.html); info as in mergeWrong, or null for no cover
   async function hwpx(ids, info) {
     ids = [...new Set(ids)]; if (!ids.length) throw new Error('고른 문항이 없어요');
@@ -199,5 +205,5 @@ export function initQB({ fs, probe }) {
     kwC.clear(); rul = null;
     return h;
   }
-  return { index, rows, kwIn, kwTable, kwFree: () => kwC.clear(), byIds, problems, render, similar, hwpx, importFile };
+  return { index, rows, kwIn, kwTable, levels, kwFree: () => kwC.clear(), byIds, problems, render, similar, hwpx, importFile };
 }
