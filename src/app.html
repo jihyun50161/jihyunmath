@@ -147,7 +147,7 @@ const canon1=t=>{t=t.replace(/^\\d?frac\{([^{}]*)\}\{([^{}]*)\}$/,'$1/$2').repla
 const supD=t=>t.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]/g,c=>'⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(c));
 const mathIn=v=>orC(plain(v).replace(/\s+/g,'').replace(/=</g,'≤').replace(/=>/g,'≥')).replace(/!=/g,'≠').replace(/[−–—]/g,'-').replace(/[⁄÷]/g,'/').replace(/、/g,',').replace(/[×✕·⋅∙ㆍ]/g,'*').replace(/[∣ǀㅣᅵ]/g,'|').replace(/파이|pi/gi,'π').replace(/^\{([a-z])[|:;](.+)\}$/i,'$2')/* {x|x≥1} is x≥1 */
   .replace(/세제곱근/g,'3루트').replace(/네제곱근/g,'4루트').replace(/제곱근/g,'루트').replace(/([⁰¹²³⁴⁵⁶⁷⁸⁹]+)(?:√|루트)/g,(m,n)=>'['+supD(n)+']√').replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g,m=>'^'+supD(m))
-  .replace(/root(\d+)of/gi,'[$1]√').replace(/(^|[^\d.])(\d+)루트/g,'$1[$2]√').replace(/루트|sqrt|root/gi,'√').replace(/\[0*2\]√/g,'√')
+  .replace(/root(\d+)of/gi,'[$1]√').replace(/(^|[^\d.])0*2루트/g,'$12√')/* nobody writes 제곱근 3 as 2루트3: it is 2 times √3 */.replace(/(^|[^\d.])(\d+)루트/g,'$1[$2]√').replace(/루트|sqrt|root/gi,'√').replace(/\[0*2\]√/g,'√')
   .replace(/([^,<>≤≥=+\-()]+)분의([^,<>≤≥=+\-()]+)/g,'$2/$1');
 // commas outside brackets separate answers; (1,2) and {1,2} stay together
 const commaSplit=t=>{const o=[''];let d=0;for(const c of t){if('([{'.includes(c))d++;else if(')]}'.includes(c))d=Math.max(0,d-1);if(c===','&&!d)o.push('');else o[o.length-1]+=c}return o};
@@ -243,7 +243,9 @@ const isProof=it=>proofKey(it?.ans);
 const noAns=(it,a)=>norm(a??'')===''&&!isProof(it);
 const pfParts=(key,a)=>{const K=subAns(key);if(!K||!K.some(isPf))return false;const R=K.map((k,i)=>[k,i+1]).filter(x=>!isPf(x[0])),t=plain(a).split(/\((\d+)\)/);
   if(t.length<3)return partsOk(R.map(x=>x[0]),flat(a));const M=new Map();for(let i=1;i<t.length;i+=2)M.set(+t[i],t[i+1].trim().replace(/,$/,''));return R.every(([k,n])=>sameOne(k,M.get(n)??''))};
-const isOk=(it,a)=>isProof(it)?a!=null:norm(a)!==''&&altsOf(plain(it.ans)).some(x=>sameAns(x,a)||pfParts(x,a));
+// 3루트7 reads as the cube root of 7, but students also type it for 3 times √7: a key with 3√7 takes both
+const asTimes=a=>plain(a).replace(/(\d)(\s*)루트/g,'$1*루트');
+const isOk=(it,a)=>isProof(it)?a!=null:norm(a)!==''&&altsOf(plain(it.ans)).some(x=>[a,asTimes(a)].some((v,i)=>(!i||v!==plain(a))&&(sameAns(x,v)||pfParts(x,v))));
 // qs: homework items the student marked as 질문 — they count as wrong even when the answer is right
 function grade(items,answers,qs){const Q=new Set(qs||[]);
   let sc=0,mx=0,ans=0;const wrong=[];
