@@ -147,7 +147,7 @@ const canon1=t=>{t=t.replace(/^\\d?frac\{([^{}]*)\}\{([^{}]*)\}$/,'$1/$2').repla
 const supD=t=>t.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]/g,c=>'⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(c));
 const mathIn=v=>orC(plain(v).replace(/\s+/g,'').replace(/=</g,'≤').replace(/=>/g,'≥')).replace(/!=/g,'≠').replace(/[−–—]/g,'-').replace(/[⁄÷]/g,'/').replace(/、/g,',').replace(/[×✕·⋅∙ㆍ]/g,'*').replace(/[∣ǀㅣᅵ]/g,'|').replace(/파이|pi/gi,'π').replace(/^\{([a-z])[|:;](.+)\}$/i,'$2')/* {x|x≥1} is x≥1 */
   .replace(/세제곱근/g,'3루트').replace(/네제곱근/g,'4루트').replace(/제곱근/g,'루트').replace(/([⁰¹²³⁴⁵⁶⁷⁸⁹]+)(?:√|루트)/g,(m,n)=>'['+supD(n)+']√').replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g,m=>'^'+supD(m))
-  .replace(/root(\d+)of/gi,'[$1]√').replace(/(^|[^\d.])(\d+)루트/g,'$1[$2]√').replace(/루트|sqrt|root/gi,'√').replace(/\[0*2\]√/g,'√')
+  .replace(/root(\d+)of/gi,'[$1]√').replace(/(^|[^\d.])0*2루트/g,'$12√')/* nobody writes 제곱근 3 as 2루트3: it is 2 times √3 */.replace(/(^|[^\d.])(\d+)루트/g,'$1[$2]√').replace(/루트|sqrt|root/gi,'√').replace(/\[0*2\]√/g,'√')
   .replace(/([^,<>≤≥=+\-()]+)분의([^,<>≤≥=+\-()]+)/g,'$2/$1');
 // commas outside brackets separate answers; (1,2) and {1,2} stay together
 const commaSplit=t=>{const o=[''];let d=0;for(const c of t){if('([{'.includes(c))d++;else if(')]}'.includes(c))d=Math.max(0,d-1);if(c===','&&!d)o.push('');else o[o.length-1]+=c}return o};
@@ -157,36 +157,50 @@ const unparen=(t,[a,b])=>t.slice(0,a)+t.slice(a+1,b)+t.slice(b+1);
 // top level of a parenthesis: a sum, a list, a relation?
 const topOf=x=>{let d=0,o='';for(const c of x){if(c==='(')d++;if(!d)o+=c;if(c===')')d--}return o};
 const isSum=x=>/[+\-±,<>≤≥=≠]/.test(topOf(x).replace(/^[-+]/,''));
-const canonM=t=>{
+// the order of a sum does not matter, inside brackets either: 3√7+9 → 9+3√7, -√2+1 → 1-√2. termsOf: the signed terms on the top level
+const termsOf=t=>{const o=[''];let d=0,bar=(t.split('|').length-1)%2?null:0;for(let i=0;i<t.length;i++){const c=t[i];if('([{'.includes(c))d++;else if(')]}'.includes(c))d--;else if(c==='|'&&bar!==null)bar=1-bar;
+    if('+-±'.includes(c)&&!d&&!bar&&!'^*/_'.includes(t[i-1]||' ')&&o[o.length-1]&&!/^[+\-±]$/.test(o[o.length-1]))o.push('');o[o.length-1]+=c}
+  return o.map(x=>/^[+\-±]/.test(x)?x:'+'+x)};
+const joinT=L=>L.join('').replace(/^\+/,'');
+const sortSum=t=>{let o='',i=0;while(i<t.length){const c=t[i];let j=-1;if(c==='('||c==='{'||c==='['){let d=0;for(j=i;j<t.length;j++){if('([{'.includes(t[j]))d++;else if(')]}'.includes(t[j])&&!--d)break}}else if(c==='|')j=t.indexOf('|',i+1);
+    if(j>i&&j<t.length){o+=c+commaSplit(t.slice(i+1,j)).map(x=>x.split(';').map(y=>y.split(/([<≤=≠>≥])/).map(sortSum).join('')).join(';')).join(',')+t[j];i=j+1}else{o+=c;i++}}
+  const T=termsOf(o);return T.length<2||T.some(x=>x.length<2)?o:joinT(T.sort((a,b)=>a.slice(1)<b.slice(1)?-1:a.slice(1)>b.slice(1)?1:a<b?-1:1))};
+const sortAll=t=>t.split(/([<≤=≠])/).map(sortSum).join('');
+// srt: also put the terms of every sum in one order (an exponent that is a sum then keeps its parentheses)
+const canonM=(t,srt)=>{
   if(/^\*+$/.test(t))return t;/* × alone is an answer */
-  if(/^\{[^{}]*,[^{}]*\}$/.test(t))return '{'+commaSplit(t.slice(1,-1)).map(canonM).filter(Boolean).sort().join(',')+'}';/* the order inside a set does not matter */
+  if(/^\{[^{}]*,[^{}]*\}$/.test(t))return '{'+commaSplit(t.slice(1,-1)).map(x=>canonM(x,srt)).filter(Boolean).sort().join(',')+'}';/* the order inside a set does not matter */
   t=t.replace(/(^|[^\d])\*|\*(?=[^\d])/g,'$1');
   for(let k=0;k<20;k++){const p=parens(t).find(([a,b])=>{const x=t.slice(a+1,b),L=t[a-1]||'',R=t[b+1]||'';
       if(L==='√')return /^[\d.a-zπ]+$/.test(x)&&!/[\d.a-zπ]/.test(R);
-      if(L==='^')return !/,/.test(x);
+      if(L==='^')return !/,/.test(x)&&!(srt&&isSum(x));
       if(R==='^'||isSum(x))return false;
       if(x.includes('/'))return (!R||/[+\-±)<>≤≥=≠]/.test(R))&&(!L||/[(<>≤≥=≠]/.test(L)||/[+\-±]/.test(L)&&!/^[-+]/.test(x));
       return L==='/'?!/^[-+]/.test(x)&&!/[^+\-±,<>≤≥=≠)\/]/.test(R):R==='/'&&(!L||/[(<>≤≥=≠]/.test(L)||!/^[-+]/.test(x)&&/[+\-±]/.test(L))});
     if(!p)break;t=unparen(t,p)}
   if(/[>≥]/.test(t)&&!/[<≤]/.test(t))t=t.split(/([>≥])/).reverse().map(x=>x==='>'?'<':x==='≥'?'≤':x).join('');/* x>3 is 3<x */
-  return t.split(/([<≤=≠])/).map(x=>x.includes('(')?x:canon1(x)).join('')};
+  return t.split(/([<≤=≠])/).map(x=>{const y=x.includes('(')?x:canon1(x);return srt?sortSum(y):y}).join('')};
 const memo1=(f,m=new Map())=>v=>{const k=String(v??'');let r=m.get(k);if(r===undefined){if(m.size>20000)m.clear();m.set(k,r=f(k))}return r};
 // several answers in one box are separated by commas; their order does not matter
-const normL=memo1(v=>commaSplit(mathIn(v).toLowerCase()).map(canonM).filter(Boolean).sort());
+const partL=memo1(v=>commaSplit(mathIn(v).toLowerCase()).map(x=>({r:canonM(x),s:canonM(x,1)})).filter(x=>x.r));
+const normL=memo1(v=>partL(v).map(x=>x.r).sort());
 const norm=v=>normL(v).join(',');
 // spellings accepted for one key: the parentheses around a fraction, its top or its bottom may be left out, (1+√5)/2 → 1+√5/2.
 // for a π in the top, 5π/3 → 5/3π, (5/3)π (not the other way: 5/3π as a key can mean 5/(3π))
 const piAlts=t=>{const f=k=>t.replace(/(^|[^\d.a-z√π)\]\/^])(\d*)π\/(\d+)(?![\d.a-z√π(^])/g,(m,l,a,b)=>l+(k?`(${a||1}/${b})π`:`${a||1}/${b}π`));return [t,f(0),f(1)]};
 const keyAlts=memo1(t=>{let o=[...new Set(piAlts(t))];for(let k=0;k<4;k++){const n=new Set(o);o.forEach(x=>parens(x).forEach(p=>{const y=x.slice(p[0]+1,p[1]),L=x[p[0]-1]||'',R=x[p[1]+1]||'';
-    if(L!=='√'&&R!=='^'&&!topOf(y).includes(',')&&(L==='/'||R==='/'||y.includes('/')&&!isSum(y)))n.add(unparen(x,p))}));if(n.size===o.length||n.size>200)break;o=[...n]}return new Set(o)});
+    if(L!=='√'&&R!=='^'&&!topOf(y).includes(',')&&(L==='/'||R==='/'||y.includes('/')&&!isSum(y))){const T=termsOf(y);/* any term of the sum can stand next to the / */if(T.length<2||T.length>4)n.add(unparen(x,p));else T.forEach((q,i)=>{const z=T.filter((_,j)=>j!==i);n.add(x.slice(0,p[0])+joinT(R==='/'?[...z,q]:[q,...z])+x.slice(p[1]+1))})}}));if(n.size===o.length||n.size>200)break;o=[...n]}return new Set(o)});
+// the same with sums in one order; here only parentheses around a product go, because √5+1/2 for (√5+1)/2 must not make 1/2+√5 right
+const keyAltS=memo1(t=>{let o=[...new Set(piAlts(t))];for(let k=0;k<4;k++){const n=new Set(o);o.forEach(x=>parens(x).forEach(p=>{const y=x.slice(p[0]+1,p[1]),L=x[p[0]-1]||'',R=x[p[1]+1]||'';
+    if(L!=='√'&&R!=='^'&&!isSum(y)&&(L==='/'||R==='/'||y.includes('/')))n.add(unparen(x,p))}));if(n.size===o.length||n.size>200)break;o=[...n]}return new Set(o.map(sortAll))});
 // the comparison used before 루트 was read as a root; answers saved then (x² was kept as x2) stay right
 const oldNorm=memo1(v=>{const t=orC(plain(v).normalize('NFKC').replace(/\s+/g,'').toLowerCase());return /√|루트|제곱근/.test(t)?'':t.includes(',')?commaSplit(t).map(canon1).filter(Boolean).sort().join(','):canon1(t)});
 // answers of one letter: x=2,x=3 may be typed 2,3 or x=2,3 and the other way round. {v: the letter or '', L: the values}; null with two letters (x=2,y=3) or a value that is an expression (y=2x+1)
 const oneVar=memo1(v=>{let n='';const L=[];for(const x of commaSplit(mathIn(v).toLowerCase()).filter(Boolean)){const m=x.match(/^([a-zα-ω])=(.+)$/);if(m){if(m[1]==='π'||n&&n!==m[1])return null;n=m[1]}
     const y=m?m[2]:x;if(/[=<>≤≥≠]/.test(y)||/[^\d.+\-*\/^()\[\]√π±]/.test(y.replace(/log_?|ln|[ei]/g,'')))return null;L.push(y)}return L.length?{v:n,L:L.join(',')}:null});
 const sameOne=(key,a)=>{if(sameList(key,a))return true;const K=oneVar(key),A=K&&oneVar(a);return !!A&&!!(K.v||A.v)&&(!K.v||!A.v||K.v===A.v)&&sameList(K.L,A.L)};
-const sameList=(key,a)=>{const K=normL(key),A=normL(a);if(!K.length||!A.length)return false;if(K.join(',')===A.join(','))return true;
-  if(K.length===A.length){const left=[...K];if(A.every(x=>{let i=left.indexOf(x);if(i<0)i=left.findIndex(y=>keyAlts(y).has(x));if(i<0)return false;left.splice(i,1);return true}))return true}
+const sameList=(key,a)=>{const K=partL(key),A=partL(a);if(!K.length||!A.length)return false;
+  if(K.length===A.length){const left=[...K];if(A.every(x=>{let i=left.findIndex(y=>y.r===x.r||y.s===x.s);if(i<0)i=left.findIndex(y=>keyAlts(y.r).has(x.r)||keyAltS(y.s).has(x.s));if(i<0)return false;left.splice(i,1);return true}))return true}
   const o=oldNorm(key);return o!==''&&o===oldNorm(a)};
 // typed answer drawn as math under the answer box: stacked fractions, roots with a bar, powers, ≤ ≥
 const MATHY=/[\/÷√<>≤≥^*×⁄½⅓¼⁰¹²³⁴⁵⁶⁷⁸⁹]|루트|제곱근|sqrt|파이|분의/i;
@@ -229,7 +243,9 @@ const isProof=it=>proofKey(it?.ans);
 const noAns=(it,a)=>norm(a??'')===''&&!isProof(it);
 const pfParts=(key,a)=>{const K=subAns(key);if(!K||!K.some(isPf))return false;const R=K.map((k,i)=>[k,i+1]).filter(x=>!isPf(x[0])),t=plain(a).split(/\((\d+)\)/);
   if(t.length<3)return partsOk(R.map(x=>x[0]),flat(a));const M=new Map();for(let i=1;i<t.length;i+=2)M.set(+t[i],t[i+1].trim().replace(/,$/,''));return R.every(([k,n])=>sameOne(k,M.get(n)??''))};
-const isOk=(it,a)=>isProof(it)?a!=null:norm(a)!==''&&altsOf(plain(it.ans)).some(x=>sameAns(x,a)||pfParts(x,a));
+// 3루트7 reads as the cube root of 7, but students also type it for 3 times √7: a key with 3√7 takes both
+const asTimes=a=>plain(a).replace(/(\d)(\s*)루트/g,'$1*루트');
+const isOk=(it,a)=>isProof(it)?a!=null:norm(a)!==''&&altsOf(plain(it.ans)).some(x=>[a,asTimes(a)].some((v,i)=>(!i||v!==plain(a))&&(sameAns(x,v)||pfParts(x,v))));
 // qs: homework items the student marked as 질문 — they count as wrong even when the answer is right
 function grade(items,answers,qs){const Q=new Set(qs||[]);
   let sc=0,mx=0,ans=0;const wrong=[];
