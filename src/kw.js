@@ -19,6 +19,17 @@ export function kwRule(T) {
   };
 }
 
+// 난이도 for problems that are not in the 문제은행, from the keyword k and the solution: 하 plain calculation or a concept used directly, 중 problems with a variation or a short way to the answer,
+// 상 reasoning and problem solving with a long solution. 최상 (more than 5 minutes) cannot be told from the text and is never given here.
+// LONG is where the solutions called long in the bank start, counted like the solutions in kwRule.
+const LONG = 260, SHORT = 115;
+export function dfLevel(k, sol) {
+  const n = String(sol || '').replace(CMD, '').length;
+  if (k === 2) return n > LONG ? '중' : '하';
+  if (k === 3) return n > SHORT ? '중' : '하';
+  return k > 3 ? (n > LONG ? '상' : '중') : '';
+}
+
 // the start of a problem, compared without spacing, choices and formula commands that differ between files
 export const pvNorm = t => String(t || '').replace(/^\s*\[[^\]]*\]\s*(\[[\d.]+점\])?/, '').replace(/[①②③④⑤].*$/, '').replace(/\b(LEFT|RIGHT|rm|it|bold)\b|rm(?=[A-Z])|it(?=[{\s\d-])/g, '').replace(/TIMES/gi, '×').replace(/[\s`~{}_^,.()[\]]/g, '').toLowerCase();
 const grams = t => { const s = new Set(); for (let i = 0; i < t.length - 1; i++) s.add(t.slice(i, i + 2)); return s };
@@ -27,7 +38,7 @@ const lv = d => d === '최상' ? '상' : d || '', HEAD = 16, NEAR = 15;
 const keyOf = (k, type) => k + (type ? '|' + pvNorm(type) : '');
 // rows: bank rows {pv, type, diff, ans, kw}
 export function kwFinder(rows) {
-  const L = rows.filter(r => r.kw).map(r => ({ k: pvNorm(r.pv), type: r.type, d: lv(r.diff), ans: String(r.ans ?? ''), kw: r.kw })), heads = new Map(), inv = new Map(), len = new Float32Array(L.length);
+  const L = rows.filter(r => r.kw).map(r => ({ k: pvNorm(r.pv), type: r.type, d: lv(r.diff), ans: String(r.ans ?? ''), kw: r.kw, diff: r.diff })), heads = new Map(), inv = new Map(), len = new Float32Array(L.length);
   L.forEach((r, i) => {
     if (r.k.length >= HEAD) { const h = r.k.slice(0, HEAD); heads.has(h) ? heads.get(h).push(r) : heads.set(h, [r]) }
     grams(keyOf(r.k, r.type)).forEach(g => inv.has(g) ? inv.get(g).push(i) : inv.set(g, [i]));
@@ -35,11 +46,14 @@ export function kwFinder(rows) {
   const idf = new Map(); inv.forEach((a, g) => { const w = Math.log(1 + L.length / a.length) ** 2; idf.set(g, w); a.forEach(i => { len[i] += w }) });
   const vote = () => { const m = new Map(); return [m, (x, w) => m.set(x, (m.get(x) || 0) + w)] };
   // both give a keyword, 0 when they find nothing
-  const same = ({ pv, ans }) => {
-    const k = pvNorm(pv), [votes, add] = vote(); if (k.length < HEAD) return 0;
+  const hits = ({ pv, ans }) => {
+    const k = pvNorm(pv); if (k.length < HEAD) return [[], []];
     const H = (heads.get(k.slice(0, HEAD)) || []).filter(r => { const n = Math.min(k.length, r.k.length); return r.k.slice(0, n) === k.slice(0, n) }), A = H.filter(r => r.ans === String(ans ?? ''));
-    (A.length ? A : H).forEach(r => add(r.kw, 1)); return top(votes);
+    return [H, A];
   };
+  const same = p => { const [H, A] = hits(p), [votes, add] = vote(); (A.length ? A : H).forEach(r => add(r.kw, 1)); return top(votes) };
+  // 난이도 of the same problem, only when the answer is the same too; '' when there is none
+  const sameDiff = p => { const [votes, add] = vote(); if (String(p.ans ?? '')) hits(p)[1].forEach(r => add(r.diff, 1)); return top(votes) || '' };
   const near = ({ pv, type, diff }) => {
     const k = pvNorm(pv), d = lv(diff), [votes, add] = vote(); if (k.length < 4 && !type) return 0;
     const S = new Float32Array(L.length), T = []; let q = 0;
@@ -48,5 +62,5 @@ export function kwFinder(rows) {
     T.forEach(([s, i]) => add(L[i].kw, s * (d && L[i].d === d ? 2.5 : 1)));
     return top(votes);
   };
-  return { same, near, size: L.length };
+  return { same, sameDiff, near, size: L.length };
 }

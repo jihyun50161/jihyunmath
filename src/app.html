@@ -842,22 +842,22 @@ function itemSheet(col,id){
    <div class="bar"><button class="btn">저장</button><button type="button" class="btn ghost" data-close>취소</button></div></form>`,1);
   draw();
   $('#itRows').addEventListener('input',e=>{const t=e.target;if(t.dataset.i!=null)rows[+t.dataset.i][t.dataset.f]=t.value});
-  $('#itRows').addEventListener('change',e=>{const t=e.target;if(t.dataset.i!=null)rows[+t.dataset.i][t.dataset.f]=t.value});
+  $('#itRows').addEventListener('change',e=>{const t=e.target;if(t.dataset.i!=null){rows[+t.dataset.i][t.dataset.f]=t.value;if(t.dataset.f==='diff')delete rows[+t.dataset.i].ad}});
   document.getElementById('itImport')?.addEventListener('click',()=>{const bid=$('#itBook').value,b=S.books[bid];rows=(b.probs||[]).map((p,i)=>({ans:p.ans,unit:p.unit,type:p.type,diff:p.diff,pts:'',pv:p.pv,bid,no:i+1,kwm:kwOwn({bid,no:i+1})||'',kw0:kwOwn({bid,no:i+1})||''}));$('#itN').value=rows.length;draw();toast(rows.length+'문항을 가져왔어요')});
   $('#itApply').addEventListener('click',()=>{const n=Math.max(0,Math.floor(+$('#itN').value||0));while(rows.length<n){const p=rows[rows.length-1]||{};rows.push({ans:'',unit:p.unit||'',type:'',diff:'중',pts:p.pts||''})}rows.length=n;draw()});
   document.getElementById('itSrcGo')?.addEventListener('click',()=>{const{probs,hit}=srcMatch(rows,$('#itSrc').value);rows=probs;draw();$('#itSrcMsg').textContent=`${rows.length}문항 중 ${hit}문항을 교재에서 찾았어요 · 저장을 눌러야 반영돼요`});
   document.getElementById('itRe')?.addEventListener('click',async()=>{const m=$('#itReMsg');m.textContent='원본을 읽는 중…';try{const raw=await FB.bytes(o.asset);const{probs}=await parseHwpx(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength),o.mode||'start');
-    rows=probs.map((p,i)=>({...p,kwm:rows[i]?.kwm||'',kw0:rows[i]?.kw0,unit:rows[i]?.unit||'',type:p.type||rows[i]?.type||'',diff:rows[i]?.diff||'',pts:rows[i]?.pts||'',ans:p.ans||rows[i]?.ans||''}));$('#itN').value=rows.length;draw();m.textContent=`${rows.length}문항으로 다시 나눴어요 · 정답 읽음 ${rows.filter(r=>r.ans).length}개 · 저장을 눌러야 반영돼요`}catch(e){m.textContent='읽지 못했어요: '+(e.message||e)}});
+    rows=probs.map((p,i)=>({...p,kwm:rows[i]?.kwm||'',kw0:rows[i]?.kw0,unit:rows[i]?.unit||'',type:p.type||rows[i]?.type||'',diff:rows[i]?.diff||'',...(rows[i]?.ad?{ad:rows[i].ad}:{}),pts:rows[i]?.pts||'',ans:p.ans||rows[i]?.ans||''}));$('#itN').value=rows.length;draw();m.textContent=`${rows.length}문항으로 다시 나눴어요 · 정답 읽음 ${rows.filter(r=>r.ans).length}개 · 저장을 눌러야 반영돼요`}catch(e){m.textContent='읽지 못했어요: '+(e.message||e)}});
   $('#qkGo').addEventListener('click',()=>{const m=parseQuick($('#qkPaste').value),ks=Object.keys(m).map(Number).filter(n=>n>0).sort((a,b)=>a-b);if(!ks.length){$('#qkMsg').textContent='정답을 찾지 못했어요';return}
     const pos=n=>{const j=rows.findIndex(r=>+r.no===n);return j>=0?j:n-1};let ch=0,add=0;
     ks.forEach(n=>{const j=pos(n);while(rows.length<=j){const p=rows[rows.length-1]||{};rows.push({ans:'',unit:p.unit||'',type:'',diff:'중',pts:p.pts||'',no:rows.length+1});add++}if(String(rows[j].ans||'')!==m[n]){rows[j].ans=m[n];ch++}});
     $('#itN').value=rows.length;draw();const rg=m._rg,warn=rg&&rg.b-rg.a+1!==rg.n?` · ⚠ ${rg.a}~${rg.b}번은 ${rg.b-rg.a+1}문항인데 정답은 ${rg.n}개예요`:'';$('#qkMsg').textContent=`${rg?rg.a+'~'+rg.b+'번 · ':''}${ks.length}문항 읽음 · 정답 ${ch}개 바뀜${add?' · '+add+'문항 추가':''}${warn} · 저장을 눌러야 반영돼요`});
   $('#bkGo2').addEventListener('click',()=>{let a=Math.floor(+$('#bkA').value||0),b=Math.floor(+$('#bkB').value||a);if(a>b)[a,b]=[b,a];const u=$('#bkU').value.trim(),t=$('#bkT').value.trim(),d=$('#bkD').value,k=$('#bkK').value;
     if(!a||!rows.length){$('#bkMsg').textContent='시작 번호를 적어 주세요';return}if(!u&&!t&&!d&&!k){$('#bkMsg').textContent='단원, 유형, 난이도, 키워드 중 하나는 적어 주세요';return}
-    let n=0;rows.forEach((r,i)=>{const no=+(r.no||i+1);if(no>=a&&no<=b){if(u)r.unit=u;if(t)r.type=t;if(d&&!bkQid(r))r.diff=d;if(k)r.kwm=+k||'';n++}});draw();
+    let n=0;rows.forEach((r,i)=>{const no=+(r.no||i+1);if(no>=a&&no<=b){if(u)r.unit=u;if(t)r.type=t;if(d&&!bkQid(r)){r.diff=d;delete r.ad}if(k)r.kwm=+k||'';n++}});draw();
     $('#bkMsg').textContent=n?`${a}~${b}번 ${n}문항에 ${[u&&'단원 '+u,t&&'유형 '+t,d&&'난이도 '+d,k&&'키워드 '+(KW[+k]||'자동')].filter(Boolean).join(', ')}을(를) 넣었어요 · 저장을 눌러야 반영돼요`:'그 범위에 해당하는 문항이 없어요'});
   $('#itPasteGo').addEventListener('click',()=>{const ls=$('#itPaste').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);const old=rows;rows=ls.map((l,i)=>{const c=l.split(/\t|,/).map(x=>x.trim()),k=KW.indexOf((c[5]||'-').replace('능력','력'));return{kw0:old[i]?.kw0,kwm:k>0?k:old[i]?.kwm||'',ans:c[0]||'',unit:c[1]||'',type:c[2]||'',diff:c[3]||'',pts:c[4]||''}});$('#itN').value=rows.length;draw()});
-  $('#itf').addEventListener('submit',async e=>{e.preventDefault();const items=rows.map(r=>({...(col==='books'?{pv:r.pv||'',note:r.note||'',seg:r.seg,...(r.qid?{qid:r.qid}:{}),...(r.m?{m:r.m}:{})}:{}),...(r.qid&&col!=='books'?{qid:r.qid}:{}),...(r.bid?{bid:r.bid,no:+r.no||0}:{}),ans:plainAns(r.ans),unit:String(r.unit??'').trim(),type:String(r.type??'').trim(),diff:r.diff||'',pts:+r.pts||defP}));
+  $('#itf').addEventListener('submit',async e=>{e.preventDefault();const items=rows.map(r=>({...(col==='books'?{pv:r.pv||'',note:r.note||'',seg:r.seg,...(r.qid?{qid:r.qid}:{}),...(r.m?{m:r.m}:{}),...(r.ad&&r.diff?{ad:r.ad}:{})}:{}),...(r.qid&&col!=='books'?{qid:r.qid}:{}),...(r.bid?{bid:r.bid,no:+r.no||0}:{}),ans:plainAns(r.ans),unit:String(r.unit??'').trim(),type:String(r.type??'').trim(),diff:r.diff||'',pts:+r.pts||defP}));
     if(await save(col+'/'+id,{...S[col][id],[KEY]:items})&&await kwFixSave(col,id,rows)){closeSheet();toast(items.length+'문항을 저장했어요');syncBook(col,id,items)}});
 }
 function wrongTable(h,answers,isTest,fix,qs){qs=qs||[];
@@ -1058,7 +1058,7 @@ function vTLib(){vMedia();
   const ss=studs().filter(s=>!cls||cls==='all'||inC(s,cls));if(tlSid&&!ss.some(s=>s.id===tlSid))tlSid='';const st=tlSid&&ss.find(s=>s.id===tlSid);
   return `<div class="sec"><h2>학생별 개별 오답노트 만들기</h2><div class="bar" style="gap:8px;margin:0 0 8px"><span class="note">위에서 반을 고르고 학생을 선택하세요</span><select id="tlSid" data-srch="1" style="width:auto"><option value="">학생 선택</option>${ss.map(s=>`<option value="${s.id}" ${s.id===tlSid?'selected':''}>${esc(s.name)}${cls&&cls!=='all'?'':' ('+esc(s.cids.map(cName).join(', '))+')'}</option>`).join('')}</select></div>${st?pickHtml(st):''}</div>
    <h2>자료실</h2>${vMedia.fsec('file')}`}
-document.addEventListener('click',async e=>{const b=e.target.closest('#anaAll');if(!b||!teacher())return;e.stopPropagation();b.disabled=true;const say=t=>{anaTxt=t;const x=$('#anaMsg');if(x)x.textContent=t};try{const{nb,nt}=await anaAll(say);say(`끝났어요 · 파일 ${nb}개, 테스트·과제 ${nt}개를 채웠어요`);say('키워드를 분석하는 중…');kwBad.clear();if(kwRun)await kwRun;await kwSync();say(`끝났어요 · 파일 ${nb}개, 테스트·과제 ${nt}개를 채우고 키워드를 분석했어요`);const kn=$('#kwNow');if(kn)kn.textContent=kwNowTx();toast('유형·난이도·키워드 분석을 마쳤어요')}catch(er){say('멈췄어요: '+(er.message||er))}const bb=$('#anaAll');if(bb)bb.disabled=false},true);
+document.addEventListener('click',async e=>{const b=e.target.closest('#anaAll');if(!b||!teacher())return;e.stopPropagation();b.disabled=true;const say=t=>{anaTxt=t;const x=$('#anaMsg');if(x)x.textContent=t};try{const{nb,nt,nk}=await anaAll(say),kx=nk?` · 난이도 ${nk}문항은 직접 정하셨을 수 있어 그대로 두었어요`:'';say(`끝났어요 · 파일 ${nb}개, 테스트·과제 ${nt}개를 채웠어요${kx}`);say('키워드를 분석하는 중…');kwBad.clear();if(kwRun)await kwRun;await kwSync();say(`끝났어요 · 파일 ${nb}개, 테스트·과제 ${nt}개를 채우고 키워드를 분석했어요${kx}`);const kn=$('#kwNow');if(kn)kn.textContent=kwNowTx();toast('유형·난이도·키워드 분석을 마쳤어요')}catch(er){say('멈췄어요: '+(er.message||er))}const bb=$('#anaAll');if(bb)bb.disabled=false},true);
 document.addEventListener('change',e=>{if(e.target.id!=='tlSid')return;tlSid=e.target.value;e.target.blur();render()},true);
 function lecTeacher(){return lecView(null);const A=lecs();if(!A.length)return '<div class="empty">아직 강의 영상이 없어요. 위의 "+ 강의 영상 추가"로 유튜브 링크를 올려 주세요.</div>';const{bar,L}=lecFilter(A);
   return bar+(L.length?'':'<p class="note">조건에 맞는 강의가 없어요.</p>')+LCAT.map(c=>{const ms=L.filter(m=>(m.cat||'정규')===c);if(!ms.length)return '';return `<div class="sec"><h2>${c} 강의 <span class="note">${ms.length}개</span></h2><div class="list">${ms.map(m=>{const who=lecWho(m),seen=who.filter(st=>isSeen(st.id,m)),not=who.filter(st=>!isSeen(st.id,m));
@@ -1941,7 +1941,10 @@ function vFiles(){
   const bs=booksOf();
   if(!fvK||!BKINDS.includes(fvK))return `<div class="list">${BKINDS.map(k=>{const L=bs.filter(b=>b.kind===k),F=bfList(k);return `<div class="row"><button type="button" data-fvk="${k}" style="all:unset;cursor:pointer;flex:1;min-width:0"><b style="font-size:17px">${k}</b><br><small class="note">폴더 ${F.length}개 · 파일 ${L.length}개</small></button>${plusBtn(k)}<button type="button" class="btn ghost sm" data-fvk="${k}">열기 ›</button></div>`}).join('')}</div>
    <p class="note">＋를 누르면 폴더를 고르거나 새로 만든 뒤 한글(HWPX) 파일을 올려요. 종류를 누르면 폴더별 파일 목록이 나와요.</p>
-   <div class="sec"><h2>유형·난이도·키워드 자동 분석</h2><p class="note" style="margin:0 0 8px">올린 모든 교재와 시험지를 원본에서 다시 읽어 비어 있는 유형(#01 | 유형명 제목)과 난이도를 채우고, 그 파일로 만든 테스트·과제 문항에도 넣어요. 이미 넣은 값은 바꾸지 않아요. 난이도는 풀이(미주) 길이, 문제 길이, 수식·그림 수로 추정해요.</p>
+   <div class="sec"><h2>유형·난이도·키워드 자동 분석</h2><p class="note" style="margin:0 0 8px">올린 모든 교재와 시험지를 원본에서 다시 읽어 비어 있는 유형(#01 | 유형명 제목)과 난이도를 채우고, 그 파일로 만든 테스트·과제 문항에도 넣어요. 직접 정한 값은 바꾸지 않아요. 앱이 추정한 난이도는 아래 기준으로 다시 매겨요.</p>
+   <details style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:0 0 8px"><summary style="cursor:pointer"><b>난이도 기준</b> <span class="note">하·중·상·최상</span></summary>
+    <ul style="margin:8px 0;padding-left:1.2em;font-size:14px;line-height:1.7">${DFD.map(([d,t])=>`<li><b>${d}</b> ${t}</li>`).join('')}</ul>
+    <ol class="note" style="margin:0;padding-left:1.4em;line-height:1.7"><li>문제은행 문항은 문제은행의 난이도를 그대로 써요.</li><li>교재 문항은 문항 정보에서 직접 정한 난이도가 있으면 그대로 써요.</li><li>없으면 문제은행에 있는 같은 문제의 난이도를 쓰고, 그것도 없으면 키워드와 풀이 길이로 추정해요. 푸는 시간은 글로 알 수 없어서, 최상으로는 추정하지 않아요.</li></ol></details>
    <details style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:0 0 8px"><summary style="cursor:pointer"><b>키워드 규칙</b> <span class="note">문항의 성질을 네 가지로 나눠요</span></summary>
     <ul style="margin:8px 0;padding-left:1.2em;font-size:14px;line-height:1.7">${KWD.map((t,i)=>`<li><b>${KW[i+2]}</b><ul style="margin:0 0 4px;padding-left:1.2em">${t.map(x=>`<li>${x}</li>`).join('')}</ul></li>`).join('')}</ul>
     <ol class="note" style="margin:0 0 6px;padding-left:1.4em;line-height:1.7"><li>문항 설정에서 직접 정한 키워드가 있으면 그대로 써요.</li><li>문제은행에 같은 문제가 있으면 그 키워드를 써요. 학력평가 문항은 해설에 적힌 출제의도를 먼저 따라요.</li><li>없으면 문제 글과 풀이의 낱말, 길이, 계산 수, 그림, 유형, 난이도에 점수를 매겨 가장 높은 키워드로 추정해요.</li></ol>
@@ -2028,24 +2031,30 @@ function bkMove(bid){const b=S.books[bid];if(!b)return;const F=bfList(b.kind);
 async function syncBook(col,id,items){
   const pick=x=>({ans:x.ans,unit:x.unit,type:x.type,diff:x.diff});
   if(col==='books'){for(const c of ['hw','tests'])for(const [oid,o] of Object.entries(S[c])){if(!hasItems(o)||!o.items.some(it=>it.bid===id))continue;const ni=o.items.map(it=>it.bid===id&&items[it.no-1]?{...it,...pick(items[it.no-1])}:it);if(JSON.stringify(ni)!==JSON.stringify(o.items))await save(c+'/'+oid,{...o,items:ni})}}
-  else{const by={};items.forEach(it=>{if(it.bid&&S.books[it.bid])(by[it.bid]=by[it.bid]||[]).push(it)});for(const [bid,L] of Object.entries(by)){const P=(S.books[bid].probs||[]).map(p=>({...p}));L.forEach(it=>{if(P[it.no-1])Object.assign(P[it.no-1],pick(it))});await save('books/'+bid,{...S.books[bid],probs:P})}}
+  else{const by={};items.forEach(it=>{if(it.bid&&S.books[it.bid])(by[it.bid]=by[it.bid]||[]).push(it)});for(const [bid,L] of Object.entries(by)){const P=(S.books[bid].probs||[]).map(p=>({...p}));L.forEach(it=>{const p=P[it.no-1];if(p){if(p.diff!==it.diff)delete p.ad;Object.assign(p,pick(it))}});await save('books/'+bid,{...S.books[bid],probs:P})}}
 }
-// estimated difficulty: a longer solution, a longer problem and more formulas mean harder; compared with every textbook problem analysed so far
-function autoDiff(probs,force){const ref=Object.values(S.books).filter(b=>b.kind==='교재').flatMap(b=>(b.probs||[]).map(p=>p.m).filter(Boolean)).concat(probs.map(p=>p.m).filter(Boolean));if(ref.length<5)return probs;
-  const col=k=>ref.map(m=>m[k]||0).sort((a,b)=>a-b),C={b:col('b'),n:col('n'),e:col('e'),g:col('g')};
-  const pr=(k,v)=>{const A=C[k];let lo=0,hi=0;for(const x of A){if(x<v)lo++;else if(x===v)hi++}return (lo+hi/2)/A.length};
-  return probs.map(p=>{if(!p.m||(p.diff&&!force))return p;const sc=.45*pr('n',p.m.n)+.25*pr('b',p.m.b)+.2*pr('e',p.m.e)+.1*pr('g',p.m.g);return{...p,diff:sc>=.67?'상':sc<.33?'하':'중',ad:1}})}
+// 난이도 the app gives by itself carries ad: 2 (QB.levels, the rules in DFD), 1 (before that: the rank by length among the textbook problems, dfOld). Without ad a teacher chose it, and it is never changed here.
+// A 1 can also stand on a value chosen in a test that shares the problem; so a 1 is only given anew when dfOld still says the same.
+// X: the same problems with their whole text (parseHwpx full)
+const DFD=[['하','공식을 그대로 쓰는 단순한 계산 문제나, 개념을 바로 쓰는 기본 이해력 문제'],['중','변형이나 응용이 들어간 문제. 추론이 있어도 풀이 과정이 길지 않으면 중이에요'],['상','추론이나 문제해결력이 필요하고 풀이 과정이 긴 문제'],['최상','푸는 데 5분 이상 걸리는 킬러 문항']];
+function dfOld(probs){const ref=Object.values(S.books).filter(b=>b.kind==='교재').flatMap(b=>(b.probs||[]).map(p=>p.m).filter(Boolean)).concat(probs.map(p=>p.m).filter(Boolean));
+  const col=k=>ref.map(m=>m[k]||0).sort((a,b)=>a-b),C={b:col('b'),n:col('n'),e:col('e'),g:col('g')},at=(A,v,up)=>{let l=0,r=A.length;while(l<r){const c=(l+r)>>1;if(up?A[c]<=v:A[c]<v)l=c+1;else r=c}return l},pr=(k,v=0)=>(at(C[k],v)+at(C[k],v,1))/2/C[k].length;
+  return probs.map(p=>{if(!p.m)return '';const sc=.45*pr('n',p.m.n)+.25*pr('b',p.m.b)+.2*pr('e',p.m.e)+.1*pr('g',p.m.g);return sc>=.67?'상':sc<.33?'하':'중'})}
+async function autoDiff(probs,X,gs){if(!window.QB)return{probs,kept:0};const old=probs.some(p=>p.ad===1)?dfOld(probs):[],go=[];let kept=0;
+  probs.forEach((p,i)=>{if(p.qid||!X[i]?.q)return;if(!p.diff||p.ad===2||p.ad===1&&p.diff===old[i])go.push(i);else if(p.ad===1)kept++});if(!go.length)return{probs,kept};
+  const base=X.map(p=>p.pics).sort((a,b)=>a-b)[Math.floor(X.length/10)]||0,D=await QB.levels(go.map(i=>({q:X[i].q,sol:X[i].s,pic:X[i].pics>base?1:0,type:probs[i].type,pv:probs[i].pv,ans:probs[i].ans})),gs),out=[...probs];
+  go.forEach((i,j)=>{if(D[j])out[i]={...probs[i],diff:D[j],ad:2}});return{probs:out,kept}}
 // one pass over every uploaded file: re-read the original for 유형 headings and sizes, fill empty 유형·난이도, then copy them into tests and homework made from those files
 let anaTxt='';
-async function anaAll(say){let nb=0,nt=0;const books=Object.entries(S.books).filter(([,b])=>b.asset).sort(([,a],[,b])=>(a.kind==='교재'?0:1)-(b.kind==='교재'?0:1));
+async function anaAll(say){let nb=0,nt=0,nk=0;const books=Object.entries(S.books).filter(([,b])=>b.asset).sort(([,a],[,b])=>(a.kind==='교재'?0:1)-(b.kind==='교재'?0:1));
   for(let i=0;i<books.length;i++){const[bid,bk]=books[i];say(`${i+1}/${books.length} ${bk.name} 읽는 중…`);
-    try{const raw=await FB.bytes(bk.asset),{probs}=await parseHwpx(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength),bk.mode||'start');const old=bk.probs||[];if(probs.length!==old.length)continue;
+    try{const raw=await FB.bytes(bk.asset),{probs}=await parseHwpx(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength),bk.mode||'start',0,1);const old=bk.probs||[];if(probs.length!==old.length)continue;
       let P=old.map((p,j)=>({...p,m:probs[j].m,seg:probs[j].seg,type:p.type||probs[j].type||'',ans:p.ans||probs[j].ans||''}));
       if(bk.kind!=='교재')P=srcMatch(P,'*').probs.map(({src,...x})=>x);
-      P=autoDiff(P);if(JSON.stringify(P)!==JSON.stringify(old)){S.books[bid]={...bk,probs:P};if(await save('books/'+bid,{...bk,probs:P}))nb++}}catch(e){}}
+      const A=await autoDiff(P,probs,bk.gs);P=A.probs;nk+=A.kept;if(JSON.stringify(P)!==JSON.stringify(old)){S.books[bid]={...bk,probs:P};if(await save('books/'+bid,{...bk,probs:P}))nb++}}catch(e){}}
   say('테스트·과제에 넣는 중…');const ws=[];
   for(const c of ['tests','hw'])for(const[id,o]of Object.entries(S[c])){if(!hasItems(o))continue;let ch=0;const it=o.items.map(x=>{const P=x.bid&&S.books[x.bid]?.probs?.[(+x.no||0)-1];if(!P)return x;const y={...x,unit:x.unit||P.unit||'',type:x.type||P.type||'',diff:P.diff||x.diff||'',ans:x.ans||plainAns(P.ans||'')};if(y.unit!==x.unit||y.type!==x.type||y.diff!==x.diff||y.ans!==x.ans)ch=1;return y});if(ch){ws.push([c+'/'+id,{...o,items:it}]);nt++}}
-  for(let i=0;i<ws.length;i+=200)await saveMany(ws.slice(i,i+200));return{nb,nt}}
+  for(let i=0;i<ws.length;i+=200)await saveMany(ws.slice(i,i+200));return{nb,nt,nk}}
 // what a 문제은행 problem asks for: one keyword (KW, 2-5; 1 was 개념확인, no longer used) beside its 난이도; the four scores behind it only in 문제 보기. Estimates; the four scores never leave the bank, the keyword is copied for the 리포트 (kwSync)
 const KW=['','','계산력','이해력','추론력','문제해결력'],kwTag=(k,own)=>KW[k]?`<span class="tag" title="${own?'직접 정한 값이에요':'추정한 값이에요'}" style="white-space:nowrap">${KW[k]}</span>`:'';
 const facTx=x=>{const f=x.fac||[],L=[['접근',f[0]],['풀이',f[1],['짧음','보통','긺']],['계산',f[2]],['추론',f[3]]].filter(y=>y[1]).map(([n,v,w])=>n+'\u00a0'+(w||['낮음','보통','높음'])[v-1]);const own=kwFx({qid:x.id});if(!own&&KW[x.kw])L.unshift(KW[x.kw]);return (own?'키워드: '+KW[own]+(L.length?' · ':''):'')+(L.length?'추정: '+L.join(' · '):'')};
@@ -2131,13 +2140,13 @@ function srcMatch(probs,src){const bids=src==='*'?Object.keys(S.books).filter(k=
   const pool=bids.flatMap(bid=>(S.books[bid].probs||[]).map((p,i)=>({bid,no:i+1,p,k:pvKey(p.pv)}))).filter(x=>x.k.length>=6),ex=new Map();pool.forEach(x=>{if(!ex.has(x.k))ex.set(x.k,x)});
   let hit=0;const out=probs.map(q=>{const k=pvKey(q.pv);if(k.length<6)return q;let m=ex.get(k);
     if(!m){const B=bigr(k);let best=0;pool.forEach(x=>{if(Math.abs(x.k.length-k.length)>20)return;const d=dice(B,x.bg||(x.bg=bigr(x.k)));if(d>best){best=d;m=x}});if(best<0.8)m=null}
-    if(!m)return q;hit++;const P=m.p;return{...q,unit:q.unit||P.unit||'',type:q.type||P.type||'',diff:q.diff||P.diff||'',ans:q.ans||P.ans||'',src:m.bid+':'+m.no}});
+    if(!m)return q;hit++;const P=m.p;return{...q,unit:q.unit||P.unit||'',type:q.type||P.type||'',diff:q.diff||P.diff||'',...(!q.diff&&P.diff&&P.ad?{ad:P.ad}:{}),ans:q.ans||P.ans||'',src:m.bid+':'+m.no}});
   return{probs:out,hit}}
 const srcSel=(nm='src')=>`<label>유형·난이도 가져올 교재<select name="${nm}"><option value="*">모든 교재에서 찾기</option><option value="">가져오지 않음</option>${bookGroups('')}</select></label><p class="note" style="margin:-4px 0 0">시험지 문제를 교재에서 글자로 찾아, 교재에 넣어 둔 단원·유형·난이도를 그대로 채워요.</p>`;
 async function doUpload(file,kind,name,mode,bf,gs,src){
   if(!file||!file.size)throw new Error('파일을 골라 주세요');
   if(file.size>30*1024*1024)throw new Error('30MB 이하 파일만 올릴 수 있어요');
-  const buf=await file.arrayBuffer(),r0=await parseHwpx(buf,mode),r1=kind!=='교재'&&src?srcMatch(r0.probs,src):{probs:r0.probs,hit:0},hit=r1.hit,probs=autoDiff(r1.probs);
+  const buf=await file.arrayBuffer(),r0=await parseHwpx(buf,mode,0,1),r1=kind!=='교재'&&src?srcMatch(r0.probs,src):{probs:r0.probs,hit:0},hit=r1.hit,probs=(await autoDiff(r1.probs,r0.probs,gs).catch(()=>r1)).probs.map(({q,s,pics,...x})=>x);
   const as=await claude.use('assets');if(!as)throw new Error('이 화면에서는 파일을 올릴 수 없어요');
   const a=await as.upload(new Blob([buf],{type:'application/hwp+zip'}));
   const bid=uid();if(!await save('books/'+bid,{kind,name,mode,file:file.name,asset:a.id,probs,bf:bf||'',gs:gs||'',at:today()+'T'+nowHMS()}))throw new Error('저장하지 못했어요');
