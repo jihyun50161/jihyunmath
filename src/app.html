@@ -181,7 +181,11 @@ const keyAlts=memo1(t=>{let o=[...new Set(piAlts(t))];for(let k=0;k<4;k++){const
     if(L!=='√'&&R!=='^'&&!topOf(y).includes(',')&&(L==='/'||R==='/'||y.includes('/')&&!isSum(y)))n.add(unparen(x,p))}));if(n.size===o.length||n.size>200)break;o=[...n]}return new Set(o)});
 // the comparison used before 루트 was read as a root; answers saved then (x² was kept as x2) stay right
 const oldNorm=memo1(v=>{const t=orC(plain(v).normalize('NFKC').replace(/\s+/g,'').toLowerCase());return /√|루트|제곱근/.test(t)?'':t.includes(',')?commaSplit(t).map(canon1).filter(Boolean).sort().join(','):canon1(t)});
-const sameOne=(key,a)=>{const K=normL(key),A=normL(a);if(!K.length||!A.length)return false;if(K.join(',')===A.join(','))return true;
+// answers of one letter: x=2,x=3 may be typed 2,3 or x=2,3 and the other way round. {v: the letter or '', L: the values}; null with two letters (x=2,y=3) or a value that is an expression (y=2x+1)
+const oneVar=memo1(v=>{let n='';const L=[];for(const x of commaSplit(mathIn(v).toLowerCase()).filter(Boolean)){const m=x.match(/^([a-zα-ω])=(.+)$/);if(m){if(m[1]==='π'||n&&n!==m[1])return null;n=m[1]}
+    const y=m?m[2]:x;if(/[=<>≤≥≠]/.test(y)||/[^\d.+\-*\/^()\[\]√π±]/.test(y.replace(/log_?|ln|[ei]/g,'')))return null;L.push(y)}return L.length?{v:n,L:L.join(',')}:null});
+const sameOne=(key,a)=>{if(sameList(key,a))return true;const K=oneVar(key),A=K&&oneVar(a);return !!A&&!!(K.v||A.v)&&(!K.v||!A.v||K.v===A.v)&&sameList(K.L,A.L)};
+const sameList=(key,a)=>{const K=normL(key),A=normL(a);if(!K.length||!A.length)return false;if(K.join(',')===A.join(','))return true;
   if(K.length===A.length){const left=[...K];if(A.every(x=>{let i=left.indexOf(x);if(i<0)i=left.findIndex(y=>keyAlts(y).has(x));if(i<0)return false;left.splice(i,1);return true}))return true}
   const o=oldNorm(key);return o!==''&&o===oldNorm(a)};
 // typed answer drawn as math under the answer box: stacked fractions, roots with a bar, powers, ≤ ≥
