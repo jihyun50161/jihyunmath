@@ -155,6 +155,14 @@ export function initQB({ fs, probe }) {
     for (const p of L) { out.push(F?.sameDiff(p) || dfLevel(rule({ ...p, diff: '' }), p.sol)); if (performance.now() - t > 30) { await new Promise(r => setTimeout(r)); t = performance.now() } }
     return out;
   }
+  // 단원 and 유형 names of problems outside the bank, [{qid, pv, ans}] of one subject: of the bank problem qid, else of the same problem; null when there is none
+  async function places(L, gs) {
+    const U = new Set((await index()).units.map(u => u.id)), D = new Map(), out = []; let F = null, t = performance.now();
+    for (const u of new Set(L.map(p => p.qid?.split('-')[0]))) if (U.has(u)) (await rows(u)).forEach(r => D.set(r.id, r));
+    if (gs && L.some(p => !D.has(p.qid))) F = await kwIn(gs);
+    for (const p of L) { const r = D.get(p.qid) || F?.samePlace(p); out.push(r ? { unit: r.unit, type: r.type } : null); if (performance.now() - t > 30) { await new Promise(r => setTimeout(r)); t = performance.now() } }
+    return out;
+  }
   // one HWPX in the app's usual layout (window.QBX comes from app.html); info as in mergeWrong, or null for no cover
   async function hwpx(ids, info) {
     ids = [...new Set(ids)]; if (!ids.length) throw new Error('고른 문항이 없어요');
@@ -205,5 +213,5 @@ export function initQB({ fs, probe }) {
     kwC.clear(); rul = null;
     return h;
   }
-  return { index, rows, kwIn, kwTable, levels, kwFree: () => kwC.clear(), byIds, problems, render, similar, hwpx, importFile };
+  return { index, rows, kwIn, kwTable, levels, places, kwFree: () => kwC.clear(), byIds, problems, render, similar, hwpx, importFile };
 }
