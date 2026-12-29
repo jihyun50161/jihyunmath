@@ -122,7 +122,7 @@ export function initQB({ fs, probe }) {
       const g = String(item.gs || '').replace('고2 미적분2', '고3 미적분2'), un = bare(item.unit), inG = U.filter(u => u.gs === g), pool = inG.length ? inG : U;
       us = un ? pool.filter(u => bare(u.unit) === un) : [];
       if (!us.length && un) { const b = bg(un), S = pool.map(u => [dice(b, bg(bare(u.unit))), u]).sort((x, y) => y[0] - x[0]); if (S[0]?.[0] >= .6) us = [S[0][1]] }
-      const tn = bare(item.type), al = tn && (await alias()).find(a => a[0] === g && bare(a[1]) === un && bare(a[2]) === tn);
+      const tn = bare(item.type), has = tn && (us.length ? us : pool).some(u => u.types.some(t => bare(t.name) === tn)), al = tn && !has && (await alias()).find(a => a[0] === g && bare(a[1]) === un && bare(a[2]) === tn);
       if (al) { const L = al[3].map(split); type = [U.find(u => u.id === L[0][0]), L[0][1]]; us = U.filter(u => u.id === L[0][0]) }
       else if (tn) { let best = .55; const b = bg(tn); (us.length ? us : pool).forEach(u => u.types.forEach(t => { const x = bare(t.name), d = x === tn ? 1 : dice(b, bg(x)); if (d > best) { best = d; type = [u, t.no] } })) }
       if (!us.length && type) us = [type[0]];
