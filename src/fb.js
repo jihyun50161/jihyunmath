@@ -2,13 +2,15 @@
 // (db / user / assets / downloads), backed by Firebase Auth, Firestore and Storage.
 import { initializeApp, deleteApp } from 'firebase/app';
 import { getAuth, onAuthStateChanged, signInAnonymously, signInWithEmailAndPassword, createUserWithEmailAndPassword, updatePassword, signOut, connectAuthEmulator } from 'firebase/auth';
-import { initializeFirestore, connectFirestoreEmulator, doc, collection, setDoc, deleteDoc, getDoc, onSnapshot, writeBatch, Bytes, getDocs, query, where, memoryLocalCache } from 'firebase/firestore';
+import { initializeFirestore, connectFirestoreEmulator, doc, collection, setDoc, deleteDoc, getDoc, onSnapshot, writeBatch, Bytes, getDocs, query, where, documentId, memoryLocalCache } from 'firebase/firestore';
 import { getStorage, ref, uploadBytes, getDownloadURL, connectStorageEmulator } from 'firebase/storage';
 import JSZip from 'jszip';
 import { initQB } from './qb.js';
+import { hxView } from './hxview.js';
 import { firebaseConfig, EMU } from './config.js';
 
 window.JSZip = JSZip;
+window.hxView = hxView;
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 let fs;
@@ -52,6 +54,17 @@ window.FB = {
     if (asset.startsWith('st:')) return urlCache[asset] = await getDownloadURL(ref(st, asset.slice(3)));
     const { bytes, type } = await chunksOf(asset);
     return urlCache[asset] = URL.createObjectURL(new Blob([bytes], { type }));
+  },
+  // 해설 for students. tblobs/sol_{key} {s, h} and tblobs/solx_{group} {k: {key: h}}: prepared, teachers only; sol/{key}: opened, everyone reads;
+  // tblobs/solp {k: {key: h}}: which are opened. The server opens them too (functions/index.js)
+  sol: {
+    watch: (key, cb, err) => onSnapshot(doc(fs, 'sol', key), s => cb(s.exists() ? s.data() : null), err),
+    async state() {
+      const [x, p] = await Promise.all([getDocs(query(collection(fs, 'tblobs'), where(documentId(), '>=', 'solx_'), where(documentId(), '<', 'solx`'))), getDoc(doc(fs, 'tblobs', 'solp'))]), done = {};
+      x.forEach(d => Object.assign(done, d.data().k)); return { done, pub: p.data()?.k || {} };
+    },
+    async put(key, v) { const b = writeBatch(fs); b.set(doc(fs, 'tblobs', 'sol_' + key), v); b.set(doc(fs, 'tblobs', 'solx_' + key.replace(/[_-][^_-]*$/, '')), { k: { [key]: v.h } }, { merge: true }); await b.commit() },
+    async open(key) { const v = (await getDoc(doc(fs, 'tblobs', 'sol_' + key))).data(); if (!v) return; const b = writeBatch(fs); b.set(doc(fs, 'sol', key), v); b.set(doc(fs, 'tblobs', 'solp'), { k: { [key]: v.h } }, { merge: true }); await b.commit() }
   },
   async teacherLogin(id, pw) {
     const email = await tMail(id);

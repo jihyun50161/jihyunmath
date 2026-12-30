@@ -115,6 +115,8 @@ exports.autoAbsent = onSchedule({schedule: 'every 1 minutes', timeZone: 'Asia/Se
   await hwRemind(c, now).catch(err => logger.error('hwRemind', err.message));
 });
 
+// left out of grading, as noGr in src/app.html: no key, or a proof (증명, [1] 증명, (1) 증명 (2) 증명)
+const noGr = it => { const A = String(it?.ans ?? '').normalize('NFKC').split('|').map(x => x.replace(/\s+/g, '')).filter(Boolean); return !A.length || A.some(x => /^(([\[(]?\d+[\])])?증명)+$/.test(x)); };
 // one hour before the homework deadline: completion under 50% -> text to parent and student (once per student per day)
 const ampm = t => { const [h, m] = String(t).split(':').map(Number); return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}시${m ? ' ' + m + '분' : ''}`; };
 async function hwRemind(c, now) {
@@ -132,7 +134,7 @@ async function hwRemind(c, now) {
     const items = Array.isArray(h.items) ? h.items : [];
     for (const x of whoOf(h)) {
       let done;
-      if (items.length) { const sb = (await db.doc('hwsub/' + d.id + '_' + x.id).get()).data(); const a = sb?.answers || []; done = items.filter((_, i) => String(a[i] ?? '').trim() !== '').length / items.length * 100; }
+      if (items.length) { const sb = (await db.doc('hwsub/' + d.id + '_' + x.id).get()).data(); const a = sb?.answers || [], n = items.filter(it => !noGr(it)).length; done = n ? items.filter((it, i) => !noGr(it) && String(a[i] ?? '').trim() !== '').length / n * 100 : sb ? 100 : 0; }
       else { const r = h.records?.[x.id]; if (!r) continue; done = +r.done || 0; } // homework checked by hand: only when the teacher entered it
       if (done < 50) jobs.push({key: 'hw_' + d.id + '_' + x.id, sid: x.id, cid: h.cid || x.data().cids?.[0], title: h.title, t, kind: 'hw'});
     }
@@ -324,3 +326,19 @@ exports.promoteClasses = onSchedule({schedule: '10 0 1 3 *', timeZone: 'Asia/Seo
 
 // ---------- 유사 문항 찾기: reading the problems in photos and PDFs (simread.js) ----------
 Object.assign(exports, require('./simread')({db, admin, kst}));
+// 해설 of a problem a student got wrong twice. The app writes the opened problems of a submission in 'sk'; the prepared 해설 (teachers only, tblobs/sol_{key})
+// of those that really are in that test or homework is copied to sol/{key}, where students can read it. solKey is the same as in src/app.html.
+const solKey = it => it?.bid && +it.no ? 'b_' + it.bid + '_' + (+it.no) : it?.qid ? 'q_' + it.qid : '';
+async function openSol(e, col, idf) {
+  const a = e.data?.after?.data(), was = new Set(e.data?.before?.data()?.sk || []);
+  if (!a || !Array.isArray(a.sk) || typeof a[idf] !== 'string' || !a[idf] || a[idf].includes('/')) return;
+  const add = [...new Set(a.sk)].filter(k => typeof k === 'string' && !was.has(k)); if (!add.length) return;
+  const items = (await db.doc(col + '/' + a[idf]).get()).data()?.items || [], own = new Set(items.map(solKey));
+  for (const k of add) {
+    if (!k || !own.has(k)) continue;
+    const v = (await db.doc('tblobs/sol_' + k).get()).data(); if (!v) continue; // not prepared yet: the teacher's window opens it later
+    const b = db.batch(); b.set(db.doc('sol/' + k), v); b.set(db.doc('tblobs/solp'), {k: {[k]: v.h}}, {merge: true}); await b.commit();
+  }
+}
+exports.solTest = onDocumentWritten('tsub/{id}', e => openSol(e, 'tests', 'tid'));
+exports.solHw = onDocumentWritten('hwsub/{id}', e => openSol(e, 'hw', 'hid'));

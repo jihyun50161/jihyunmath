@@ -1,16 +1,20 @@
 // 문제은행 (teachers only). The bank is never subscribed to: index, rows and problems are read when asked for.
-//   qbx/index        {at (last import), units:[{id,gs,no,unit,n,sh,types:[{no,name,n,g}]}]}
+//   qbx/index_{gs}   {gs, at (last import), units:[{id,gs,no,unit,n,sh,types:[{no,name,n,g}]}]}: the units of one subject (one document for all would pass the 1 MiB limit of Firestore)
+//   qbx/index        the same for all subjects, from before the split: read only, and only for units that no index_{gs} has
 //   A unit can come in several parts (da01, da01b): same gs and unit name, own ids; group is a number, or the full group of another part ('da01-3-12').
-//   qbx/{unit}_{i}   {j: JSON rows [n, typeNo, group, level 0-3 (하 중 상 최상; 최상 is shown as 상 with four stars), flags 1 est|2 warn|4 pic|8 vector|16 the same problem stands elsewhere (set with 2: kept for saved papers, never offered), answer, preview, pack, source?, factors?, keyword?]}
+//   qbx/{unit}_{i}   {j: JSON rows [n, typeNo, group, level 0-3 (하 중 상 최상), flags 1 est|2 warn|4 pic|8 vector|16 the same problem stands elsewhere (set with 2: kept for saved papers, never offered), answer, preview, pack, source?, factors?, keyword?]}
 //                    source: [year, school, term, exam, number in that exam ('' if unknown), points?, '유사문항'?] of an exam problem (year '26년' or '26학년도', school '9월 고1 학력평가' for national exams); rows give src (text) and from (parts)
 //                    factors: [approach, length of the solution, calculation, reasoning], 1 low - 3 high, 0 unknown; keyword: 1 개념확인, 2 계산력, 3 이해력, 4 추론력, 5 문제해결력, 0 unknown; both estimates
 //   qbx/alias_{xx}   {j: JSON [[gs, unit, type, [bank types], same type or '']]}: names used by the books that were in the app before
+//   qbx/kwrule       {j: JSON weight table of kw.js}, optional
 //   qbp/{unit}_{k}   {n: parts, d: bytes}, further parts in qbp/{unit}_{k}.{i}; a zip with p.json (problems) and i/* (pictures)
 //   qbx/sim_{unit}_{i} {k: key of the unit it was made from, n: parts, d: bytes}: the text of every problem as tokens (simtext.js), made here the first time look-alikes are searched
 //   qbp/{unit}_base  the same, an HWPX without problems: its styles and page setup are used for export
-import { doc, getDoc, setDoc, writeBatch, Bytes } from 'firebase/firestore';
+import { doc, getDoc, getDocsFromServer, collection, query, where, documentId, runTransaction, setDoc, writeBatch, Bytes } from 'firebase/firestore';
 import JSZip from 'jszip';
 import { sig, sigOf, alike, plain, LEVELS } from './simtext.js';
+import { kwFinder, kwRule, dfLevel } from './kw.js';
+import KWT from './kwtable.json';
 
 const DIFF = ['하', '중', '상', '최상'], KATEX = 'https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/';
 const SRI = { js: 'sha384-a1WQdjRj162i159OYq041X6I4K8NenkrI09LlPmiHg0YOb7CR+wJOraXwK9abpnE', css: 'sha384-WwGtaC6ywCHxA5cstpj/3+xIZvTez8dq2IcBQaXRkenHZ7FVVq1ZROtURwfbtTlG' };
@@ -22,7 +26,7 @@ const htm = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const headed = (r, q) => {
   let pts = r.pts ? ` [${htm(r.pts)}점]` : ''; const s = r.src && htm('[' + r.src + ']'), st = window.QBX.stars(r.diff);
   if (s) { const e = s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); q = q.replace(new RegExp('<p>\\s*' + e + '\\s*(\\[[\\d.]+점\\])?\\s*</p>'), (_, p) => { pts = p ? ' ' + p : pts; return '' }).replace(new RegExp('^(<p>\\s*)' + e + '\\s*'), '$1') }
-  return s || st ? `<div class="qh"><span>${s ? s + pts : ''}</span>${st ? `<span class="qst" role="img" aria-label="난이도 ${r.diff === '최상' ? '상' : htm(r.diff)}, 별 ${st.split('★').length - 1}개">${st}</span>` : ''}</div>` + q : q;
+  return s || st ? `<div class="qh"><span>${s ? s + pts : ''}</span>${st ? `<span class="qst" role="img" aria-label="난이도 ${htm(r.diff)}, 별 ${st.split('★').length - 1}개">${st}</span>` : ''}</div>` + q : q;
 };
 const bare = t => String(t || '').replace(/^\s*(\d+\s*[.)_-]|\d+\s*단원|#\d+\s*\|?)\s*/, '').replace(/[\s·,()\[\]~\-_/:]/g, '').toLowerCase();
 const bg = t => { const m = new Map(); for (let i = 0; i < t.length - 1; i++) { const g = t.slice(i, i + 2); m.set(g, (m.get(g) || 0) + 1) } return m };
@@ -30,10 +34,32 @@ const dice = (A, B) => { let n = 0, a = 0, b = 0; A.forEach(v => a += v); B.forE
 const MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', bmp: 'image/bmp', gif: 'image/gif', svg: 'image/svg+xml' }, ext = n => n.split('.').pop().toLowerCase();
 
 export function initQB({ fs, probe }) {
-  let idx = null; const rowsC = new Map(), packC = new Map(), urls = new Map();
+  let idx = null; const kwC = new Map(), rowsC = new Map(), packC = new Map(), urls = new Map();
   const fail = e => { throw e?.code === 'permission-denied' ? new Error('문제은행은 강사만 볼 수 있어요') : e };
   const get = async (c, id) => { const s = await getDoc(doc(fs, c, id)).catch(fail); return s.exists() ? s.data() : null };
-  async function index() { return idx || (idx = (await get('qbx', 'index')) || { units: [] }) }
+  const inOrder = L => L.sort((a, b) => a.gs.localeCompare(b.gs, 'ko') || a.no - b.no);
+  // every index document, the old one first; from the server, because offline getDocs would answer with an empty list ('`' is the character after '_')
+  const indexDocs = async () => (await getDocsFromServer(query(collection(fs, 'qbx'), where(documentId(), '>=', 'index'), where(documentId(), '<', 'index`'))).catch(fail)).docs.map(d => ({ id: d.id, ...d.data() }));
+  function index() {
+    if (idx) return idx;
+    const p = idx = (async () => {
+      const L = await indexDocs(), M = new Map(); let at = '';
+      L.forEach(d => { if (d.at > at) at = d.at; d.units.forEach(u => M.set(u.id, u)) });
+      return { at, units: inOrder([...M.values()]) };
+    })();
+    p.catch(() => { if (idx === p) idx = null }); return p;
+  }
+  // puts units into the documents of their subjects; in a transaction, so that two windows loading files at the same time keep each other's units
+  async function putUnits(units) {
+    const ids = new Set(units.map(u => u.id)), idOf = gs => 'index_' + gs.replace(/\//g, '_'), by = new Map();
+    units.forEach(u => { const k = idOf(u.gs); by.has(k) || by.set(k, []); by.get(k).push(u) });
+    // a unit that moved to another subject leaves the old one
+    const from = (await indexDocs()).filter(d => d.id !== 'index' && !by.has(d.id) && d.units.some(u => ids.has(u.id))).map(d => d.id), K = [...by.keys(), ...from], at = new Date().toISOString();
+    await runTransaction(fs, async tx => {
+      const S = await Promise.all(K.map(k => tx.get(doc(fs, 'qbx', k))));
+      K.forEach((k, i) => { const old = S[i].exists() ? S[i].data() : { gs: by.get(k)[0].gs, units: [] }; tx.set(doc(fs, 'qbx', k), { v: 2, gs: old.gs, units: inOrder([...old.units.filter(u => !ids.has(u.id)), ...(by.get(k) || [])]), at }) });
+    });
+  }
   let ali = null;
   const alias = () => ali || (ali = Promise.all(['m1', 'm2', 'da', 'mi'].map(k => get('qbx', 'alias_' + k))).then(L => L.flatMap(d => d ? JSON.parse(d.j) : [])).catch(e => { ali = null; throw e }));
   const split = k => { const i = k.lastIndexOf('-'); return [k.slice(0, i), +k.slice(i + 1)] };
@@ -42,7 +68,10 @@ export function initQB({ fs, probe }) {
     if (!rowsC.has(uid)) rowsC.set(uid, (async () => {
       const u = await unitOf(uid), T = new Map(u.types.map(t => [t.no, t.name]));
       const L = await Promise.all([...Array(u.sh)].map((_, i) => get('qbx', uid + '_' + i)));
-      return L.flatMap(s => { if (!s) throw new Error('문제은행 목록이 덜 저장됐어요. 자료를 다시 넣어 주세요'); return JSON.parse(s.j) }).map(([n, t, g, lv, f, ans, pv, pk, sc, fac, kw]) => ({ id: uid + '-' + n, uid, n, gs: u.gs, unit: u.unit, tno: t, type: T.get(t) || '', diff: DIFF[lv], est: f & 1 ? 1 : 0, warn: f & 2 ? 1 : 0, dup: f & 16 ? 1 : 0, pic: f & 4 ? 1 : 0, vec: f & 8 ? 1 : 0, grp: typeof g === 'string' ? g : uid + '-' + t + '-' + g, ans, pv, pk, fac: fac || null, kw: kw || 0, src: srcText(sc), pts: sc?.[5] || '', from: sc ? { year: sc[0], school: sc[1], term: sc[2], exam: sc[3], no: sc[4] || '' } : null }))
+      const A = L.flatMap(s => { if (!s) throw new Error('문제은행 목록이 덜 저장됐어요. 자료를 다시 넣어 주세요'); return JSON.parse(s.j) });
+      // bank files from before the four keywords say 1 (개념확인): those problems get one of the four from the weight table
+      const kwNew = A.some(r => r[10] === 1) ? (await kwTable()).rule : null;
+      return A.map(([n, t, g, lv, f, ans, pv, pk, sc, fac, kw]) => ({ id: uid + '-' + n, uid, n, gs: u.gs, unit: u.unit, tno: t, type: T.get(t) || '', diff: DIFF[lv], est: f & 1 ? 1 : 0, warn: f & 2 ? 1 : 0, dup: f & 16 ? 1 : 0, pic: f & 4 ? 1 : 0, vec: f & 8 ? 1 : 0, grp: typeof g === 'string' ? g : uid + '-' + t + '-' + g, ans, pv, pk, fac: fac || null, kw: kw === 1 ? kwNew({ q: pv, pic: f & 4, type: T.get(t), diff: DIFF[lv] }) : kw || 0, src: srcText(sc), pts: sc?.[5] || '', from: sc ? { year: sc[0], school: sc[1], term: sc[2], exam: sc[3], no: sc[4] || '' } : null }))
     })().catch(e => { rowsC.delete(uid); throw e }));
     return rowsC.get(uid);
   }
@@ -82,7 +111,7 @@ export function initQB({ fs, probe }) {
   let kt = null;
   const katex = () => kt || (kt = new Promise((ok, no) => {
     const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = KATEX + 'katex.min.css'; l.integrity = SRI.css; l.crossOrigin = 'anonymous'; document.head.appendChild(l);
-    const s = document.createElement('style'); s.textContent = '.qb{line-height:1.9;overflow-wrap:anywhere}.qh{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:13px;line-height:1.6;margin-bottom:4px;word-break:keep-all}.qst{color:light-dark(#4c6b2d,#a9cc85);white-space:nowrap;flex:none}.qb p{margin:0;min-height:.6em}.qb img{max-width:100%;height:auto;vertical-align:middle}.qb .tb{display:inline-block;width:2.2em}.qb table{border-collapse:collapse;max-width:100%;margin:4px 0}.qb td{padding:2px 6px;vertical-align:middle}.qb .bl{border-left:1px solid}.qb .br{border-right:1px solid}.qb .bt{border-top:1px solid}.qb .bb{border-bottom:1px solid}.qb span.bl{display:inline-block;height:1.3em;border:1px solid;vertical-align:middle;max-width:100%}.qb .bx{display:inline-block;border:1px solid;padding:0 8px;vertical-align:middle}.qb .bx .ln{display:block}.qb .cr{display:inline-block;position:relative;overflow:hidden;max-width:100%;vertical-align:middle}.qb .cr img{position:absolute;max-width:none}'; document.head.appendChild(s);
+    const s = document.createElement('style'); s.textContent = '.qb{line-height:1.9;overflow-wrap:anywhere}.qh{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:13px;line-height:1.6;margin-bottom:4px;word-break:keep-all}.qst{color:light-dark(#4c6b2d,#a9cc85);white-space:nowrap;flex:none}.qb p{margin:0;min-height:.6em}.qb img{max-width:100%;height:auto;vertical-align:middle}.qb .tb{display:inline-block;width:2.2em}.qb table{border-collapse:collapse;max-width:100%;margin:4px 0}.qb tr{display:table-row;padding:0;border:0}.qb td{display:table-cell;border:0;padding:2px 6px;vertical-align:middle}.qb td::before{content:none}.qb .bl{border-left:1px solid}.qb .br{border-right:1px solid}.qb .bt{border-top:1px solid}.qb .bb{border-bottom:1px solid}.qb span.bl{display:inline-block;height:1.3em;border:1px solid;vertical-align:middle;max-width:100%}.qb .bx{display:inline-block;border:1px solid;padding:0 8px;vertical-align:middle}.qb .bx .ln{display:block}.qb .cr{display:inline-block;position:relative;overflow:hidden;max-width:100%;vertical-align:middle}.qb .cr img{position:absolute;max-width:none}'; document.head.appendChild(s);
     const j = document.createElement('script'); j.src = KATEX + 'katex.min.js'; j.integrity = SRI.js; j.crossOrigin = 'anonymous'; j.onload = () => ok(window.katex); j.onerror = () => { kt = null; no(new Error('수식 도구를 불러오지 못했어요')) }; document.head.appendChild(j);
   }));
   async function render(el) { const k = await katex(); el.querySelectorAll('.q:not([data-k])').forEach(e => { const t = e.textContent; e.dataset.k = 1; try { k.render('\\displaystyle ' + t, e, { throwOnError: true, strict: false }) } catch (x) { e.textContent = t } }) }
@@ -95,7 +124,7 @@ export function initQB({ fs, probe }) {
       const g = String(item.gs || '').replace('고2 미적분2', '고3 미적분2'), un = bare(item.unit), inG = U.filter(u => u.gs === g), pool = inG.length ? inG : U;
       us = un ? pool.filter(u => bare(u.unit) === un) : [];
       if (!us.length && un) { const b = bg(un), S = pool.map(u => [dice(b, bg(bare(u.unit))), u]).sort((x, y) => y[0] - x[0]); if (S[0]?.[0] >= .6) us = [S[0][1]] }
-      const tn = bare(item.type), al = tn && (await alias()).find(a => a[0] === g && bare(a[1]) === un && bare(a[2]) === tn);
+      const tn = bare(item.type), has = tn && (us.length ? us : pool).some(u => u.types.some(t => bare(t.name) === tn)), al = tn && !has && (await alias()).find(a => a[0] === g && bare(a[1]) === un && bare(a[2]) === tn);
       if (al) { const L = al[3].map(split); type = [U.find(u => u.id === L[0][0]), L[0][1]]; us = U.filter(u => u.id === L[0][0]) }
       else if (tn) { let best = .55; const b = bg(tn); (us.length ? us : pool).forEach(u => u.types.forEach(t => { const x = bare(t.name), d = x === tn ? 1 : dice(b, bg(x)); if (d > best) { best = d; type = [u, t.no] } })) }
       if (!us.length && type) us = [type[0]];
@@ -161,6 +190,31 @@ export function initQB({ fs, probe }) {
     }
     return out;
   }
+  // the weight table for keywords: the one in the bank when a bank file brought it, else the one of this version of the app; j tells one table from another
+  let rul = null;
+  const kwTable = () => rul || (rul = get('qbx', 'kwrule').then(d => { const j = d?.j || JSON.stringify(KWT); return { j, rule: kwRule(JSON.parse(j)) } }).catch(e => { rul = null; throw e }));
+  // finds the keyword of a problem outside the bank among the bank problems of its subject (kw.js); without a subject the unit name tells it, else every subject is searched
+  async function kwIn(gs, unit) {
+    const U = (await index()).units, g = String(gs || '').replace('고2 미적분2', '고3 미적분2'), un = bare(unit);
+    let S = g ? U.filter(u => u.gs === g || u.gs.startsWith(g + ' ')) : []; if (!S.length && un) S = U.filter(u => bare(u.unit) === un); if (!S.length) S = U;
+    const G = [...new Set(S.map(u => u.gs))].sort(), key = G.join('|');
+    if (!kwC.has(key)) kwC.set(key, (async () => { const L = [], us = U.filter(u => G.includes(u.gs)); for (let i = 0; i < us.length; i += 4) L.push(...(await Promise.all(us.slice(i, i + 4).map(u => rows(u.id)))).flat()); return kwFinder(L) })().catch(e => { kwC.delete(key); throw e }));
+    return kwC.get(key);
+  }
+  // 난이도 of problems outside the bank, [{q, sol, pic, type, pv, ans}] of one subject: the same problem in the bank first, then dfLevel
+  async function levels(L, gs, unit) {
+    const { rule } = await kwTable(), F = gs || unit ? await kwIn(gs, unit) : null, out = []; let t = performance.now();
+    for (const p of L) { out.push(F?.sameDiff(p) || dfLevel(rule({ ...p, diff: '' }), p.sol)); if (performance.now() - t > 30) { await new Promise(r => setTimeout(r)); t = performance.now() } }
+    return out;
+  }
+  // 단원 and 유형 names of problems outside the bank, [{qid, pv, ans}] of one subject: of the bank problem qid, else of the same problem; null when there is none
+  async function places(L, gs) {
+    const U = new Set((await index()).units.map(u => u.id)), D = new Map(), out = []; let F = null, t = performance.now();
+    for (const u of new Set(L.map(p => p.qid?.split('-')[0]))) if (U.has(u)) (await rows(u)).forEach(r => D.set(r.id, r));
+    if (gs && L.some(p => !D.has(p.qid))) F = await kwIn(gs);
+    for (const p of L) { const r = D.get(p.qid) || F?.samePlace(p); out.push(r ? { unit: r.unit, type: r.type } : null); if (performance.now() - t > 30) { await new Promise(r => setTimeout(r)); t = performance.now() } }
+    return out;
+  }
   // one HWPX in the app's usual layout (window.QBX comes from app.html); info as in mergeWrong, or null for no cover
   async function hwpx(ids, info) {
     ids = [...new Set(ids)]; if (!ids.length) throw new Error('고른 문항이 없어요');
@@ -206,9 +260,10 @@ export function initQB({ fs, probe }) {
       }
       if (w) await b.commit(); i = k; try { localStorage.setItem(key, i) } catch (e) { } say(i, h.docs.length, h.name);
     }
-    if (h.units?.length) { const t = new Date().toISOString(); h.units.forEach(u => u.t = t); idx = null; const cur = await index(), ids = new Set(h.units.map(u => u.id)); const units = [...cur.units.filter(u => !ids.has(u.id)), ...h.units].sort((a, b) => a.gs.localeCompare(b.gs, 'ko') || a.no - b.no); await setDoc(doc(fs, 'qbx', 'index'), { v: 1, units, at: new Date().toISOString() }); idx = null; ali = null; rowsC.clear(); simC.clear(); packC.clear() }
+    if (h.units?.length) { const t = new Date().toISOString(); h.units.forEach(u => u.t = t); await putUnits(h.units); idx = null; ali = null; rowsC.clear(); simC.clear(); packC.clear() }
     try { localStorage.removeItem(key) } catch (e) { }
+    kwC.clear(); rul = null;
     return h;
   }
-  return { index, rows, byIds, problems, render, similar, lookalikes, hwpx, importFile };
+  return { index, rows, kwIn, kwTable, levels, places, kwFree: () => kwC.clear(), byIds, problems, render, similar, lookalikes, hwpx, importFile };
 }
