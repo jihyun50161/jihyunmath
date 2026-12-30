@@ -115,6 +115,8 @@ exports.autoAbsent = onSchedule({schedule: 'every 1 minutes', timeZone: 'Asia/Se
   await hwRemind(c, now).catch(err => logger.error('hwRemind', err.message));
 });
 
+// left out of grading, as noGr in src/app.html: no key, or a proof (증명, [1] 증명, (1) 증명 (2) 증명)
+const noGr = it => { const A = String(it?.ans ?? '').normalize('NFKC').split('|').map(x => x.replace(/\s+/g, '')).filter(Boolean); return !A.length || A.some(x => /^(([\[(]?\d+[\])])?증명)+$/.test(x)); };
 // one hour before the homework deadline: completion under 50% -> text to parent and student (once per student per day)
 const ampm = t => { const [h, m] = String(t).split(':').map(Number); return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}시${m ? ' ' + m + '분' : ''}`; };
 async function hwRemind(c, now) {
@@ -132,7 +134,7 @@ async function hwRemind(c, now) {
     const items = Array.isArray(h.items) ? h.items : [];
     for (const x of whoOf(h)) {
       let done;
-      if (items.length) { const sb = (await db.doc('hwsub/' + d.id + '_' + x.id).get()).data(); const a = sb?.answers || []; done = items.filter((_, i) => String(a[i] ?? '').trim() !== '').length / items.length * 100; }
+      if (items.length) { const sb = (await db.doc('hwsub/' + d.id + '_' + x.id).get()).data(); const a = sb?.answers || [], n = items.filter(it => !noGr(it)).length; done = n ? items.filter((it, i) => !noGr(it) && String(a[i] ?? '').trim() !== '').length / n * 100 : sb ? 100 : 0; }
       else { const r = h.records?.[x.id]; if (!r) continue; done = +r.done || 0; } // homework checked by hand: only when the teacher entered it
       if (done < 50) jobs.push({key: 'hw_' + d.id + '_' + x.id, sid: x.id, cid: h.cid || x.data().cids?.[0], title: h.title, t, kind: 'hw'});
     }
