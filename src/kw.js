@@ -34,11 +34,11 @@ export function dfLevel(k, sol) {
 export const pvNorm = t => String(t || '').replace(/^\s*\[[^\]]*\]\s*(\[[\d.]+점\])?/, '').replace(/[①②③④⑤].*$/, '').replace(/\b(LEFT|RIGHT|rm|it|bold)\b|rm(?=[A-Z])|it(?=[{\s\d-])/g, '').replace(/TIMES/gi, '×').replace(/[\s`~{}_^,.()[\]]/g, '').toLowerCase();
 const grams = t => { const s = new Set(); for (let i = 0; i < t.length - 1; i++) s.add(t.slice(i, i + 2)); return s };
 const top = m => { let k = 0, b = 0; m.forEach((v, x) => { if (v > b) { b = v; k = x } }); return k };
-const lv = d => d === '최상' ? '상' : d || '', HEAD = 16, NEAR = 15;
+const lv = d => d === '최상' ? '상' : d || '', HEAD = 16, NEAR = 15, PLACE = 25;
 const keyOf = (k, type) => k + (type ? '|' + pvNorm(type) : '');
-// rows: bank rows {pv, type, diff, ans, kw}
+// rows: bank rows {pv, unit, type, diff, ans, kw}
 export function kwFinder(rows) {
-  const L = rows.filter(r => r.kw).map(r => ({ k: pvNorm(r.pv), type: r.type, d: lv(r.diff), ans: String(r.ans ?? ''), kw: r.kw, diff: r.diff })), heads = new Map(), inv = new Map(), len = new Float32Array(L.length);
+  const L = rows.filter(r => r.kw).map(r => ({ k: pvNorm(r.pv), unit: r.unit, type: r.type, d: lv(r.diff), ans: String(r.ans ?? ''), kw: r.kw, diff: r.diff })), heads = new Map(), inv = new Map(), len = new Float32Array(L.length);
   L.forEach((r, i) => {
     if (r.k.length >= HEAD) { const h = r.k.slice(0, HEAD); heads.has(h) ? heads.get(h).push(r) : heads.set(h, [r]) }
     grams(keyOf(r.k, r.type)).forEach(g => inv.has(g) ? inv.get(g).push(i) : inv.set(g, [i]));
@@ -54,6 +54,12 @@ export function kwFinder(rows) {
   const same = p => { const [H, A] = hits(p), [votes, add] = vote(); (A.length ? A : H).forEach(r => add(r.kw, 1)); return top(votes) };
   // 난이도 of the same problem, only when the answer is the same too; '' when there is none
   const sameDiff = p => { const [votes, add] = vote(); if (String(p.ans ?? '')) hits(p)[1].forEach(r => add(r.diff, 1)); return top(votes) || '' };
+  // 단원 and 유형 of the same problem {unit, type}: the answer and at least PLACE characters must agree, and a name is given only when every such problem has it
+  // (bank problems that stand there twice, looked up this way: the 유형 agreed for 97.8%, the 단원 for 99.3%)
+  const samePlace = p => {
+    if (!String(p.ans ?? '')) return null; const A = hits(p)[1].filter(r => r.k.length >= PLACE); if (!A.length || pvNorm(p.pv).length < PLACE) return null;
+    const one = f => A.every(r => r[f] === A[0][f]) ? A[0][f] || '' : ''; const unit = one('unit'); return unit ? { unit, type: one('type') } : null;
+  };
   const near = ({ pv, type, diff }) => {
     const k = pvNorm(pv), d = lv(diff), [votes, add] = vote(); if (k.length < 4 && !type) return 0;
     const S = new Float32Array(L.length), T = []; let q = 0;
@@ -62,5 +68,5 @@ export function kwFinder(rows) {
     T.forEach(([s, i]) => add(L[i].kw, s * (d && L[i].d === d ? 2.5 : 1)));
     return top(votes);
   };
-  return { same, sameDiff, near, size: L.length };
+  return { same, sameDiff, samePlace, near, size: L.length };
 }
