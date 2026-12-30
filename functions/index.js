@@ -323,3 +323,20 @@ exports.promoteClasses = onSchedule({schedule: '10 0 1 3 *', timeZone: 'Asia/Seo
     const nn = `${yy}SKY${lv}`; await d.ref.set({name: nn, prevName: c.name, promotedAt: kst().date}, {merge: true}); logger.info('promoted', c.name, '→', nn);
   }
 });
+
+// 해설 of a problem a student got wrong twice. The app writes the opened problems of a submission in 'sk'; the prepared 해설 (teachers only, tblobs/sol_{key})
+// of those that really are in that test or homework is copied to sol/{key}, where students can read it. solKey is the same as in src/app.html.
+const solKey = it => it?.bid && +it.no ? 'b_' + it.bid + '_' + (+it.no) : it?.qid ? 'q_' + it.qid : '';
+async function openSol(e, col, idf) {
+  const a = e.data?.after?.data(), was = new Set(e.data?.before?.data()?.sk || []);
+  if (!a || !Array.isArray(a.sk) || typeof a[idf] !== 'string' || !a[idf] || a[idf].includes('/')) return;
+  const add = [...new Set(a.sk)].filter(k => typeof k === 'string' && !was.has(k)); if (!add.length) return;
+  const items = (await db.doc(col + '/' + a[idf]).get()).data()?.items || [], own = new Set(items.map(solKey));
+  for (const k of add) {
+    if (!k || !own.has(k)) continue;
+    const v = (await db.doc('tblobs/sol_' + k).get()).data(); if (!v) continue; // not prepared yet: the teacher's window opens it later
+    const b = db.batch(); b.set(db.doc('sol/' + k), v); b.set(db.doc('tblobs/solp'), {k: {[k]: v.h}}, {merge: true}); await b.commit();
+  }
+}
+exports.solTest = onDocumentWritten('tsub/{id}', e => openSol(e, 'tests', 'tid'));
+exports.solHw = onDocumentWritten('hwsub/{id}', e => openSol(e, 'hw', 'hid'));
