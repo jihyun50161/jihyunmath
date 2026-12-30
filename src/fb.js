@@ -6,9 +6,11 @@ import { initializeFirestore, connectFirestoreEmulator, doc, collection, setDoc,
 import { getStorage, ref, uploadBytes, getDownloadURL, connectStorageEmulator } from 'firebase/storage';
 import JSZip from 'jszip';
 import { initQB } from './qb.js';
+import { hxView } from './hxview.js';
 import { firebaseConfig, EMU } from './config.js';
 
 window.JSZip = JSZip;
+window.hxView = hxView;
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 let fs;
