@@ -2004,6 +2004,8 @@ function ansLine(q){let t=String(q||'').split('\n').find(x=>x.trim())||'';t=t.re
   if(/^(\w)\|\1/.test(F[0]))F[0]=F[0].slice(2);/* {x | x<1 또는 …} */
   if(F.length===1){const m=/\brm\b/.test(t)&&F[0].match(/^([-+]?\d+(?:\.\d+)?)([a-z/]+)$/i);if(m)return m[1]+'|'+F[0]}/* a unit may be left out */
   return F.some(x=>x.includes('|'))?'':F.length===1?plainNum(F[0]):F.join(',')}
+// what one line of an answer key says
+const keyVal=p=>{const n=txt(p).match(/^\s*([-+]?\d+(?:\.\d+)?)\s*(\[.*\]\s*)?$/);return n&&!/⟦/.test(txtQ(p))?plainNum(n[1]):ansLine(txtQ(p,1))||ansQ(txtQ(p))};
 const txt=n=>{let t='';n.querySelectorAll('*').forEach(e=>{if(ln(e)==='t')t+=e.textContent});return t};
 function secFiles(zip){return Object.keys(zip.files).filter(f=>/^Contents\/section\d+\.xml$/i.test(f)).sort((a,b)=>(+a.match(/\d+/)[0])-(+b.match(/\d+/)[0]))}
 function ansFrom(note){note=String(note||'');let ans='';const m=note.match(/(?:정답|답)\s*[\]】〕)>」』:：.]*\s*([①-⑳]+|[-+]?\d+(?:[./]\d+)?|[^\s,.<\[\]【】()]+)/);if(m)ans=m[1];else{const c=note.match(/[①-⑳]/);if(c)ans=c[0];else{const z=note.replace(/[{}\s]/g,'');if(/^[-+]?\d+(\.\d+)?$/.test(z))ans=z}}
@@ -2038,7 +2040,7 @@ async function parseHwpx(buf,mode,chk,full){
   const enNum=p=>[...p.el.getElementsByTagName('*')].some(e=>ln(e)==='autoNum'&&(e.getAttribute('numType')||'').toUpperCase()==='ENDNOTE'&&!inEN(e,p.el));
   const stops=[];paras.forEach((p,k)=>{if(isA.has(k))return;if(enNum(p)){stops.push(k);return}const t=txt(p.el).replace(/\s+/g,'');if(/^(빠른정답|빠른답|정답(및|과)?해설|정답과풀이|정답표|정답)$/.test(t)||t.length<=40&&/^(\(?\d{1,3}[).]?)?정답[:：]?[①-⑤\d(]/.test(t))stops.push(k)});
   // answer-key lines at the end ("30) ⟦18⟧"), by their endnote number: used when the endnote itself gives no readable answer
-  const quick={};paras.forEach((p,k)=>{if(isA.has(k)||!enNum(p))return;const an=[...p.el.getElementsByTagName('*')].find(e=>ln(e)==='autoNum'&&(e.getAttribute('numType')||'').toUpperCase()==='ENDNOTE'&&!inEN(e,p.el));const n=+(an?.getAttribute('num')||0);const v=n&&ansQ(txtQ(p.el));if(v&&!quick[n])quick[n]=v});
+  const quick={},keyL={};paras.forEach((p,k)=>{if(isA.has(k)||!enNum(p))return;const an=[...p.el.getElementsByTagName('*')].find(e=>ln(e)==='autoNum'&&(e.getAttribute('numType')||'').toUpperCase()==='ENDNOTE'&&!inEN(e,p.el));const n=+(an?.getAttribute('num')||0);const v=n&&ansQ(txtQ(p.el));if(v&&!quick[n])quick[n]=v;if(chk&&n&&!keyL[n])keyL[n]=keyVal(p.el)});
   const typeAt=k=>{let n='';for(const h of heads){if(h.s<k)n=h.name;else break}return n};
   const probs=anchors.map((a,i)=>{
     let from=mode==='end'?(i?anchors[i-1].k+1:0):st[i], to=mode==='end'?a.k:(i+1<anchors.length?st[i+1]-1:paras.length-1);
@@ -2053,7 +2055,7 @@ async function parseHwpx(buf,mode,chk,full){
     // size of the problem and of its solution (in the endnote): used to estimate difficulty
     const m={b:body.length,n:note.length,e:cnt(bp,'equation'),g:cnt(bp,'pic')};
     const own=e=>{for(let x=e.parentNode;x;x=x.parentNode)if(ln(x)==='endNote')return false;return true};
-    return{...(full?{q:body,s:note,pics:bp.reduce((c,e)=>c+[...e.getElementsByTagName('*')].filter(x=>ln(x)==='pic'&&own(x)).length,0)}:{}),...(chk?{old:rd(0),old1:rd(1)}:{}),ans,unit:'',type:typeAt(a.k),diff:'',m,pts:1,pv:body.slice(0,60),note:note.slice(0,140),seg:[paras[from].si,paras[from].pi,paras[to].si,paras[to].pi]};
+    return{...(full?{q:body,s:note,pics:bp.reduce((c,e)=>c+[...e.getElementsByTagName('*')].filter(x=>ln(x)==='pic'&&own(x)).length,0)}:{}),...(chk?{old:rd(0),old1:rd(1),key:keyL[num]||''}:{}),ans,unit:'',type:typeAt(a.k),diff:'',m,pts:1,pv:body.slice(0,60),note:note.slice(0,140),seg:[paras[from].si,paras[from].pi,paras[to].si,paras[to].pi]};
   });
   return{probs,secs:secs.length};
 }
@@ -2071,8 +2073,41 @@ const bfList=k=>Object.entries(S.bfold||{}).map(([id,f])=>({id,...f,path:bfPath(
 const bkSel=new Set(),bfOpen=new Set(),bfShut=new Set();/* top folders start open (bfShut = closed by hand); sub-folders start closed (bfOpen = opened) */
 const bfIsOpen=(id,dp)=>dp?bfOpen.has(id):!bfShut.has(id);
 document.addEventListener('click',e=>{const x=e.target.closest('[data-bfopen]');if(!x)return;e.stopPropagation();const id=x.dataset.bfopen,S0=x.dataset.dp==='0'?bfShut:bfOpen;S0.has(id)?S0.delete(id):S0.add(id);render()},true);
-const bkRow=b=>{const P=b.probs||[];return `<div class="row"><input type="checkbox" data-bksel="${b.id}" ${bkSel.has(b.id)?'checked':''} aria-label="${esc(b.name)} 선택" style="width:20px;min-height:20px;flex:none"><div class="t"><b>${gsTag(b.gs)}${esc(b.name)}</b><small>${P.length}문항 · 정답 읽음 ${P.filter(p=>p.ans).length}개 · 단원 입력 ${P.filter(p=>p.unit).length}개 · ${esc(md(b.at?.slice(0,10)))} 올림</small></div><button class="btn sm" data-items="books" data-id="${b.id}">문항 정보 · 단원·유형</button><button class="btn ghost sm" data-bkmove="${b.id}">이름·설정</button><button class="btn ghost sm" data-delbook="${b.id}" style="color:var(--bad)">삭제</button></div>`};
+const bkRow=b=>{const P=b.probs||[];return `<div class="row"><input type="checkbox" data-bksel="${b.id}" ${bkSel.has(b.id)?'checked':''} aria-label="${esc(b.name)} 선택" style="width:20px;min-height:20px;flex:none"><div class="t"><b>${gsTag(b.gs)}${esc(b.name)}</b><small>${P.length}문항 · 정답 읽음 ${P.filter(p=>p.ans).length}개 · 단원 입력 ${P.filter(p=>p.unit).length}개 · ${esc(md(b.at?.slice(0,10)))} 올림</small></div><button class="btn sm" data-items="books" data-id="${b.id}">문항 정보 · 단원·유형</button><button class="btn ghost sm" data-bkmove="${b.id}">이름·설정</button>${b.asset?`<button class="btn ghost sm" data-bkdl="${b.id}">내려받기</button>`:''}<button class="btn ghost sm" data-delbook="${b.id}" style="color:var(--bad)">삭제</button></div>`};
 const plusBtn=(k,f)=>`<button type="button" class="btn sm" data-bplus="${k}" ${f?`data-bf="${f}"`:''} aria-label="${k} 올리기" style="min-width:44px;font-size:20px;line-height:1">＋</button>`;
+// 내려받기: the uploaded file itself, or the same file with the answers of the app written into its 미주 and its 빠른 정답. The solutions are not changed.
+let BD=null;
+const bdSame=(a,b)=>altsOf(plain(a)).some(x=>altsOf(plain(b)).some(y=>norm(x)===norm(y)&&norm(x)!==''))||norm(a)===norm(b);
+async function bdRead(b){const u=await FB.bytes(b.asset),raw=u.buffer?u.buffer.slice(u.byteOffset,u.byteOffset+u.byteLength):u,R={id:b.id,raw,L:[],skip:[],why:''};
+  let P;try{P=(await parseHwpx(raw,b.mode||'start',1,1)).probs}catch(e){R.why='이 파일은 앱에서 정답을 고쳐 쓸 수 없는 형식이에요.';return R}
+  const A=b.probs||[];if(P.length!==A.length){R.why=`파일의 문항 수(${P.length})와 앱에 저장된 문항 수(${A.length})가 달라서 정답을 고쳐 쓸 수 없어요.`;return R}
+  const d=await bdDocs(raw),K=hxFix(d.docs,[],()=>false).keys,EN=d.docs.flatMap(x=>[...x.documentElement.children]).filter(p=>ln(p)==='p').map(p=>[...p.getElementsByTagName('*')].filter(e=>ln(e)==='endNote')).filter(x=>x.length);
+  P.forEach((q,i)=>{const to=String(A[i].ans??'').trim(),e=EN[i]?.[0];if(!to||badAns(to)||noGr({ans:to}))return;const n=+(e?.getAttribute('number')||0)||i+1,keys=[...new Set((K[n]||[]).map(x=>keyVal(x.p)).filter(Boolean))],off=keys.filter(k=>!bdSame(k,to));
+    if(!q.ans){R.skip.push(i+1);return}const same=bdSame(q.ans,to);if(same&&!off.length)return;
+    const pick=/①/.test(q.q)&&/⑤/.test(q.q),v=/^[1-5](\|[1-5])+$/.test(to)&&pick?to:altsOf(plain(to))[0]||to,mis=!same&&(to===q.old||to===q.old1);
+    // the app agrees with the 미주 but not with the 빠른 정답 of the same file: one of the two is wrong, the teacher decides
+    R.L.push({i,no:i+1,from:q.ans,keys:off,to:v,pick,half:same,mis,on:!same&&!mis})});return R}
+async function bdDocs(raw){const zip=await(await jszip()).loadAsync(raw),S=secFiles(zip),src=await Promise.all(S.map(f=>zip.file(f).async('string')));return{zip,S,src,docs:src.map(x=>new DOMParser().parseFromString(x,'application/xml'))}}
+// writes the chosen answers, reads the new file again, and gives it only when every other answer and every problem is as it was
+async function bdMake(b,R,X){const{zip,S,src,docs}=await bdDocs(R.raw),{done,dirty}=hxFix(docs,X.map(({i,to,pick})=>({i,to,pick})),(s,v)=>norm(eqFull(s))===norm(v),(p,to)=>{const v=keyVal(p);return!!v&&bdSame(v,to)});
+  const Z=await jszip(),out=new Z(),nm=Object.keys(zip.files).filter(f=>!zip.files[f].dir).sort((x,y)=>(y==='mimetype')-(x==='mimetype'));
+  for(const f of nm){const k=S.indexOf(f);let v;if(k>=0&&dirty.has(docs[k])){v=new XMLSerializer().serializeToString(docs[k]).replace(/^<\?xml[^>]*\?>\s*/,'');v=(src[k].match(/^\uFEFF?<\?xml[^>]*\?>/)?.[0]||'')+v}else v=await zip.file(f).async('uint8array');out.file(f,v,{compression:f==='mimetype'?'STORE':'DEFLATE',createFolders:false})}
+  const buf=await out.generateAsync({type:'arraybuffer'}),m=b.mode||'start',P0=(await parseHwpx(R.raw,m,0,1)).probs,P1=(await parseHwpx(buf,m,0,1)).probs,W=new Map(X.filter(x=>done.has(x.i)).map(x=>[x.i,x.to]));
+  if(P0.length!==P1.length||P1.some((q,i)=>W.has(i)?!bdSame(q.ans,W.get(i)):q.ans!==P0[i].ans)||P1.some((q,i)=>i<P1.length-1&&q.q!==P0[i].q))throw new Error('고친 파일을 다시 읽어 보니 정답이 맞지 않아 멈췄어요. 올린 그대로 받아 주세요');
+  return{buf,n:W.size,left:X.filter(x=>!done.has(x.i)).map(x=>x.no)}}
+const bdSave=async(b,buf,fix)=>{const dl=await claude.use('downloads');if(!dl){toast('이 화면에서는 파일을 받을 수 없어요');return false}const f=(b.file||b.name+'.hwpx').replace(/[\\/:*?"<>|]/g,'_');
+  await dl.save({filename:fix?f.replace(/(\.hwpx)?$/i,' (정답수정).hwpx'):f,data:new Blob([buf],{type:'application/hwp+zip'})});return true};
+function bdSheet(b,R){BD=R;const row=(x,k)=>`<label style="display:flex;gap:10px;align-items:flex-start;${mkBox};color:var(--ink);font-size:14px"><input type="checkbox" data-bdc="${k}" ${x.on?'checked':''} style="${mkChk}"><span><b>${x.no}번</b> ${x.half?`빠른 정답 <b>${esc(x.keys.join(' / '))}</b> → <b>${esc(x.to)}</b><br><span class="note">파일의 해설 쪽 정답과 앱의 정답은 ${esc(x.from)}인데 빠른 정답만 달라요. 앱의 정답이 맞으면 체크해 주세요. 빠른 정답이 맞으면 문제 파일 화면의 \'정답 점검\'에서 앱의 정답을 먼저 고쳐 주세요.</span>`:`파일의 정답 <b>${esc(x.from)}</b> → <b>${esc(x.to)}</b>${x.mis?'<br><span class="note">앱이 정답을 잘못 읽어 저장한 것으로 보여요. 문제 파일 화면의 \'정답 점검\'에서 먼저 확인해 주세요.</span>':''}`}</span></label>`;
+  openSheet(`<h2 style="margin:0 0 6px">${esc(b.name)} 내려받기</h2><div class="f">${R.why?`<p class="note" style="margin:0">${esc(R.why)}</p>`:`<p class="note" style="margin:0">앱에 저장된 정답과 파일의 정답이 다른 문항이에요. 체크한 문항은 파일의 해설 앞 정답과 빠른 정답을 함께 고쳐서 받아요. 풀이 글은 바뀌지 않아요.</p>${R.L.map(row).join('')}`}
+   ${R.skip.length?`<p class="note" style="margin:0">파일의 정답을 읽지 못해 비교하지 못한 문항: ${R.skip.join(', ')}번</p>`:''}
+   <div class="bar" style="margin:0">${R.L.length?'<button type="button" class="btn" data-bd="fix">고친 정답으로 받기</button>':''}<button type="button" class="btn ${R.L.length?'ghost':''}" data-bd="raw">올린 그대로 받기</button><button type="button" class="btn ghost" data-close>닫기</button></div></div>`)}
+document.addEventListener('change',e=>{const k=e.target.dataset?.bdc;if(k!=null&&BD)BD.L[k].on=e.target.checked},true);
+document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-bkdl],[data-bd]');if(!b||!teacher())return;e.stopPropagation();const R=BD,k=S.books[b.dataset.bkdl||R?.id];if(!k)return;const bk={...k,id:b.dataset.bkdl||R.id};b.disabled=true;
+  try{if(b.dataset.bkdl){toast('파일을 읽는 중이에요…');const r=await bdRead(bk);if(r.L.length||r.why||r.skip.length)bdSheet(bk,r);else if(await bdSave(bk,r.raw))toast('파일의 정답이 앱과 모두 같아서 올린 그대로 받았어요')}
+    else if(b.dataset.bd==='raw'){if(await bdSave(bk,R.raw)){closeSheet();toast('올린 그대로 받았어요')}}
+    else{const X=R.L.filter(x=>x.on);if(!X.length){toast('고칠 문항을 체크해 주세요');return}toast('정답을 고쳐 쓰는 중이에요…');const o=await bdMake(bk,R,X);if(!o.n){toast(`${o.left.join(', ')}번은 정답이 글과 섞여 있어 고쳐 쓰지 못했어요`);return}
+      if(await bdSave(bk,o.buf,1)){closeSheet();toast(`정답 ${o.n}개를 고친 파일을 받았어요`+(o.left.length?` · ${o.left.join(', ')}번은 고쳐 쓰지 못해 그대로예요`:''))}}}
+  catch(er){if(er&&er.code==='declined')return;toast('받지 못했어요: '+(er.message||er.code||er))}finally{b.disabled=false}},true);
 function vFiles(){
   const bs=booksOf();
   if(!fvK||!BKINDS.includes(fvK))return `<div class="list">${BKINDS.map(k=>{const L=bs.filter(b=>b.kind===k),F=bfList(k);return `<div class="row"><button type="button" data-fvk="${k}" style="all:unset;cursor:pointer;flex:1;min-width:0"><b style="font-size:17px">${k}</b><br><small class="note">폴더 ${F.length}개 · 파일 ${L.length}개</small></button>${plusBtn(k)}<button type="button" class="btn ghost sm" data-fvk="${k}">열기 ›</button></div>`}).join('')}</div>
@@ -2925,13 +2960,14 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-rn]'
   RN.busy=1;b.disabled=true;try{if(a==='go'){await rnGo()}else if(a==='undo')await rnUndo()}finally{RN.busy=0;if(MK&&!MK.sim)MK.ty=new Set();rnDraw()}},true);
 /* 정답 점검: read the originals again and list the answers that were saved together with the start of the solution. Nothing changes until the teacher applies it. */
 let ACK=null;
-function acDraw(){const el=$('#acB');if(!el||!ACK)return;const L=ACK.L,sure=L?.filter(x=>x.sure),may=L?.filter(x=>x.may),own=L?.filter(x=>x.own);
+function acDraw(){const el=$('#acB');if(!el||!ACK)return;const L=ACK.L,sure=L?.filter(x=>x.sure),may=L?.filter(x=>x.may),own=L?.filter(x=>x.own),kd=L?.filter(x=>x.key);
   const row=x=>`<label style="display:flex;gap:10px;align-items:flex-start;${mkBox};color:var(--ink);font-size:14px"><input type="checkbox" data-acc="${x.i}" ${x.on?'checked':''} style="${mkChk}"><span><b>${esc(S.books[x.bid]?.name||'')} ${x.no}번</b>${x.used?` <span class="note">테스트·과제 ${x.used}곳에 쓰임</span>`:''}<br>지금 정답 <b>${esc(x.from||'(비어 있음)')}</b> → 고칠 정답 <b>${esc(x.to)}</b><br><span class="note">미주: ${esc(x.note)}</span></span></label>`;
   el.innerHTML=`<p class="note" style="margin:0">올린 한글 파일의 미주를 다시 읽어, 해설이 섞였거나, 일부가 빠졌거나, 비어 있는 정답을 찾아요. 체크한 문항만 고치고, 이미 바르게 고친 문항은 나오지 않아요.</p>
    <div class="bar" style="margin:0"><button type="button" class="btn ghost" data-ac="run" ${ACK.busy?'disabled':''}>모든 교재·시험지 점검하기</button><span class="note" id="acMsg">${esc(ACK.msg||'')}</span></div>
    ${L?`${L.length?'':'<p style="margin:0"><b>잘못 읽힌 정답을 찾지 못했어요.</b></p>'}
     ${sure.length?`<div><b>파일과 다르게 저장된 정답 ${sure.length}개</b></div>${sure.map(row).join('')}`:''}
     ${may.length?`<div><b>직접 봐 주세요 ${may.length}개</b> <span class="note">정답이 여러 개인 문항일 수도 있어요. 첫 번째만 정답이면 체크해 주세요.</span></div>${may.map(row).join('')}`:''}
+    ${kd.length?`<div><b>파일 안에서 정답이 서로 달라요 ${kd.length}개</b> <span class="note">해설 앞의 정답과 빠른 정답이 달라요. 풀어 보고 빠른 정답이 맞으면 체크해 주세요.</span></div>${kd.map(row).join('')}`:''}
     ${own.length?`<details><summary>직접 고치신 것으로 보이는 정답 ${own.length}개</summary><p class="note" style="margin:6px 0">파일의 정답과 다르지만 그대로 둬요. 파일의 정답으로 바꾸려면 체크해 주세요.</p><div class="f">${own.map(row).join('')}</div></details>`:''}
     ${L.length?`<div class="bar" style="margin:0"><button type="button" class="btn" data-ac="go" ${ACK.busy?'disabled':''}>체크한 정답 고치기</button></div><p class="note" style="margin:0">고치면 그 문항을 쓴 테스트와 과제의 정답도 바뀌고, 점수가 다시 계산돼요.</p>`:''}`:''}`}
 const acUse=(bid,no,from)=>['tests','hw'].flatMap(c=>Object.values(S[c]).flatMap(o=>(o.items||[]).filter(it=>it.bid===bid&&+it.no===no&&String(it.ans??'')===from))).length;
@@ -2940,7 +2976,9 @@ async function acRun(){const B=booksOf().filter(b=>b.asset&&!b.tp),L=[],bad=[];
   for(let i=0;i<B.length;i++){const b=B[i],m=$('#acMsg');if(m)m.textContent=`${i+1}/${B.length} ${b.name} 읽는 중…`;
     try{const raw=await FB.bytes(b.asset),{probs}=await parseHwpx(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength),b.mode||'start',1);if(probs.length!==(b.probs||[]).length){bad.push(b.name);continue}
       // sure: saved exactly as the app used to misread it; own: anything else that differs from the file
-      probs.forEach((q,j)=>{const from=String(b.probs[j].ans??''),to=q.ans,same=from===to||norm(from)!==''&&norm(from)===norm(to),may=from===to&&/^\d+(\|\d+)+$/.test(from);const old=from===q.old||from===q.old1,sure=old&&from!==to;if(!to||same&&!may&&!sure)return;
+      probs.forEach((q,j)=>{const from=String(b.probs[j].ans??''),to=q.ans,same=from===to||norm(from)!==''&&norm(from)===norm(to),may=from===to&&/^\d+(\|\d+)+$/.test(from);const old=from===q.old||from===q.old1,sure=old&&from!==to;
+        if(to&&same&&q.key&&!bdSame(q.key,to)){L.push({i:L.length,bid:b.id,no:j+1,from,to:q.key,sure:false,may:false,own:false,key:1,on:false,note:q.note.slice(0,80),used:acUse(b.id,j+1,from)});return}
+        if(!to||same&&!may&&!sure)return;
         L.push({i:L.length,bid:b.id,no:j+1,from,to:may?from.split('|')[0]:to,sure,may,own:!sure&&!may,on:sure,note:q.note.slice(0,80),used:acUse(b.id,j+1,from)})})}catch(e){bad.push(b.name)}}
   ACK.L=L;ACK.msg=`파일 ${B.length-bad.length}개를 점검했어요`+(bad.length?` · 읽지 못한 파일: ${bad.join(', ')}`:'')}
 async function acGo(){const by=byKey(ACK.L.filter(x=>x.on),x=>x.bid);if(!by.size){toast('고칠 문항을 체크해 주세요');return}const ws=[],hit=new Map();let n=0;
