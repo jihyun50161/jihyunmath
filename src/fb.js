@@ -7,10 +7,12 @@ import { getStorage, ref, uploadBytes, getDownloadURL, connectStorageEmulator } 
 import JSZip from 'jszip';
 import { initQB } from './qb.js';
 import { hxView } from './hxview.js';
+import { hxFix } from './hxfix.js';
 import { firebaseConfig, EMU } from './config.js';
 
 window.JSZip = JSZip;
 window.hxView = hxView;
+window.hxFix = hxFix;
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 let fs;
