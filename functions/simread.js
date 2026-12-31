@@ -1,4 +1,4 @@
-// A student sends photos or a PDF of problems: simup/{id} {sid, st, files:[{n: parts, type, size, name}], ...}, contents in simf/{id}_{file}_{part} {d}.
+// A teacher sends photos or a PDF of problems (only teachers can, see firestore.rules; sid is empty, or the student who sent it before 2027): simup/{id} {sid, st, files:[{n: parts, type, size, name}], ...}, contents in simf/{id}_{file}_{part} {d}.
 // st: 'up' waiting → 'reading' → 'read' (problems are in simr/{id}, the teacher's screen looks for similar ones) or 'err' (why: err).
 // Files whose text the browser could read itself (HWPX) come with st 'text' and never pass here.
 const {onDocumentWritten} = require('firebase-functions/v2/firestore');
@@ -83,7 +83,7 @@ module.exports = ({db, admin, kst}) => {
       const v = await db.runTransaction(async tx => { const x = (await tx.get(ref)).data(); if (!x || x.st !== 'up') return null; tx.update(ref, {st: 'reading', err: ''}); return x });
       if (!v) return;
       try {
-        if (!process.env.ANTHROPIC_API_KEY) throw new Told('사진 읽기가 아직 준비되지 않았어요. 선생님께 알려 주세요');
+        if (!process.env.ANTHROPIC_API_KEY) throw new Told('사진 읽기에 쓰는 API 키가 등록되지 않았어요');
         const F = await files(id, v); await count(v);
         const {default: Anthropic} = require('@anthropic-ai/sdk'), client = new Anthropic({timeout: 480000, maxRetries: 1});
         const L = (await Promise.all(F.map(f => readFile(client, f)))).flat().filter(p => p.text.trim());

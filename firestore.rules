@@ -45,18 +45,9 @@ service cloud.firestore {
       allow update, delete: if admin();
     }
 
-    // 유사 문항 찾기: a student sends photos or files (simf: contents) and then the request itself (simup).
-    // Only teachers read the files and the problems found (simr); simup alone, without contents, is read by all like the other lists.
-    match /simup/{id} {
-      allow create: if signed() && !exists(/databases/$(database)/documents/simup/$(id))
-        && request.resource.data.st in ['up', 'text'] && request.resource.data.sid is string
-        && request.resource.data.files is list && request.resource.data.files.size() <= 10;
-      allow update, delete: if admin();
-    }
-    match /simf/{id} {
-      allow read, delete: if admin();
-      allow create: if signed() && !exists(/databases/$(database)/documents/simf/$(id));
-    }
+    // 유사 문항 찾기 is for teachers: the files (simf) and the problems found (simr). The list of requests (simup) follows the general rule below:
+    // only teachers write it, and it holds no contents.
+    match /simf/{id} { allow read, write: if admin(); }
     match /simr/{id} { allow read, write: if admin(); }
 
     // App data: everyone who opens the site can read; teachers change everything;
