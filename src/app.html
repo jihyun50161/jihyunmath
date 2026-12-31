@@ -145,7 +145,7 @@ const canon1=t=>{t=t.replace(/^\\d?frac\{([^{}]*)\}\{([^{}]*)\}$/,'$1/$2').repla
   if(/^[-+]?\d+(\.\d+)?$/.test(t))return String(+t);const m=t.match(/^([-+]?)(\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)$/);return m?(m[1]==='-'?'-':'')+(+m[2])+'/'+(+m[3]):t};
 // typed math → one spelling. 루트7 → √7, 6루트7 → [6]√7 (6제곱근 7: a number right before 루트 is the index), 6*루트7 and 6√7 → 6 times √7
 const supD=t=>t.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]/g,c=>'⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(c));
-const mathIn=v=>orC(plain(v).replace(/\s+/g,'').replace(/=</g,'≤').replace(/=>/g,'≥')).replace(/!=/g,'≠').replace(/[−–—]/g,'-').replace(/[⁄÷]/g,'/').replace(/、/g,',').replace(/[×✕·⋅∙ㆍ]/g,'*').replace(/[∣ǀㅣᅵ]/g,'|').replace(/파이|pi/gi,'π').replace(/^\{([a-z])[|:;](.+)\}$/i,'$2')/* {x|x≥1} is x≥1 */
+const mathIn=v=>orC(plain(v).replace(/\s+/g,'').replace(/=</g,'≤').replace(/=>/g,'≥')).replace(/!=/g,'≠').replace(/[−–—]/g,'-').replace(/[⁄÷]/g,'/').replace(/、/g,',').replace(/[×✕·⋅∙ㆍ]/g,'*').replace(/[∣ǀㅣᅵ]/g,'|').replace(/파이|\\?pi|∏/gi,'π').replace(/(^|[+\-±(,=<>≤≥])π\*?(\d+)(?![\d.^√])/g,'$1$2π')/* 파이2 is 2π */.replace(/^\{([a-z])[|:;](.+)\}$/i,'$2')/* {x|x≥1} is x≥1 */
   .replace(/세제곱근/g,'3루트').replace(/네제곱근/g,'4루트').replace(/제곱근/g,'루트').replace(/([⁰¹²³⁴⁵⁶⁷⁸⁹]+)(?:√|루트)/g,(m,n)=>'['+supD(n)+']√').replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g,m=>'^'+supD(m))
   .replace(/root(\d+)of/gi,'[$1]√').replace(/(^|[^\d.])0*2루트/g,'$12√')/* nobody writes 제곱근 3 as 2루트3: it is 2 times √3 */.replace(/(^|[^\d.])(\d+)루트/g,'$1[$2]√').replace(/루트|sqrt|root/gi,'√').replace(/\[0*2\]√/g,'√')
   .replace(/([^,<>≤≥=+\-()]+)분의([^,<>≤≥=+\-()]+)/g,'$2/$1');
@@ -175,6 +175,7 @@ const canonM=(t,srt)=>{
       if(L==='√')return /^[\d.a-zπ]+$/.test(x)&&!/[\d.a-zπ]/.test(R);
       if(L==='^')return !/,/.test(x)&&!(srt&&isSum(x));
       if(R==='^'||isSum(x))return false;
+      if(L==='/'&&/[^π]π|π[^π]/.test(x))return false;/* 5/(6π) is not 5/6π */
       if(x.includes('/'))return (!R||/[+\-±)<>≤≥=≠]/.test(R))&&(!L||/[(<>≤≥=≠]/.test(L)||/[+\-±]/.test(L)&&!/^[-+]/.test(x));
       return L==='/'?!/^[-+]/.test(x)&&!/[^+\-±,<>≤≥=≠)\/]/.test(R):R==='/'&&(!L||/[(<>≤≥=≠]/.test(L)||!/^[-+]/.test(x)&&/[+\-±]/.test(L))});
     if(!p)break;t=unparen(t,p)}
@@ -186,8 +187,9 @@ const partL=memo1(v=>commaSplit(mathIn(v).toLowerCase()).map(x=>({r:canonM(x),s:
 const normL=memo1(v=>partL(v).map(x=>x.r).sort());
 const norm=v=>normL(v).join(',');
 // spellings accepted for one key: the parentheses around a fraction, its top or its bottom may be left out, (1+√5)/2 → 1+√5/2.
-// for a π in the top, 5π/3 → 5/3π, (5/3)π (not the other way: 5/3π as a key can mean 5/(3π))
-const piAlts=t=>{const f=k=>t.replace(/(^|[^\d.a-z√π)\]\/^])(\d*)π\/(\d+)(?![\d.a-z√π(^])/g,(m,l,a,b)=>l+(k?`(${a||1}/${b})π`:`${a||1}/${b}π`));return [t,f(0),f(1)]};
+// a fraction times π: 5π/3, 5/3π and (5/3)π are one answer. A key read from a file writes 5/3 times π as 5/3π, so 5/3π takes 5π/3. As such a key can also stand for 5/(3π), that is right as well; the key 5π/3 does not take it
+const PIN='(\\d*(?:√\\d+)?)',PIL='(^|[^\\d.a-z√π)\\]\\/^])',PIE='(?![\\d.a-z√π(^\\/])',PIF=[`${PIN}π\\/(\\d+)`,`${PIN}\\/(\\d+)π`,`\\(${PIN}\\/(\\d+)\\)π`].map(x=>new RegExp(PIL+x+PIE,'g'));
+const piAlts=t=>{if(!t.includes('π'))return [t];const f=k=>PIF.reduce((t,re)=>t.replace(re,(m,l,a,b)=>l+(k===0?`${a==='1'?'':a}π/${b}`:k===1?`${a||1}/${b}π`:`(${a||1}/${b})π`)),t);return [t,f(0),f(1),f(2),t.replace(new RegExp(PIL+PIF[1].source.slice(PIL.length),'g'),(m,l,a,b)=>`${l}${a||1}/(${b}π)`)]};
 const keyAlts=memo1(t=>{let o=[...new Set(piAlts(t))];for(let k=0;k<4;k++){const n=new Set(o);o.forEach(x=>parens(x).forEach(p=>{const y=x.slice(p[0]+1,p[1]),L=x[p[0]-1]||'',R=x[p[1]+1]||'';
     if(L!=='√'&&R!=='^'&&!topOf(y).includes(',')&&(L==='/'||R==='/'||y.includes('/')&&!isSum(y))){const T=termsOf(y);/* any term of the sum can stand next to the / */if(T.length<2||T.length>4)n.add(unparen(x,p));else T.forEach((q,i)=>{const z=T.filter((_,j)=>j!==i);n.add(x.slice(0,p[0])+joinT(R==='/'?[...z,q]:[q,...z])+x.slice(p[1]+1))})}}));if(n.size===o.length||n.size>200)break;o=[...n]}return new Set(o)});
 // the same with sums in one order; here only parentheses around a product go, because √5+1/2 for (√5+1)/2 must not make 1/2+√5 right
@@ -2002,7 +2004,7 @@ const SUPN='⁰¹²³⁴⁵⁶⁷⁸⁹',supN=t=>String(t).replace(/\d/g,d=>SUPN
 const eqFull=q=>{let t=' '+String(q||'')+' ';
   t=t.replace(/[`~]/g,' ').replace(/over/gi,' over ').replace(/\b(LEFT|RIGHT)\b/gi,' ').replace(/\bleft(?=[{(|])|\bright(?=[})|])/gi,' ').replace(/\b(rm|it|bold)(?![a-z])/g,' ').replace(/\bLEQ?\b/gi,'≤').replace(/\bGEQ?\b/gi,'≥').replace(/\bNE\b/gi,'≠').replace(/\bTIMES\b/gi,'×').replace(/\bCDOT\b/gi,'·').replace(/\bPI\b/gi,'π').replace(/\+-/g,'±');
   const one=a=>{a=a.replace(/\s+/g,'');return /^[-+]?[\w.√⁰¹²³⁴⁵⁶⁷⁸⁹π]+$/.test(a)?a:'('+a+')'},rad=a=>{a=a.replace(/\s+/g,'');return '√'+(/^\w+$/.test(a)?a:'('+a+')')};
-  for(let i=0;i<12;i++){const u=t.replace(/\broot\s*(\d+)\s*of\s*(?:\{([^{}]*)\}|(\w+))/i,(m,n,a,b)=>supN(n)+rad(a??b)).replace(/\bsqrt\s*(?:\{([^{}]*)\}|(\w+))/i,(m,a,b)=>rad(a??b)).replace(/(?:\{([^{}]*)\}|([^\s{}=<>≤≥≠,]+))\s+over\s+(?:\{([^{}]*)\}|([^\s{}=<>≤≥≠,]+))/,(m,a,b,c,d)=>one(a??b)+'/'+one(c??d));if(u===t)break;t=u}
+  for(let i=0;i<12;i++){const u=t.replace(/\broot\s*(\d+)\s*of\s*(?:\{([^{}]*)\}|(\w+))/i,(m,n,a,b)=>supN(n)+rad(a??b)).replace(/\bsqrt\s*(?:\{([^{}]*)\}|(\w+))/i,(m,a,b)=>rad(a??b)).replace(/(?:\{([^{}]*)\}|([^\s{}=<>≤≥≠,]+))\s+over\s+(?:\{([^{}]*)\}|([^\s{}=<>≤≥≠,]+))/,(m,a,b,c,d)=>one(a??b)+'/'+(/π/.test(c??d)&&!/^\s*π\s*$/.test(c??d)?'('+(c??d).replace(/\s+/g,'')+')':one(c??d)));if(u===t)break;t=u}
   return t.replace(/[{}\s]/g,'')};
 // the whole answer line of a solution: every (1) (2) part, every value after 또는 or a comma, and ㄱ, ㄷ. '' when the line holds anything else
 const plainNum=x=>/^[-+]?\d+(\.\d+)?$/.test(x)?String(+x):x;
