@@ -45,11 +45,25 @@ service cloud.firestore {
       allow update, delete: if admin();
     }
 
+    // 유사 문항 찾기: a student sends photos or files (simf: contents) and then the request itself (simup).
+    // Only teachers read the files and the problems found (simr); simup alone, without contents, is read by all like the other lists.
+    match /simup/{id} {
+      allow create: if signed() && !exists(/databases/$(database)/documents/simup/$(id))
+        && request.resource.data.st in ['up', 'text'] && request.resource.data.sid is string
+        && request.resource.data.files is list && request.resource.data.files.size() <= 10;
+      allow update, delete: if admin();
+    }
+    match /simf/{id} {
+      allow read, delete: if admin();
+      allow create: if signed() && !exists(/databases/$(database)/documents/simf/$(id));
+    }
+    match /simr/{id} { allow read, write: if admin(); }
+
     // App data: everyone who opens the site can read; teachers change everything;
     // students and parents may only write their own kinds of records.
     match /{col}/{id} {
-      allow read: if signed() && !(col in ['admins', 'meta', 'priv', 'cons', 'qbx', 'qbp', 'tbooks', 'tblobs']);
-      allow write: if !(col in ['admins', 'meta', 'priv', 'cons', 'qbx', 'qbp', 'tbooks', 'tblobs']) && (admin() ||
+      allow read: if signed() && !(col in ['admins', 'meta', 'priv', 'cons', 'qbx', 'qbp', 'tbooks', 'tblobs', 'simf', 'simr']);
+      allow write: if !(col in ['admins', 'meta', 'priv', 'cons', 'qbx', 'qbp', 'tbooks', 'tblobs', 'simf', 'simr']) && (admin() ||
         (signed() && col in ['checks', 'pw', 'hwsub', 'qna', 'vreq', 'watch']));
     }
   }
