@@ -65,14 +65,15 @@ module.exports = ({db, admin, kst}) => {
     if (!out.length) throw new Told('올린 파일이 없어요'); return out;
   };
   // counts the request, or says why it is over the limit
+  // a teacher's own upload has no student: only the limit of the day holds for it
   const count = async v => {
-    if (!v.sid || !(await db.doc('students/' + String(v.sid).replace(/\//g, '')).get()).exists) throw new Told('학생 정보를 찾지 못했어요');
+    if (v.sid && !(await db.doc('students/' + String(v.sid).replace(/\//g, '')).get()).exists) throw new Told('학생 정보를 찾지 못했어요');
     const ref = db.doc('simcnt/' + kst().date);
     await db.runTransaction(async tx => {
-      const c = (await tx.get(ref)).data() || {all: 0, by: {}}, mine = c.by[v.sid] || 0;
-      if (mine >= MAX_STUDENT) throw new Told(`하루에 ${MAX_STUDENT}번까지 올릴 수 있어요. 내일 다시 올려 주세요`);
+      const c = (await tx.get(ref)).data() || {all: 0, by: {}}, who = v.sid || '_', mine = c.by[who] || 0;
+      if (v.sid && mine >= MAX_STUDENT) throw new Told(`하루에 ${MAX_STUDENT}번까지 올릴 수 있어요. 내일 다시 올려 주세요`);
       if (c.all >= MAX_DAY) throw new Told('오늘은 학원 전체에서 올릴 수 있는 횟수를 다 썼어요. 내일 다시 올려 주세요');
-      tx.set(ref, {...c, all: c.all + 1, by: {...c.by, [v.sid]: mine + 1}});
+      tx.set(ref, {...c, all: c.all + 1, by: {...c.by, [who]: mine + 1}});
     });
   };
   return {
