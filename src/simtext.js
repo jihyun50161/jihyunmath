@@ -72,9 +72,9 @@ export const sig = raw => sigOf(toks(raw));
 // text of a problem kept as HTML with the LaTeX of its formulas in it
 export const plain = h => String(h || '').replace(/<img[^>]*>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&');
 
-// best first. twin: the formulas differ in their numbers only; near: the same question with a small change in a formula or the wording; same: every number agrees too;
+// in the order they are shown. twin: the formulas differ in their numbers only; near: the same question with a small change in a formula or the wording; same: every number agrees too;
 // loose: alike, but not the pair of an original and its copy: shown apart, never picked
-export const LEVELS = ['twin', 'near', 'same', 'loose'];
+export const LEVELS = ['same', 'twin', 'near', 'loose'];
 const NEAR = .85, LOOSE = .74;
 // one of these words in only one of the two problems: another concept, however alike the sentences are
 const CONCEPT = ['독립', '배반', '등차', '등비', '방정식', '부등식', '내접', '외접', '내분', '외분', '평행', '수직', '합집합', '교집합', '순열', '조합', '이차', '삼차', '사차', '역함수', '접선', '넓이', '부피', '증가', '감소'];
