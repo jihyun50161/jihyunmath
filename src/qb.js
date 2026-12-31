@@ -8,11 +8,11 @@
 //   qbx/alias_{xx}   {j: JSON [[gs, unit, type, [bank types], same type or '']]}: names used by the books that were in the app before
 //   qbx/kwrule       {j: JSON weight table of kw.js}, optional
 //   qbp/{unit}_{k}   {n: parts, d: bytes}, further parts in qbp/{unit}_{k}.{i}; a zip with p.json (problems) and i/* (pictures)
-//   qbx/sim_{unit}_{i} {k: key of the unit it was made from, n: parts, d: bytes}: the text of every problem as tokens (simtext.js), made here the first time look-alikes are searched
+//   qbx/sim_{unit}_{i} {v: 3, k: key of the unit it was made from, n: parts, d: bytes}: a zip with s.json [[n, tokens (simtext.js), text without the choices]] of every problem, made here the first time look-alikes are searched; functions/simmatch.js reads it too
 //   qbp/{unit}_base  the same, an HWPX without problems: its styles and page setup are used for export
 import { doc, getDoc, getDocsFromServer, collection, query, where, documentId, runTransaction, setDoc, writeBatch, Bytes } from 'firebase/firestore';
 import JSZip from 'jszip';
-import { sig, sigOf, alike, plain, LEVELS } from './simtext.js';
+import { sig, sigOf, alike, plain, stem, LEVELS } from './simtext.js';
 import { kwFinder, kwRule, dfLevel } from './kw.js';
 import KWT from './kwtable.json';
 
@@ -141,24 +141,24 @@ export function initQB({ fs, probe }) {
     return out.slice(0, n);
   }
   /* ---------- look-alikes of a problem that is not in the bank (a photo, a PDF, an HWPX of a student) ---------- */
-  const simC = new Map(), simKey = u => [2, u.n, u.sh, u.t || ''].join('|');
+  const simC = new Map(), simKey = u => [3, u.n, u.sh, u.t || ''].join('|');
   // tokens of every problem of a unit: Map n → tokens as one string (the lists themselves would need far more memory). Read from qbx/sim_*, or made from the contents and kept there
   function simOf(u, say) {
     const k = u.id + '|' + simKey(u);
     if (!simC.has(k)) simC.set(k, (async () => {
-      const rd = L => new Map(L), h = await get('qbx', 'sim_' + u.id + '_0');
+      const rd = L => new Map(L.map(x => [x[0], x[1]])), h = await get('qbx', 'sim_' + u.id + '_0');
       if (h && h.k === simKey(u)) {
         const P = [h, ...(await Promise.all([...Array(h.n - 1)].map((_, i) => get('qbx', 'sim_' + u.id + '_' + (i + 1)))))];
         if (P.every(x => x && x.k === h.k)) { const a = P.map(x => x.d.toUint8Array()), o = new Uint8Array(a.reduce((s, x) => s + x.length, 0)); let i = 0; a.forEach(x => { o.set(x, i); i += x.length }); return rd(JSON.parse(await (await JSZip.loadAsync(o)).file('s.json').async('string'))) }
       }
       const K = [...new Set((await rows(u.id)).map(r => r.pk))], L = []; let done = 0;
       for (let i = 0; i < K.length; i += 4) { // not through pack(): the contents of a whole subject would not fit in memory
-        L.push(...(await Promise.all(K.slice(i, i + 4).map(async x => JSON.parse(await (await JSZip.loadAsync(await bytesOf(u.id + '_' + x))).file('p.json').async('string')).map(p => [p.n, sig(plain(p.q)).t.join(' ')])))).flat());
+        L.push(...(await Promise.all(K.slice(i, i + 4).map(async x => JSON.parse(await (await JSZip.loadAsync(await bytesOf(u.id + '_' + x))).file('p.json').async('string')).map(p => { const t = plain(p.q); return [p.n, sig(t).t.join(' '), stem(t).replace(/\s+/g, ' ').trim().slice(0, 1500)] })))).flat());
         done = Math.min(K.length, i + 4); say && say(u, done / K.length);
       }
       const z = new JSZip(); z.file('s.json', JSON.stringify(L)); const b = await z.generateAsync({ type: 'uint8array', compression: 'DEFLATE' }), N = Math.ceil(b.length / 900000);
       // the first part last: it says that the others are there
-      try { for (let i = N - 1; i >= 0; i--) await setDoc(doc(fs, 'qbx', 'sim_' + u.id + '_' + i), { k: simKey(u), n: N, d: Bytes.fromUint8Array(b.subarray(i * 900000, (i + 1) * 900000)) }) } catch (e) { /* only a copy to save time */ }
+      try { for (let i = N - 1; i >= 0; i--) await setDoc(doc(fs, 'qbx', 'sim_' + u.id + '_' + i), { v: 3, k: simKey(u), n: N, d: Bytes.fromUint8Array(b.subarray(i * 900000, (i + 1) * 900000)) }) } catch (e) { /* only a copy to save time */ }
       return rd(L);
     })().catch(e => { simC.delete(k); throw e }));
     return simC.get(k);
@@ -265,5 +265,5 @@ export function initQB({ fs, probe }) {
     kwC.clear(); rul = null;
     return h;
   }
-  return { index, rows, kwIn, kwTable, levels, places, kwFree: () => kwC.clear(), byIds, problems, render, similar, lookalikes, hwpx, importFile };
+  return { index, rows, kwIn, kwTable, levels, places, kwFree: () => kwC.clear(), byIds, problems, render, similar, lookalikes, tokens: t => sig(t).t.join(' '), hwpx, importFile };
 }

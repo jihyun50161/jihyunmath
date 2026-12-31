@@ -72,7 +72,7 @@ module.exports = ({db, admin, kst}) => {
       const c = (await tx.get(ref)).data() || {all: 0, by: {}}, mine = c.by[v.sid] || 0;
       if (mine >= MAX_STUDENT) throw new Told(`하루에 ${MAX_STUDENT}번까지 올릴 수 있어요. 내일 다시 올려 주세요`);
       if (c.all >= MAX_DAY) throw new Told('오늘은 학원 전체에서 올릴 수 있는 횟수를 다 썼어요. 내일 다시 올려 주세요');
-      tx.set(ref, {all: c.all + 1, by: {...c.by, [v.sid]: mine + 1}});
+      tx.set(ref, {...c, all: c.all + 1, by: {...c.by, [v.sid]: mine + 1}});
     });
   };
   return {

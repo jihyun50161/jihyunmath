@@ -325,7 +325,7 @@ exports.promoteClasses = onSchedule({schedule: '10 0 1 3 *', timeZone: 'Asia/Seo
 });
 
 // ---------- 유사 문항 찾기: reading the problems in photos and PDFs (simread.js) ----------
-Object.assign(exports, require('./simread')({db, admin, kst}));
+Object.assign(exports, require('./simread')({db, admin, kst}), require('./simmatch')({db, admin, kst}));
 // 해설 of a problem a student got wrong twice. The app writes the opened problems of a submission in 'sk'; the prepared 해설 (teachers only, tblobs/sol_{key})
 // of those that really are in that test or homework is copied to sol/{key}, where students can read it. solKey is the same as in src/app.html.
 const solKey = it => it?.bid && +it.no ? 'b_' + it.bid + '_' + (+it.no) : it?.qid ? 'q_' + it.qid : '';
