@@ -198,7 +198,16 @@ const oldNorm=memo1(v=>{const t=orC(plain(v).normalize('NFKC').replace(/\s+/g,''
 // answers of one letter: x=2,x=3 may be typed 2,3 or x=2,3 and the other way round. {v: the letter or '', L: the values}; null with two letters (x=2,y=3) or a value that is an expression (y=2x+1)
 const oneVar=memo1(v=>{let n='';const L=[];for(const x of commaSplit(mathIn(v).toLowerCase()).filter(Boolean)){const m=x.match(/^([a-zα-ω])=(.+)$/);if(m){if(m[1]==='π'||n&&n!==m[1])return null;n=m[1]}
     const y=m?m[2]:x;if(/[=<>≤≥≠]/.test(y)||/[^\d.+\-*\/^()\[\]√π±]/.test(y.replace(/log_?|ln|[ei]/g,'')))return null;L.push(y)}return L.length?{v:n,L:L.join(',')}:null});
-const sameOne=(key,a)=>{if(sameList(key,a))return true;const K=oneVar(key),A=K&&oneVar(a);return !!A&&!!(K.v||A.v)&&(!K.v||!A.v||K.v===A.v)&&sameList(K.L,A.L)};
+// trig values by name: sinθ=-5/13,cosθ=12/13,tanθ=-5/12 may be typed as the values alone, -5/13,12/13,-5/12, in the order of the key. A name that is typed must fit (sinθ, sin세타 or just sin).
+// {n: the name or '', v: the value} for each answer; null when a value is not a number
+const TRIG=/^(sin|cos|tan|sec|csc|cot)(.*)$/;
+const trigL=memo1(v=>{const L=commaSplit(mathIn(v).toLowerCase().replace(/세타|theta/g,'θ').replace(/cosec/g,'csc')).filter(Boolean).map(x=>{const i=x.indexOf('=');return{n:i<0?'':x.slice(0,i).replace(/[()]/g,''),v:x.slice(i+1)}});
+  return L.length&&L.every(x=>x.v&&(!x.n||/^(sin|cos|tan|sec|csc|cot)([a-zα-ω]|\d+°?)?$/.test(x.n))&&!/[=<>≤≥≠]/.test(x.v)&&!/[^\d.+\-*\/^()\[\]√π±]/.test(x.v))?L:null});
+const sameTrig=(key,a)=>{const K=trigL(key);if(!K||!K.every(x=>TRIG.test(x.n))||new Set(K.map(x=>x.n)).size<K.length)return false;const A=trigL(a);if(!A||A.length!==K.length)return false;
+  const f=n=>n.match(TRIG)[1],one=new Set(K.map(x=>f(x.n))).size===K.length,fit=(k,n)=>n===k.n||one&&n===f(k.n);
+  const T=A.every(x=>x.n)?K.map(k=>A.find(x=>fit(k,x.n))):A;/* with every name typed the order is free */
+  return K.every((k,i)=>T[i]&&(!T[i].n||fit(k,T[i].n))&&sameList(k.v,T[i].v))};
+const sameOne=(key,a)=>{if(sameList(key,a)||sameTrig(key,a))return true;const K=oneVar(key),A=K&&oneVar(a);return !!A&&!!(K.v||A.v)&&(!K.v||!A.v||K.v===A.v)&&sameList(K.L,A.L)};
 const sameList=(key,a)=>{const K=partL(key),A=partL(a);if(!K.length||!A.length)return false;
   if(K.length===A.length){const left=[...K];if(A.every(x=>{let i=left.findIndex(y=>y.r===x.r||y.s===x.s);if(i<0)i=left.findIndex(y=>keyAlts(y.r).has(x.r)||keyAltS(y.s).has(x.s));if(i<0)return false;left.splice(i,1);return true}))return true}
   const o=oldNorm(key);return o!==''&&o===oldNorm(a)};
