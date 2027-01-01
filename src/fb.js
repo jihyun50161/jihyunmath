@@ -51,6 +51,15 @@ window.FB = {
   ready,
   // returns bytes of an uploaded file (HWPX originals live in Firestore chunks)
   async bytes(asset) { if (asset.startsWith('st:')) { const r = await fetch(await window.FB.url(asset)); return new Uint8Array(await r.arrayBuffer()) } return (await chunksOf(asset)).bytes },
+  // writes a corrected original over the same file, all or nothing
+  async rewrite(asset, u8) {
+    if (asset.startsWith('st:')) { const r = ref(st, asset.slice(3)); await uploadBytes(r, u8, { contentType: 'application/hwp+zip' }); delete urlCache[asset]; return }
+    const col = asset.startsWith('tp:') ? 'tblobs' : 'blobs', id = asset.replace(/^(tp|fs):/, ''), h = await getDoc(doc(fs, col, id)); if (!h.exists()) throw new Error('파일을 찾지 못했어요');
+    if (u8.length > 8e6) throw new Error('파일이 너무 커요');
+    const n = Math.max(1, Math.ceil(u8.length / CHUNK)), b = writeBatch(fs);
+    for (let i = 0; i < n; i++) b.set(doc(fs, col, id + '_' + i), { id, i, d: toBytes(u8.subarray(i * CHUNK, (i + 1) * CHUNK)) });
+    b.set(doc(fs, col, id), { ...h.data(), n, size: u8.length }); await b.commit(); delete urlCache[asset];
+  },
   async url(asset) {
     if (urlCache[asset]) return urlCache[asset];
     if (asset.startsWith('st:')) return urlCache[asset] = await getDownloadURL(ref(st, asset.slice(3)));
